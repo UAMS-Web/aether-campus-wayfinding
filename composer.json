@@ -1,12 +1,15 @@
 {
-    "name": "uams-web/statamic-addon-template",
-    "description": "Starting point for UAMS Statamic add-ons. Replace this description when you start an add-on from it.",
+    "name": "uams-web/aether-campus-wayfinding",
+    "description": "Accessible campus wayfinding for Statamic: a place directory, outdoor routes, floor plans and QR anchors.",
     "keywords": [
         "statamic",
-        "statamic-addon"
+        "statamic-addon",
+        "wayfinding",
+        "campus-map",
+        "accessibility"
     ],
     "type": "statamic-addon",
-    "homepage": "https://github.com/UAMS-Web/statamic-addon-template",
+    "homepage": "https://github.com/UAMS-Web/aether-campus-wayfinding",
     "authors": [
         {
             "name": "UAMS Web Services"
@@ -17,27 +20,27 @@
         }
     ],
     "support": {
-        "issues": "https://github.com/UAMS-Web/statamic-addon-template/issues",
-        "source": "https://github.com/UAMS-Web/statamic-addon-template"
+        "issues": "https://github.com/UAMS-Web/aether-campus-wayfinding/issues",
+        "source": "https://github.com/UAMS-Web/aether-campus-wayfinding"
     },
     "autoload": {
         "psr-4": {
-            "UAMSWeb\\AddonTemplate\\": "src/"
+            "UAMSWeb\\Aether\\CampusWayfinding\\": "src/"
         }
     },
     "autoload-dev": {
         "psr-4": {
-            "UAMSWeb\\AddonTemplate\\Tests\\": "tests/"
+            "UAMSWeb\\Aether\\CampusWayfinding\\Tests\\": "tests/"
         }
     },
     "extra": {
         "statamic": {
-            "name": "Statamic Addon Template",
-            "description": "Replace this description when you start an add-on from the template."
+            "name": "Aether Campus Wayfinding",
+            "description": "Accessible campus wayfinding: a searchable place directory, outdoor routes described in text, floor plans and QR start points."
         },
         "laravel": {
             "providers": [
-                "UAMSWeb\\AddonTemplate\\ServiceProvider"
+                "UAMSWeb\\Aether\\CampusWayfinding\\ServiceProvider"
             ]
         },
         "composer-exit-on-patch-failure": true
