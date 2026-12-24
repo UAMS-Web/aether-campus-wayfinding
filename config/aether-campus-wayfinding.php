@@ -4,27 +4,38 @@ declare(strict_types=1);
 
 /*
 |--------------------------------------------------------------------------
-| Add-on configuration
+| Aether Campus Wayfinding configuration
 |--------------------------------------------------------------------------
 |
 | Statamic merges this file into the application's config under the add-on's
-| handle (the package name without its vendor: `aether-campus-wayfinding`), so
-| `config('aether-campus-wayfinding.some_key')` reads it. The host publishes it
-| to its own `config/` directory with:
+| handle, so `config('aether-campus-wayfinding.map')` reads the first group.
+| The host publishes it to its own `config/` directory with:
 |
 |     php artisan vendor:publish --tag=aether-campus-wayfinding-config
 |
-| Rename this file to `config/<handle>.php` when the package is renamed. Delete
-| it, and the config test in `tests/Integration/ServiceProviderTest.php`, if the
-| add-on has no settings.
-|
-| Give every setting a comment saying what it does and which values it takes,
-| and a default that is safe to leave unset.
+| Each group below is empty: the slice that builds the feature adds its keys,
+| each with a comment saying what it does and a default that is safe to leave
+| unset. Buildings come from `uams-web/aether-campus` by handle, so no group
+| here holds building data.
 |
 */
 
 return [
 
-    // 'some_key' => 'default',
+    /*
+    | The map: where it opens and where its tiles come from. Filled in by the
+    | slice that adds the map.
+    */
+    'map' => [],
+
+    /*
+    | Outdoor routes between places. Filled in by the slice that adds routing.
+    */
+    'routing' => [],
+
+    /*
+    | The searchable place directory. Filled in by the slice that adds it.
+    */
+    'directory' => [],
 
 ];

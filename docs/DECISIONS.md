@@ -65,3 +65,23 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 **Rejected.** Copying synced files from a newer template or another add-on by hand: the sync delivers them, and a hand copy fails the synced-files check. Copying a license from an existing add-on: legal has not decided which license applies.
 
 **Companion.** `UAMS-Web/aether-campus-wayfinding#1`.
+
+## 2026-12-23: Campus wayfinding is its own add-on (#4)
+
+**Decision.** Campus wayfinding (the place directory, outdoor routes, floor plans and QR start points) ships as its own package, `uams-web/aether-campus-wayfinding`. It requires `uams-web/aether-campus` and `uams-web/aether-page-builder`, below `1.0`. It refers to buildings by their `aether-campus` handle and copies no class, config key or handle from that add-on.
+
+**Why.** Every site that needs wayfinding gets it from one versioned package instead of carrying a copy. Buildings already have an owner in `aether-campus`, so a second copy of them would drift. The page builder is required because the add-on's blocks are to register through its `BlockRegistry`, and that registry is the page builder's.
+
+**Rejected.** Adding wayfinding to `aether-campus`: that add-on holds facility data and its resolvers, and sites that need the data but not the maps would install the maps too. Adding it to `aether-map-embeds`: that add-on is a purpose-neutral map of one point, and routes, floor plans and a directory are not that.
+
+**Companion.** `UAMS-Web/aether-campus-wayfinding#4`.
+
+## 2026-12-23: The add-on is MIT licensed (#4)
+
+**Decision.** The add-on is licensed under MIT: a `LICENSE` file with the same text as `uams-web/aether-campus`, and `"license": "MIT"` in `composer.json`. This replaces the "no license" part of the 2026-12-23 entry for #1.
+
+**Why.** The operator chose MIT on 2026-12-23, matching the license the other Aether add-ons already ship, so the package can be submitted to Packagist with a declared license.
+
+**Rejected.** Waiting for the general decision from UAMS legal in `UAMS-Web/uams-statamic#261`: the operator chose not to wait. If that decision names another license, this entry is replaced.
+
+**Companion.** `UAMS-Web/aether-campus-wayfinding#4`.
