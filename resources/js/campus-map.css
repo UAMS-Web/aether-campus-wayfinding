@@ -123,3 +123,49 @@
     border-radius: 0.25rem;
     background: #222;
 }
+
+.campus-map__route-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+/* Print the text, never the map: in black on white, with no controls. "Print the route" prints its result alone. */
+@media print {
+    .campus-map__canvas,
+    .campus-map__controls,
+    .campus-map__route,
+    .campus-map__route-tools,
+    .campus-map [data-campus-map-show],
+    .campus-map .maplibregl-marker {
+        display: none !important;
+    }
+
+    .campus-map,
+    .campus-map * {
+        border-color: #000 !important;
+        background: transparent !important;
+        box-shadow: none !important;
+        color: #000 !important;
+    }
+
+    .campus-map__route-steps li {
+        break-inside: avoid;
+    }
+
+    html[data-campus-map-printing] body * {
+        visibility: hidden;
+    }
+
+    html[data-campus-map-printing] [data-campus-map-printing],
+    html[data-campus-map-printing] [data-campus-map-printing] * {
+        visibility: visible;
+    }
+
+    html[data-campus-map-printing] [data-campus-map-printing] {
+        position: absolute;
+        inset-block-start: 0;
+        inset-inline: 0;
+        border: 0;
+    }
+}

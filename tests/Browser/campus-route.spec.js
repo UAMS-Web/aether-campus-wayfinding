@@ -1,6 +1,7 @@
-// The campus map block's walking routes in a browser (UAMS-Web/aether-campus-wayfinding#12): the
+// The campus map block's walking routes in a browser (UAMS-Web/aether-campus-wayfinding#12, #13): the
 // form hidden without JavaScript, a route listed as text and drawn on the map, the step-free
-// option, an entrance as the destination, and each failure shown with the page left whole. The
+// option, an entrance as the destination, each failure shown with the page left whole, and the
+// steps announced once, printed without the map and copied as text. The
 // pages are the real tag's output and the answers are the real endpoint's, both written by
 // tests/Browser/CampusMapPagesTest.php; the static server has no endpoint, so each test serves
 // the recorded answer in its place.
@@ -63,7 +64,7 @@ async function ask(page, from, to, stepFree = false) {
  * @param {boolean} drawn Whether a route should be drawn.
  */
 async function expectDrawn(page, drawn) {
-    await expect(page.locator('[data-campus-map]')).toHaveAttribute('data-campus-map-route', drawn ? /^[1-9]\d*$/ : '0')
+    await expect(page.locator('[data-campus-map]')).toHaveAttribute('data-campus-map-route-drawn', drawn ? /^[1-9]\d*$/ : '0')
 }
 
 /**
@@ -98,6 +99,8 @@ test.describe('with the map', () => {
         await expect(result(page).locator('[data-campus-map-route-steps] li').first()).toHaveText('Start at Cafe 10.')
         await expect(result(page).locator('[data-campus-map-route-steps] li').last()).toHaveText('Arrive at Pharmacy.')
         await expect(page.getByRole('status').filter({ hasText: 'Route found.' })).toHaveText('Route found. Cafe 10 to Pharmacy: 156 m, about 3 minutes on foot')
+        await expect(result(page).locator('[aria-live], [role="status"], [role="alert"]')).toHaveCount(0)
+        await expect(result(page).locator('[data-campus-map-route-notes] li')).toHaveText(['This route has steps; the steps below say where.'])
         await expect(page.getByRole('img', { name: 'Start: Cafe 10' })).toBeVisible()
         await expect(page.getByRole('img', { name: 'Destination: Pharmacy' })).toBeVisible()
         await expectDrawn(page, true)
@@ -133,6 +136,7 @@ test.describe('with the map', () => {
         await expect(error).toContainText('There is no step-free route from Cafe 10 to Bell Tower')
         await expect(error.getByRole('link', { name: 'Find the place in the directory' })).toHaveAttribute('href', '/places')
         await expect(result(page).locator('[data-campus-map-route-steps]')).toBeHidden()
+        await expect(page.getByRole('button', { name: 'Print the route' })).toBeHidden()
         await expect(page.getByRole('img', { name: /^(Start|Destination):/ })).toHaveCount(0)
         await expectDrawn(page, false)
         await expect(page.locator('[data-campus-map-place]').first()).toBeVisible()
@@ -254,4 +258,75 @@ test('lists the route as text on a site with walkways and no map', async ({ page
     await expect(result(page).locator('[data-campus-map-route-summary]')).toHaveText('Cafe 10 to Pharmacy: 156 m, about 3 minutes on foot')
     await expect(result(page).locator('[data-campus-map-route-steps] li')).not.toHaveCount(0)
     await expect(page.locator('[data-campus-map-canvas]')).toBeHidden()
+})
+
+test.describe('printing and copying', () => {
+    test('prints the steps in black without the map or the controls', async ({ page }) => {
+        await serveRoutes(page)
+        await page.goto('/route.html')
+        await ask(page, 'Cafe 10', 'Pharmacy')
+        await expect(result(page).locator('[data-campus-map-route-steps] li').first()).toHaveText('Start at Cafe 10.')
+
+        await page.emulateMedia({ media: 'print' })
+
+        await expect(page.locator('[data-campus-map-canvas]')).toBeHidden()
+        await expect(page.locator('[data-campus-map-route]')).toBeHidden()
+        await expect(page.getByRole('button', { name: 'Print the route' })).toBeHidden()
+        await expect(page.getByRole('img', { name: /^(Start|Destination):/ })).toHaveCount(0)
+        await expect(result(page).locator('[data-campus-map-route-steps] li').first()).toBeVisible()
+        await expect(result(page).locator('[data-campus-map-route-steps] li').first()).toHaveCSS('color', 'rgb(0, 0, 0)')
+        await expect(result(page).locator('[data-campus-map-route-summary]')).toHaveCSS('color', 'rgb(0, 0, 0)')
+    })
+
+    test('"Print the route" prints the result alone, then puts the page back', async ({ page }) => {
+        await page.addInitScript(() => {
+            window.printed = []
+            // Return at once, as a browser whose print dialog does not block does, and finish printing later
+            window.print = () => {
+                window.printed.push({
+                    page: document.documentElement.hasAttribute('data-campus-map-printing'),
+                    result: document.querySelector('[data-campus-map-route-result]').hasAttribute('data-campus-map-printing'),
+                })
+            }
+            window.finishPrinting = () => window.dispatchEvent(new Event('afterprint'))
+        })
+        await serveRoutes(page)
+        await page.goto('/route.html')
+        await ask(page, 'Cafe 10', 'Pharmacy')
+
+        await page.getByRole('button', { name: 'Print the route' }).click()
+
+        // While printing, the page around the result is hidden; once printing ends it is back
+        expect(await page.evaluate(() => window.printed)).toEqual([{ page: true, result: true }])
+        await page.emulateMedia({ media: 'print' })
+        await expect(page.locator('#before')).toHaveCSS('visibility', 'hidden')
+        await expect(page.locator('[data-campus-map-place]').first()).toHaveCSS('visibility', 'hidden')
+        await expect(result(page).locator('[data-campus-map-route-steps] li').first()).toHaveCSS('visibility', 'visible')
+        await page.evaluate(() => window.finishPrinting())
+        expect(await page.evaluate(() => document.querySelectorAll('[data-campus-map-printing]').length)).toBe(0)
+        await expect(page.locator('#before')).toHaveCSS('visibility', 'visible')
+    })
+
+    test('copies the summary, notes and numbered steps as text', async ({ page, context }) => {
+        await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+        await serveRoutes(page)
+        await page.goto('/route.html')
+        await ask(page, 'Cafe 10', 'Pharmacy')
+
+        await page.getByRole('button', { name: 'Copy the steps' }).click()
+
+        await expect(page.locator('[data-campus-map-route-status]')).toHaveText('The steps are copied.')
+        // The clipboard keeps the platform's line breaks, which are CRLF on Windows
+        expect((await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n')).toBe(
+            [
+                'Cafe 10 to Pharmacy: 156 m, about 3 minutes on foot',
+                '',
+                'This route has steps; the steps below say where.',
+                '',
+                '1. Start at Cafe 10.',
+                '2. Head south-east along Stair Walk for 156 m. This part has steps.',
+                '3. Arrive at Pharmacy.',
+            ].join('\n'),
+        )
+    })
 })

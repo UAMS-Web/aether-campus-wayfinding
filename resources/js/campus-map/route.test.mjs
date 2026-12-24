@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { UNREACHABLE, nearestPlace, readRouteAnswer, routeBounds, routeRequestUrl } from './route.js'
+import { UNREACHABLE, nearestPlace, readRouteAnswer, routeBounds, routeRequestUrl, routeText } from './route.js'
 
 const route = {
     from: { title: 'Cafe 10' },
@@ -42,6 +42,19 @@ describe('readRouteAnswer', () => {
         for (const body of [null, 'oops', { status: 'ok' }, { status: 'ok', route: { ...route, steps: 'x' } }, { status: 'ok', route: { ...route, to: undefined } }, { status: 'ok', route: { ...route, from: { title: 3 } } }, { status: 'ok', route: { ...route, geometry: { coordinates: [[1, 2]] } } }, { status: 'failed', message: '  ' }]) {
             expect(readRouteAnswer(body, null)).toEqual({ ok: false, message: UNREACHABLE, directoryUrl: null })
         }
+    })
+})
+
+describe('routeText', () => {
+    it('writes the summary, the notes and the numbered steps', () => {
+        expect(routeText({ ...route, notes: ['This route has steps; the steps below say where.'], steps: [{ instruction: 'Start at Cafe 10.' }, { instruction: 'Arrive at Pharmacy.' }] })).toBe(
+            'Cafe 10 to Pharmacy: 156 m, about 3 minutes on foot\n\nThis route has steps; the steps below say where.\n\n1. Start at Cafe 10.\n2. Arrive at Pharmacy.',
+        )
+    })
+
+    it('leaves out an empty or unreadable list of notes', () => {
+        expect(routeText({ ...route, notes: [] })).toBe('Cafe 10 to Pharmacy: 156 m, about 3 minutes on foot\n\n1. Start at Cafe 10.')
+        expect(routeText({ ...route, notes: 'x' })).toBe(routeText({ ...route, notes: [] }))
     })
 })
 

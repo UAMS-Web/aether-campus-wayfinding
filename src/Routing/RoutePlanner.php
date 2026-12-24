@@ -22,6 +22,8 @@ use UAMSWeb\Aether\CampusWayfinding\Places\PlaceDirectory;
  *
  * @phpstan-import-type Edge from PathGraph
  * @phpstan-import-type Entrance from BuildingEntranceService
+ * @phpstan-import-type Leg from Directions
+ * @phpstan-import-type Landmark from Directions
  */
 final readonly class RoutePlanner
 {
@@ -29,6 +31,12 @@ final readonly class RoutePlanner
      * The blueprint of a building, whose entrances a route uses.
      */
     private const string BUILDING = 'building';
+
+    /**
+     * The shape of a cached graph, part of its cache key: raise it whenever an
+     * edge gains or loses a key, so a graph cached in the old shape is read again.
+     */
+    private const int GRAPH_FORMAT = 2;
 
     /**
      * @param  PlaceDirectory  $places  The places a route may start or end at.
@@ -210,7 +218,7 @@ final readonly class RoutePlanner
         if ($modified === false || $size === false) {
             return $this->reader->read($path);
         }
-        $key = 'aether-campus-wayfinding:paths:'.sha1("{$path}|{$modified}|{$size}");
+        $key = 'aether-campus-wayfinding:paths:v'.self::GRAPH_FORMAT.':'.sha1("{$path}|{$modified}|{$size}");
 
         // Rebuild the graph unless the cache holds this version
         $stored = Cache::get($key);
@@ -231,8 +239,9 @@ final readonly class RoutePlanner
      * @param  RouteEnd  $start  Where the route starts.
      * @param  RouteEnd  $destination  Where it ends.
      * @param  bool  $stepFree  Whether it must avoid steps.
+     * @param  bool  $describe  Whether to write its steps and notes; a route only checked for leaves them empty.
      */
-    private function walk(PathGraph $graph, RouteEnd $start, RouteEnd $destination, bool $stepFree): ?Route
+    private function walk(PathGraph $graph, RouteEnd $start, RouteEnd $destination, bool $stepFree, bool $describe = true): ?Route
     {
         // Join each end to every walkway point it may use, then take the shortest way between any of them
         $within = self::number(config('aether-campus-wayfinding.routing.snap_distance'), 75.0);
@@ -268,8 +277,8 @@ final readonly class RoutePlanner
             coordinates: self::distinct($coordinates),
             meters: (int) round($meters),
             seconds: (int) ceil($meters / $speed),
-            steps: self::steps($start, $destination, $way['edges'], $toPath, $fromPath),
-            notes: array_values(array_filter([$start->note, $destination->note], static fn (?string $note): bool => $note !== null)),
+            steps: $describe ? Directions::steps($start, $destination, self::legs($graph, $way['nodes'], $way['edges']), $toPath, $fromPath, $this->landmarks($start, $destination)) : [],
+            notes: $describe ? self::notes($start, $destination, $way['edges']) : [],
         );
     }
 
@@ -284,7 +293,7 @@ final readonly class RoutePlanner
      */
     private function failure(PathGraph $graph, RouteEnd $start, RouteEnd $destination, bool $stepFree): RouteFailure
     {
-        if ($stepFree && $this->walk($graph, $start, $destination, false) instanceof Route) {
+        if ($stepFree && $this->walk($graph, $start, $destination, false, false) instanceof Route) {
             return new RouteFailure(RouteFailure::NO_STEP_FREE_ROUTE, "There is no step-free route from {$start->title} to {$destination->title}: every way between them has steps.");
         }
 
@@ -292,54 +301,95 @@ final readonly class RoutePlanner
     }
 
     /**
-     * The route's steps: where to start, each named stretch of walkway, and
-     * where to arrive. Stretches in a row with the same name and the same steps
-     * are walked as one, and the short walks to and from the walkways count
-     * toward the first and last.
+     * The walkway edges of a way, each with its two ends and the other ways out of its start.
+     *
+     * @param  PathGraph  $graph  The walkways.
+     * @param  list<string>  $nodes  The nodes passed, in order.
+     * @param  list<Edge>  $edges  The edges between them.
+     * @return list<Leg> The legs.
+     */
+    private static function legs(PathGraph $graph, array $nodes, array $edges): array
+    {
+        $legs = [];
+        foreach ($edges as $index => $edge) {
+            $legs[] = [
+                'from' => $graph->nodes[$nodes[$index]],
+                'to' => $graph->nodes[$nodes[$index + 1]],
+                'meters' => $edge['meters'],
+                'name' => $edge['name'],
+                'steps' => $edge['steps'],
+                'surface' => $edge['surface'],
+                'slope' => $edge['slope'],
+                'branches' => self::branches($graph, $nodes, $index),
+            ];
+        }
+
+        return $legs;
+    }
+
+    /**
+     * The headings of the ways out of a node of a route other than the way
+     * it came in by and the way it goes on by.
+     *
+     * @param  PathGraph  $graph  The walkways.
+     * @param  list<string>  $nodes  The nodes passed, in order.
+     * @param  int  $index  The node's place in the route.
+     * @return list<float> The headings, in degrees.
+     */
+    private static function branches(PathGraph $graph, array $nodes, int $index): array
+    {
+        $node = $graph->nodes[$nodes[$index]];
+        $skip = array_filter([$nodes[$index - 1] ?? null, $nodes[$index + 1] ?? null]);
+        $headings = [];
+        foreach (array_unique(array_column($graph->edges[$nodes[$index]] ?? [], 'to')) as $to) {
+            if (! in_array($to, $skip, true) && isset($graph->nodes[$to])) {
+                $headings[] = Geo::bearing($node['lat'], $node['lng'], $graph->nodes[$to]['lat'], $graph->nodes[$to]['lng']);
+            }
+        }
+
+        return $headings;
+    }
+
+    /**
+     * The places of interest a route may name as passed: every listed one with a point, except its two ends.
+     *
+     * @param  RouteEnd  $start  Where the route starts.
+     * @param  RouteEnd  $destination  Where it ends.
+     * @return list<Landmark> The places.
+     */
+    private function landmarks(RouteEnd $start, RouteEnd $destination): array
+    {
+        $landmarks = [];
+        foreach ($this->places->places([], [PlaceDirectory::BLUEPRINT]) as $place) {
+            if ($place->lat !== null && $place->lng !== null && $place->id !== $start->id && $place->id !== $destination->id) {
+                $landmarks[] = ['title' => $place->title, 'lat' => $place->lat, 'lng' => $place->lng];
+            }
+        }
+
+        return $landmarks;
+    }
+
+    /**
+     * What a person should know before setting out: the choice of each end's
+     * point, and whether the way has steps.
      *
      * @param  RouteEnd  $start  Where the route starts.
      * @param  RouteEnd  $destination  Where it ends.
      * @param  list<Edge>  $edges  The walkway edges, in order.
-     * @param  float  $toPath  The meters from the start to the walkways.
-     * @param  float  $fromPath  The meters from the walkways to the destination.
-     * @return list<array{instruction: string, meters: int}> The steps.
+     * @return list<string> The notes.
      */
-    private static function steps(RouteEnd $start, RouteEnd $destination, array $edges, float $toPath, float $fromPath): array
+    private static function notes(RouteEnd $start, RouteEnd $destination, array $edges): array
     {
-        // Join the edges into stretches of one name and one kind
-        /** @var list<array{name: ?string, steps: bool, meters: float}> $stretches */
-        $stretches = [];
-        $current = null;
+        $notes = array_values(array_filter([$start->note, $destination->note], static fn (?string $note): bool => $note !== null));
         foreach ($edges as $edge) {
-            if ($current !== null && $current['name'] === $edge['name'] && $current['steps'] === $edge['steps']) {
-                $current['meters'] += $edge['meters'];
+            if ($edge['steps']) {
+                $notes[] = 'This route has steps; the steps below say where.';
 
-                continue;
+                break;
             }
-            if ($current !== null) {
-                $stretches[] = $current;
-            }
-            $current = ['name' => $edge['name'], 'steps' => $edge['steps'], 'meters' => $edge['meters']];
         }
-        $stretches[] = $current ?? ['name' => null, 'steps' => false, 'meters' => 0.0];
 
-        // Say each stretch in words, between the start and the arrival, counting the
-        // walks to and from the walkways in the first and last stretches, and rounding
-        // the distance walked so far so the steps add up to the route's distance
-        $steps = [['instruction' => "Start at {$start->label()}.", 'meters' => 0]];
-        $last = count($stretches) - 1;
-        $walked = 0.0;
-        $said = 0;
-        foreach ($stretches as $index => $stretch) {
-            $walked += $stretch['meters'] + ($index === 0 ? $toPath : 0.0) + ($index === $last ? $fromPath : 0.0);
-            $meters = (int) round($walked) - $said;
-            $said += $meters;
-            $along = $stretch['name'] === null ? '' : " along {$stretch['name']}";
-            $steps[] = ['instruction' => "Walk {$meters} m{$along}.".($stretch['steps'] ? ' This part has steps.' : ''), 'meters' => $meters];
-        }
-        $steps[] = ['instruction' => "Arrive at {$destination->label()}.", 'meters' => 0];
-
-        return $steps;
+        return $notes;
     }
 
     /**

@@ -11,7 +11,7 @@ namespace UAMSWeb\Aether\CampusWayfinding\Routing;
  * edge is one straight stretch between two nodes, stored in both directions,
  * with its length and what the path file says about it.
  *
- * @phpstan-type Edge array{to: string, meters: float, steps: bool, name: ?string, surface: ?string}
+ * @phpstan-type Edge array{to: string, meters: float, steps: bool, name: ?string, surface: ?string, slope: ?string}
  */
 final readonly class PathGraph
 {

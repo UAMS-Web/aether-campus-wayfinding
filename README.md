@@ -66,7 +66,8 @@ With the map shown:
 When the site has walkways (`routing.paths`, see the [route endpoint](#route-endpoint)), the block also offers a walking route form above the list, with its script, even when no map style is set:
 
 - "From" and "To" offer every place the directory lists, buildings included. "Step-free route" asks for a route with no steps that reaches a building at a step-free entrance where one is recorded.
-- The route is listed as text: a summary with the distance and time, any notes, and each step. With the map shown, the route is also drawn on it, with its start and destination marked and named. Without a map, the text is the whole route.
+- The route is listed as text before the map: a summary with the distance and time, any notes, and each step. The text alone is enough to follow the route; with the map shown, the route is also drawn on it, with its start and destination marked and named. Screen readers hear the new summary once when the route changes, not each step.
+- "Print the route" prints the summary, notes and steps alone, in black on white and without the map; printing the whole page leaves the map and the controls out too. "Copy the steps" copies them as plain text.
 - A route that cannot be found shows the endpoint's message, and a link to the directory when `routing.directory_url` is set. The list of places stays either way.
 - "Start from the place nearest me" asks the browser for the visitor's position only when pressed, and sets "From" to the nearest place with a point. The position stays in the page; only the chosen place's id is sent.
 - Without JavaScript the form is hidden, since it needs the script to ask for a route.
@@ -75,7 +76,9 @@ When the site has walkways (`routing.paths`, see the [route endpoint](#route-end
 
 `GET /!/aether-campus-wayfinding/route?from=<id>&to=<id>&step_free=1` plans a walking route between two places the directory lists, named by their entry ids. It never takes a free coordinate. A building is reached at an entrance from `uams-web/aether-campus`: a step-free one when `step_free` is on and the building has one, and its main one otherwise, with a note saying so when a step-free one was wanted.
 
-A route answers `200` with `status: ok` and the route: its two ends, its line as GeoJSON, its distance in meters, its estimated time in seconds, a one-line summary, its steps and any notes. A step-free route never follows a walkway marked as having steps. Anything else answers with `status: failed`, a `reason`, a `message` a person can read, and the `directory_url`:
+A route answers `200` with `status: ok` and the route: its two ends, its line as GeoJSON, its distance in meters, its estimated time in seconds, a one-line summary, its steps and any notes. A step-free route never follows a walkway marked as having steps.
+
+The steps never depend on the map or on color. The first says where to start; each next one gives the turn in words with a compass heading ("Turn left onto Garden Path, heading west, for 120 m."), says when the stretch has steps and what its `surface` and `slope` are, and names the nearest listed point of interest within 30 m of the stretch with the side it is on ("Pass Cafe 10 on your right."). A new step begins where the walkway changes, and at a junction where the way turns by 20 degrees or more or another way leaves within 45 degrees of straight ahead, so every choice is said; a bend with no other way to take is followed, not announced. A walk of 5 m or more between a place and the walkways is a step of its own, with its heading ("Walk 40 m north to Main Walk."). The last step names the destination and adds its entrance's arrival description. When a route has steps, a note says so. Anything else answers with `status: failed`, a `reason`, a `message` a person can read, and the `directory_url`:
 
 | Reason | Status | When |
 | --- | --- | --- |
@@ -88,7 +91,7 @@ A route answers `200` with `status: ok` and the route: its two ends, its line as
 | `unavailable` | 503 | No path file is set, or it cannot be read; a file that cannot be read is logged as an error naming the fault. |
 | `rate_limited` | 429 | One address asked for too many routes in a minute. |
 
-The walkways come from a GeoJSON file the site provides: a `FeatureCollection` of `LineString` or `MultiLineString` features, one per walkway, drawn so that walkways meet at shared points. Each may have a `name`, which the steps use, `steps: true` for a walkway with steps, a `surface`, and `closed: true` to leave it out of every route. A place joins the walkways at a point of a walkway (a vertex), never partway along a straight stretch, so draw a point within `routing.snap_distance` of every place and entrance a walkway serves. The file is parsed once per change and kept in the application cache.
+The walkways come from a GeoJSON file the site provides: a `FeatureCollection` of `LineString` or `MultiLineString` features, one per walkway, drawn so that walkways meet at shared points. Each may have a `name`, which the steps use, `steps: true` for a walkway with steps, a `surface` and a `slope` in words (such as `brick` or `steep`), which the steps mention, and `closed: true` to leave it out of every route. A place joins the walkways at a point of a walkway (a vertex), never partway along a straight stretch, so draw a point within `routing.snap_distance` of every place and entrance a walkway serves. The file is parsed once per change and kept in the application cache.
 
 The rate limit counts requests by the visitor's address as Laravel reads it. Behind a load balancer or proxy, configure the application's trusted proxies, or every visitor shares the proxy's address and one limit.
 

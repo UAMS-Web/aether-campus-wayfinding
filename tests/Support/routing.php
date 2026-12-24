@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+use Illuminate\Http\JsonResponse;
+use Illuminate\Testing\TestResponse;
+use UAMSWeb\Aether\CampusWayfinding\Tests\TestCase;
+
 /*
  * Walkway files for the routing tests, and the campus they route over. Each
  * file is written to its own name in the system's temporary directory, so
@@ -12,6 +16,8 @@ declare(strict_types=1);
  * steps and a longer ramp avoids them, and the Bell Tower is reached only by
  * steps. Central Building has a main door with steps and a step-free east
  * door; the Annex has only a main door with steps.
+ *
+ * `requestRoute()` asks the endpoint for a route and `instructions()` reads its steps.
  */
 
 /**
@@ -81,4 +87,29 @@ function seedRoutes(): void
     ]);
     saveFacility('poi-tower', 'point_of_interest', ['title' => 'Bell Tower', 'map' => ['lat' => 10.053, 'lng' => -20.023]]);
     config()->set('aether-campus-wayfinding.routing.paths', writePathFile(campusWalkways()));
+}
+
+/**
+ * Ask the endpoint for a route.
+ *
+ * @param  TestCase  $test  The test asking.
+ * @param  array<array-key, mixed>  $query  The query string.
+ * @return TestResponse<JsonResponse> The response.
+ */
+function requestRoute(TestCase $test, array $query): TestResponse
+{
+    return $test->getJson('/!/aether-campus-wayfinding/route?'.http_build_query($query));
+}
+
+/**
+ * The instructions of a route's steps, in order.
+ *
+ * @param  TestResponse<JsonResponse>  $response  The endpoint's response.
+ * @return list<string> The instructions.
+ */
+function instructions(TestResponse $response): array
+{
+    $steps = $response->json('route.steps');
+
+    return is_array($steps) ? array_values(array_filter(array_column($steps, 'instruction'), is_string(...))) : [];
 }

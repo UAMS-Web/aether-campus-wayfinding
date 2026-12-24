@@ -12,7 +12,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { Protocol } from 'pmtiles'
 import './campus-map.css'
 import { initialView, markerLabel, readNumber, readPlace } from './campus-map/places.js'
-import { nearestPlace, readRouteAnswer, routeBounds, routeRequestUrl } from './campus-map/route.js'
+import { nearestPlace, readRouteAnswer, routeBounds, routeRequestUrl, routeText } from './campus-map/route.js'
 
 // MapLibre starts its worker from `maplibre-gl-worker.mjs` beside this file, with its own version
 // in the query; vite.frontend.config.js ships the worker there.
@@ -252,7 +252,7 @@ export function enhance(root) {
      * Draw the current route, or take the last one away, once the map has loaded. The map's own
      * `isStyleLoaded()` is false while any tile is loading, which would drop an answer, so this
      * waits only for the `load` event, after which a source and layers can always be added.
-     * The block's `data-campus-map-route` says how many points of a route the map holds.
+     * The block's `data-campus-map-route-drawn` says how many points of a route the map holds.
      */
     function paintRoute() {
         if (!map || !loaded) {
@@ -274,7 +274,7 @@ export function enhance(root) {
             map.addLayer({ id: `${ROUTE_SOURCE}-casing`, type: 'line', source: ROUTE_SOURCE, layout, paint: { 'line-color': '#ffffff', 'line-width': 9 } })
             map.addLayer({ id: ROUTE_SOURCE, type: 'line', source: ROUTE_SOURCE, layout, paint: { 'line-color': '#00467f', 'line-width': 5 } })
         }
-        root.dataset.campusMapRoute = String(route ? route.geometry.coordinates.length : 0)
+        root.dataset.campusMapRouteDrawn = String(route ? route.geometry.coordinates.length : 0)
         if (!route) {
             return
         }
@@ -358,6 +358,7 @@ export function enhanceRoutes(root, map) {
     const notes = result.querySelector('[data-campus-map-route-notes]')
     const steps = result.querySelector('[data-campus-map-route-steps]')
     const error = result.querySelector('[data-campus-map-route-error]')
+    const tools = result.querySelector('[data-campus-map-route-tools]')
     const directoryUrl = form.dataset.directoryUrl ?? null
     const options = [...from.options].filter((option) => option.value !== '').map((option) => ({
         id: option.value,
@@ -366,6 +367,7 @@ export function enhanceRoutes(root, map) {
         lng: readNumber(option.dataset.lng),
     }))
     let asked = 0
+    let shown = null
 
     /**
      * Fill a list with one item per text.
@@ -398,6 +400,8 @@ export function enhanceRoutes(root, map) {
         fill(steps, route.steps.map((step) => step.instruction))
         steps.hidden = false
         error.hidden = true
+        tools.hidden = false
+        shown = route
         result.hidden = false
         status.textContent = `Route found. ${line}`
         map?.showRoute(route)
@@ -423,6 +427,8 @@ export function enhanceRoutes(root, map) {
             error.append(' ', anchor)
         }
         error.hidden = false
+        tools.hidden = true
+        shown = null
         result.hidden = false
         status.textContent = message
         map?.clearRoute()
@@ -460,6 +466,42 @@ export function enhanceRoutes(root, map) {
             showRoute(answer.route)
         } else {
             showFailure(answer.message, answer.directoryUrl)
+        }
+    })
+
+    // Print the route alone: the print styles show only the result marked for printing, and never the map.
+    // The marks come off once printing is over, which a browser whose print() returns at once says only
+    // through `afterprint` or the end of the print media query, never when print() returns
+    tools.querySelector('[data-campus-map-route-print]').addEventListener('click', () => {
+        const media = window.matchMedia('print')
+        const done = () => {
+            delete document.documentElement.dataset.campusMapPrinting
+            delete result.dataset.campusMapPrinting
+            window.removeEventListener('afterprint', done)
+            media.removeEventListener('change', ended)
+        }
+        const ended = (event) => {
+            if (!event.matches) {
+                done()
+            }
+        }
+        document.documentElement.dataset.campusMapPrinting = ''
+        result.dataset.campusMapPrinting = ''
+        window.addEventListener('afterprint', done)
+        media.addEventListener('change', ended)
+        window.print()
+    })
+
+    // Copy the steps as plain text, to paste into a message or a note
+    tools.querySelector('[data-campus-map-route-copy]').addEventListener('click', async () => {
+        if (!shown) {
+            return
+        }
+        try {
+            await navigator.clipboard.writeText(routeText(shown))
+            status.textContent = 'The steps are copied.'
+        } catch {
+            status.textContent = 'The steps could not be copied here. Select them in the list to copy them.'
         }
     })
 

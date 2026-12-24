@@ -106,3 +106,16 @@ function renderCampusMap(array $parameters = []): string
 
     return $tag->index();
 }
+
+/**
+ * The titles of the places the list shows, in order.
+ *
+ * @param  string  $html  The rendered block.
+ * @return list<string> The titles.
+ */
+function listedTitles(string $html): array
+{
+    preg_match_all('/data-title="([^"]*)"/', $html, $matches);
+
+    return array_map(html_entity_decode(...), $matches[1]);
+}
