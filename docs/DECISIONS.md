@@ -65,3 +65,53 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 **Rejected.** Copying synced files from a newer template or another add-on by hand: the sync delivers them, and a hand copy fails the synced-files check. Copying a license from an existing add-on: legal has not decided which license applies.
 
 **Companion.** `UAMS-Web/aether-campus-wayfinding#1`.
+
+## 2026-12-23: Campus wayfinding is its own add-on (#4)
+
+**Decision.** Campus wayfinding (the place directory, outdoor routes, floor plans and QR start points) ships as its own package, `uams-web/aether-campus-wayfinding`. It requires `uams-web/aether-campus` and `uams-web/aether-page-builder`, below `1.0`. It refers to buildings by their `aether-campus` handle and copies no class, config key or handle from that add-on.
+
+**Why.** Every site that needs wayfinding gets it from one versioned package instead of carrying a copy. Buildings already have an owner in `aether-campus`, so a second copy of them would drift. The page builder is required because the add-on's blocks are to register through its `BlockRegistry`, and that registry is the page builder's.
+
+**Rejected.** Adding wayfinding to `aether-campus`: that add-on holds facility data and its resolvers, and sites that need the data but not the maps would install the maps too. Adding it to `aether-map-embeds`: that add-on is a purpose-neutral map of one point, and routes, floor plans and a directory are not that.
+
+**Companion.** `UAMS-Web/aether-campus-wayfinding#4`.
+
+## 2026-12-23: The add-on is MIT licensed (#4)
+
+**Decision.** The add-on is licensed under MIT: a `LICENSE` file with the MIT text and the copyright holder "UAMS Web Services" (#30), and `"license": "MIT"` in `composer.json`. This replaces the "no license" part of the 2026-12-23 entry for #1.
+
+**Why.** The operator chose MIT on 2026-12-23, matching the license the other Aether add-ons already ship, so the package can be submitted to Packagist with a declared license.
+
+**Rejected.** Waiting for the general decision from UAMS legal in `UAMS-Web/uams-statamic#261`: the operator chose not to wait. If that decision names another license, this entry is replaced.
+
+**Companion.** `UAMS-Web/aether-campus-wayfinding#4`, `UAMS-Web/aether-campus-wayfinding#30`.
+
+## 2026-12-23: Routes come from an owned graph computed in PHP (#8)
+
+**Decision.** Outdoor routes, and later indoor ones, are calculated by the add-on in PHP over its own graph of nodes and weighted edges, held as content (option B). No routing service and no database extension is involved.
+
+**Why.** Only a graph the add-on owns can carry elevator-only routes, closed paths and indoor links in the same model as outdoor routes, so one model serves every phase, and it needs no external service to run or pay for. The cost is that campus paths must be authored and kept correct; who does that is a separate decision.
+
+**Rejected.** A, a hosted or self-hosted routing service such as OpenRouteService, Valhalla or OSRM: indoor data on OpenStreetMap is thin, so the indoor phase would need its own graph anyway, and it adds a service to run or pay for. C, the graph shipped as JSON and routed in the browser: a large campus makes a large download, and the routing logic runs on phones. D, pgRouting: it needs PostgreSQL, which a typical Statamic host does not have.
+
+**Companion.** `UAMS-Web/aether-campus-wayfinding#8`.
+
+## 2026-12-23: The map draws vector tiles from a PMTiles file with MapLibre GL JS (#9)
+
+**Decision.** The campus map is vector tiles in a single PMTiles file on static storage, drawn in the browser with MapLibre GL JS (option B). The place directory and the text description of a route stay the non-map way to use the add-on, and the map view carries a text alternative.
+
+**Why.** Vector tiles let the map switch floors by showing and hiding layers, a PMTiles file costs nothing per request because static storage serves it, and the map data stays under the owner's control. Assumed, not checked: vector base map data for the campus exists to build the file from.
+
+**Rejected.** A, raster tiles with Leaflet: no floor switching, and the public OpenStreetMap tile server is not meant for high traffic. C, vector tiles from a third-party host: a recurring cost, keys to manage, and lock-in. Considered afterwards, from each format's documented behavior rather than a measurement: MBTiles holds the same tiles in a SQLite file that a browser cannot read from static storage, so it needs a tile server (it remains a likely build step, since tools convert it to PMTiles); Cloud Optimized GeoTIFF is raster imagery, without crisp vector zoom or per-floor layers; FlatGeobuf is a vector format without tiles that MapLibre does not read natively, and it would compete with GeoJSON for the floor plan and routing data, not with PMTiles for the base map.
+
+**Companion.** `UAMS-Web/aether-campus-wayfinding#9`.
+
+## 2026-12-23: Floor plans start as hand-traced GeoJSON, later from facilities exports (#10)
+
+**Decision.** For the first buildings, a small team hand-traces rooms and corridors as GeoJSON over the existing PDF floor plans, in the format the map already reads (option B). The planned long-term source is facilities' CAD or BIM exports converted to GeoJSON (option A), once facilities can supply them; that changes where the file comes from, not how the map reads it.
+
+**Why.** Traced GeoJSON gives the map real geometry now, without waiting on exports, and that geometry can feed the routing graph and generate the text a screen reader needs. Moving to exports later keeps the data current with the buildings without changing the add-on.
+
+**Rejected.** C, an image or PDF per floor: it has no geometry, so it can feed neither routing nor an accessible text description. D, a vendor mapping service: cost, lock-in and licensing, against the decision to own the routing graph.
+
+**Companion.** `UAMS-Web/aether-campus-wayfinding#10`.
