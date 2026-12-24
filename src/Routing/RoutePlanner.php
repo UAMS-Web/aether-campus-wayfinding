@@ -33,6 +33,12 @@ final readonly class RoutePlanner
     private const string BUILDING = 'building';
 
     /**
+     * The shape of a cached graph, part of its cache key: raise it whenever an
+     * edge gains or loses a key, so a graph cached in the old shape is read again.
+     */
+    private const int GRAPH_FORMAT = 2;
+
+    /**
      * @param  PlaceDirectory  $places  The places a route may start or end at.
      * @param  BuildingEntranceService  $entrances  The entrances `aether-campus` keeps on each building.
      * @param  PathGraphReader  $reader  Reads the host's path file.
@@ -212,7 +218,7 @@ final readonly class RoutePlanner
         if ($modified === false || $size === false) {
             return $this->reader->read($path);
         }
-        $key = 'aether-campus-wayfinding:paths:'.sha1("{$path}|{$modified}|{$size}");
+        $key = 'aether-campus-wayfinding:paths:v'.self::GRAPH_FORMAT.':'.sha1("{$path}|{$modified}|{$size}");
 
         // Rebuild the graph unless the cache holds this version
         $stored = Cache::get($key);
@@ -233,8 +239,9 @@ final readonly class RoutePlanner
      * @param  RouteEnd  $start  Where the route starts.
      * @param  RouteEnd  $destination  Where it ends.
      * @param  bool  $stepFree  Whether it must avoid steps.
+     * @param  bool  $describe  Whether to write its steps and notes; a route only checked for leaves them empty.
      */
-    private function walk(PathGraph $graph, RouteEnd $start, RouteEnd $destination, bool $stepFree): ?Route
+    private function walk(PathGraph $graph, RouteEnd $start, RouteEnd $destination, bool $stepFree, bool $describe = true): ?Route
     {
         // Join each end to every walkway point it may use, then take the shortest way between any of them
         $within = self::number(config('aether-campus-wayfinding.routing.snap_distance'), 75.0);
@@ -270,8 +277,8 @@ final readonly class RoutePlanner
             coordinates: self::distinct($coordinates),
             meters: (int) round($meters),
             seconds: (int) ceil($meters / $speed),
-            steps: Directions::steps($start, $destination, self::legs($graph, $way['nodes'], $way['edges']), $toPath, $fromPath, $this->landmarks($start, $destination)),
-            notes: self::notes($start, $destination, $way['edges']),
+            steps: $describe ? Directions::steps($start, $destination, self::legs($graph, $way['nodes'], $way['edges']), $toPath, $fromPath, $this->landmarks($start, $destination)) : [],
+            notes: $describe ? self::notes($start, $destination, $way['edges']) : [],
         );
     }
 
@@ -286,7 +293,7 @@ final readonly class RoutePlanner
      */
     private function failure(PathGraph $graph, RouteEnd $start, RouteEnd $destination, bool $stepFree): RouteFailure
     {
-        if ($stepFree && $this->walk($graph, $start, $destination, false) instanceof Route) {
+        if ($stepFree && $this->walk($graph, $start, $destination, false, false) instanceof Route) {
             return new RouteFailure(RouteFailure::NO_STEP_FREE_ROUTE, "There is no step-free route from {$start->title} to {$destination->title}: every way between them has steps.");
         }
 
@@ -294,7 +301,7 @@ final readonly class RoutePlanner
     }
 
     /**
-     * The walkway edges of a way, each with its two ends and whether it starts at a junction.
+     * The walkway edges of a way, each with its two ends and the other ways out of its start.
      *
      * @param  PathGraph  $graph  The walkways.
      * @param  list<string>  $nodes  The nodes passed, in order.
@@ -313,11 +320,34 @@ final readonly class RoutePlanner
                 'steps' => $edge['steps'],
                 'surface' => $edge['surface'],
                 'slope' => $edge['slope'],
-                'junction' => $graph->isJunction($nodes[$index]),
+                'branches' => self::branches($graph, $nodes, $index),
             ];
         }
 
         return $legs;
+    }
+
+    /**
+     * The headings of the ways out of a node of a route other than the way
+     * it came in by and the way it goes on by.
+     *
+     * @param  PathGraph  $graph  The walkways.
+     * @param  list<string>  $nodes  The nodes passed, in order.
+     * @param  int  $index  The node's place in the route.
+     * @return list<float> The headings, in degrees.
+     */
+    private static function branches(PathGraph $graph, array $nodes, int $index): array
+    {
+        $node = $graph->nodes[$nodes[$index]];
+        $skip = array_filter([$nodes[$index - 1] ?? null, $nodes[$index + 1] ?? null]);
+        $headings = [];
+        foreach (array_unique(array_column($graph->edges[$nodes[$index]] ?? [], 'to')) as $to) {
+            if (! in_array($to, $skip, true) && isset($graph->nodes[$to])) {
+                $headings[] = Geo::bearing($node['lat'], $node['lng'], $graph->nodes[$to]['lat'], $graph->nodes[$to]['lng']);
+            }
+        }
+
+        return $headings;
     }
 
     /**

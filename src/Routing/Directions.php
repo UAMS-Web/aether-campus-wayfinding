@@ -6,19 +6,22 @@ namespace UAMSWeb\Aether\CampusWayfinding\Routing;
 
 /**
  * Turns a route's walkways into steps a person can follow without the map:
- * where to start, each stretch with its direction in words and its compass
- * heading, what the stretch is like underfoot, a place of interest passed on
- * the way, and where to arrive.
+ * where to start, the walk to the first walkway, each stretch with its
+ * direction in words and its compass heading, what the stretch is like
+ * underfoot, a place of interest passed on the way, the walk from the last
+ * walkway, and where to arrive.
  *
  * A stretch is a run of walkway with one name, one kind (steps or not), one
  * surface and one slope. A new stretch also begins at a junction where the
- * way turns by at least {@see self::JUNCTION_TURN} degrees, so a turn there
- * is never left unsaid.
+ * way turns by {@see self::TURN} degrees or more, or where another way leaves
+ * within {@see self::FORK} degrees of straight ahead, so every choice a
+ * person must make is said. A bend with no other way to take is followed,
+ * not said.
  *
  * @phpstan-type Point array{lat: float, lng: float}
- * @phpstan-type Leg array{from: Point, to: Point, meters: float, name: ?string, steps: bool, surface: ?string, slope: ?string, junction: bool}
+ * @phpstan-type Leg array{from: Point, to: Point, meters: float, name: ?string, steps: bool, surface: ?string, slope: ?string, branches: list<float>}
  * @phpstan-type Landmark array{title: string, lat: float, lng: float}
- * @phpstan-type Stretch array{name: ?string, steps: bool, surface: ?string, slope: ?string, meters: float, legs: list<Leg>}
+ * @phpstan-type Stretch array{name: ?string, steps: bool, surface: ?string, slope: ?string, meters: float, legs: non-empty-list<Leg>}
  */
 final class Directions
 {
@@ -30,12 +33,22 @@ final class Directions
     /**
      * The smallest turn, in degrees, at a junction that begins a new step on the same walkway.
      */
-    public const float JUNCTION_TURN = 45.0;
+    public const float TURN = 20.0;
+
+    /**
+     * How near straight ahead, in degrees, another way out of a junction makes it a fork that begins a new step.
+     */
+    public const float FORK = 45.0;
 
     /**
      * How close to the way, in meters, a place is on it, with no side to name.
      */
     public const float ON_THE_WAY = 3.0;
+
+    /**
+     * The shortest walk, in meters, to or from the walkways that is a step of its own; a shorter one counts in the next or last stretch.
+     */
+    public const float CONNECTOR = 5.0;
 
     /**
      * The eight compass points, clockwise from north.
@@ -48,48 +61,60 @@ final class Directions
      * @param  RouteEnd  $start  Where the route starts.
      * @param  RouteEnd  $destination  Where it ends.
      * @param  list<Leg>  $legs  The walkway edges, in order.
-     * @param  float  $toPath  The meters from the start to the walkways, counted in the first step.
-     * @param  float  $fromPath  The meters from the walkways to the destination, counted in the last step.
+     * @param  float  $toPath  The meters from the start to the walkways.
+     * @param  float  $fromPath  The meters from the walkways to the destination.
      * @param  list<Landmark>  $landmarks  The places of interest that may be named as passed.
      * @return list<array{instruction: string, meters: int}> The steps.
      */
     public static function steps(RouteEnd $start, RouteEnd $destination, array $legs, float $toPath, float $fromPath, array $landmarks): array
     {
-        $stretches = self::stretches($legs);
+        // Say each walk in words, as text and the meters it covers
+        $walks = [];
+        $first = $legs[0] ?? null;
+        $last = $legs === [] ? null : $legs[array_key_last($legs)];
+        if ($first === null || $last === null) {
+            // With no walkway to follow, walk straight to the destination
+            $heading = self::bearingBetween($start->lat, $start->lng, $destination->lat, $destination->lng);
+            $walks[] = [static fn (int $meters): string => $heading === null ? "Walk {$meters} m." : "Walk {$meters} m ".self::compass($heading).'.', $toPath + $fromPath];
+        } else {
+            $stretches = self::stretches($legs);
+            $lastIndex = count($stretches) - 1;
 
-        // Say each stretch in words between the start and the arrival, rounding the distance
-        // walked so far so the steps add up to the route's distance
+            // Walk to the walkways as a step of its own, or as part of the first stretch when it is short
+            $leadIn = $toPath >= self::CONNECTOR;
+            if ($leadIn) {
+                $onto = $stretches[0]['name'] ?? 'the path';
+                $heading = self::compass(Geo::bearing($start->lat, $start->lng, $first['from']['lat'], $first['from']['lng']));
+                $walks[] = [static fn (int $meters): string => "Walk {$meters} m {$heading} to {$onto}.", $toPath];
+            }
+            $leadOut = $fromPath >= self::CONNECTOR;
+
+            // Name each landmark on the stretch it is nearest
+            $passed = self::passed($stretches, $landmarks);
+
+            foreach ($stretches as $index => $stretch) {
+                $meters = $stretch['meters'] + ($index === 0 && ! $leadIn ? $toPath : 0.0) + ($index === $lastIndex && ! $leadOut ? $fromPath : 0.0);
+                $previous = $index > 0 ? $stretches[$index - 1] : null;
+                $walks[] = [static fn (int $said): string => self::describe($stretch, $previous, $said, $passed[$index] ?? null), $meters];
+            }
+
+            // Walk from the walkways to the destination
+            if ($leadOut) {
+                $heading = self::compass(Geo::bearing($last['to']['lat'], $last['to']['lng'], $destination->lat, $destination->lng));
+                $label = $destination->label();
+                $walks[] = [static fn (int $meters): string => "Walk {$meters} m {$heading} to {$label}.", $fromPath];
+            }
+        }
+
+        // Round the distance walked so far, so the steps add up to the route's distance
         $steps = [['instruction' => "Start at {$start->label()}.", 'meters' => 0]];
-        $last = count($stretches) - 1;
         $walked = 0.0;
         $said = 0;
-        $named = [];
-        foreach ($stretches as $index => $stretch) {
-            $walked += $stretch['meters'] + ($index === 0 ? $toPath : 0.0) + ($index === $last ? $fromPath : 0.0);
-            $meters = (int) round($walked) - $said;
-            $said += $meters;
-
-            // The way to go: a heading to start, then a turn with a heading at each change
-            $previous = $index > 0 ? $stretches[$index - 1] : null;
-            $sentences = [self::direction($stretch, $previous, $meters)];
-
-            // What the stretch is like, and a place passed on it
-            if ($stretch['steps']) {
-                $sentences[] = 'This part has steps.';
-            }
-            if ($stretch['surface'] !== null) {
-                $sentences[] = "Surface: {$stretch['surface']}.";
-            }
-            if ($stretch['slope'] !== null) {
-                $sentences[] = "Slope: {$stretch['slope']}.";
-            }
-            $landmark = self::landmark($stretch['legs'], $landmarks, $named);
-            if ($landmark !== null) {
-                $named[] = $landmark['title'];
-                $sentences[] = $landmark['side'] === null ? "Pass {$landmark['title']}." : "Pass {$landmark['title']} on your {$landmark['side']}.";
-            }
-
-            $steps[] = ['instruction' => implode(' ', $sentences), 'meters' => $meters];
+        foreach ($walks as [$text, $meters]) {
+            $walked += $meters;
+            $step = (int) round($walked) - $said;
+            $said += $step;
+            $steps[] = ['instruction' => $text($step), 'meters' => $step];
         }
 
         // Arrive, with what the entrance is like when it is described
@@ -122,7 +147,7 @@ final class Directions
         $side = $change > 0 ? 'right' : 'left';
 
         return match (true) {
-            abs($change) < 20.0 => 'Continue straight',
+            abs($change) < self::TURN => 'Continue straight',
             abs($change) < 60.0 => "Turn slightly {$side}",
             abs($change) < 135.0 => "Turn {$side}",
             default => "Turn sharply {$side}",
@@ -132,15 +157,15 @@ final class Directions
     /**
      * Group the legs into stretches.
      *
-     * @param  list<Leg>  $legs  The walkway edges, in order.
-     * @return non-empty-list<Stretch> The stretches; one with no legs when the route has none.
+     * @param  non-empty-list<Leg>  $legs  The walkway edges, in order.
+     * @return non-empty-list<Stretch> The stretches.
      */
     private static function stretches(array $legs): array
     {
         $stretches = [];
         $current = null;
         foreach ($legs as $leg) {
-            // Carry on in the same stretch while the walkway and its kind are unchanged and no junction turns the way
+            // Carry on in the same stretch while the walkway and its kind are unchanged and no junction asks for a choice
             if ($current !== null && self::same($current, $leg)) {
                 $current['meters'] += $leg['meters'];
                 $current['legs'][] = $leg;
@@ -152,7 +177,7 @@ final class Directions
             }
             $current = ['name' => $leg['name'], 'steps' => $leg['steps'], 'surface' => $leg['surface'], 'slope' => $leg['slope'], 'meters' => $leg['meters'], 'legs' => [$leg]];
         }
-        $stretches[] = $current ?? ['name' => null, 'steps' => false, 'surface' => null, 'slope' => null, 'meters' => 0.0, 'legs' => []];
+        $stretches[] = $current;
 
         return $stretches;
     }
@@ -169,10 +194,45 @@ final class Directions
             return false;
         }
 
-        // A turn at a junction starts a new step, even on the same walkway
-        $before = $stretch['legs'][array_key_last($stretch['legs'])] ?? null;
+        // At a junction, a turn, or another way close to straight ahead, is a choice to say
+        $before = self::heading($stretch['legs'][array_key_last($stretch['legs'])]);
+        if (abs(self::change($before, self::heading($leg))) >= self::TURN && $leg['branches'] !== []) {
+            return false;
+        }
+        foreach ($leg['branches'] as $branch) {
+            if (abs(self::change($before, $branch)) < self::FORK) {
+                return false;
+            }
+        }
 
-        return ! $leg['junction'] || $before === null || abs(self::change(self::heading($before), self::heading($leg))) < self::JUNCTION_TURN;
+        return true;
+    }
+
+    /**
+     * The step for a stretch: which way to go, how far, what it is like, and the place passed.
+     *
+     * @param  Stretch  $stretch  The stretch.
+     * @param  ?Stretch  $previous  The stretch before it, if any.
+     * @param  int  $meters  The meters to walk.
+     * @param  ?array{title: string, side: ?string}  $passed  The place passed on it, if any.
+     */
+    private static function describe(array $stretch, ?array $previous, int $meters, ?array $passed): string
+    {
+        $sentences = [self::direction($stretch, $previous, $meters)];
+        if ($stretch['steps']) {
+            $sentences[] = 'This part has steps.';
+        }
+        if ($stretch['surface'] !== null) {
+            $sentences[] = "Surface: {$stretch['surface']}.";
+        }
+        if ($stretch['slope'] !== null) {
+            $sentences[] = "Slope: {$stretch['slope']}.";
+        }
+        if ($passed !== null) {
+            $sentences[] = $passed['side'] === null ? "Pass {$passed['title']}." : "Pass {$passed['title']} on your {$passed['side']}.";
+        }
+
+        return implode(' ', $sentences);
     }
 
     /**
@@ -184,24 +244,17 @@ final class Directions
      */
     private static function direction(array $stretch, ?array $previous, int $meters): string
     {
-        $first = $stretch['legs'][0] ?? null;
+        $heading = self::heading($stretch['legs'][0]);
+        $compass = self::compass($heading);
         $name = $stretch['name'];
 
-        // With no walkway to follow, say only how far to walk
-        if ($first === null) {
-            return "Walk {$meters} m.";
-        }
-        $heading = self::heading($first);
-        $compass = self::compass($heading);
-
         // Head off on the first stretch
-        $before = $previous === null ? null : ($previous['legs'][array_key_last($previous['legs'])] ?? null);
-        if ($before === null) {
+        if ($previous === null) {
             return $name === null ? "Head {$compass} for {$meters} m." : "Head {$compass} along {$name} for {$meters} m.";
         }
 
         // Turn onto a new walkway, or keep to the same one
-        $turn = self::turn(self::heading($before), $heading);
+        $turn = self::turn(self::heading($previous['legs'][array_key_last($previous['legs'])]), $heading);
         $onto = match (true) {
             $name === null => '',
             $name === $previous['name'] => " along {$name}",
@@ -212,40 +265,48 @@ final class Directions
     }
 
     /**
-     * The nearest place of interest within reach of a stretch, and the side it is on.
+     * The place of interest each stretch passes: every place within reach is
+     * given to the stretch it is nearest, and each stretch names the nearest
+     * of its own.
      *
-     * @param  list<Leg>  $legs  The stretch's legs.
+     * @param  non-empty-list<Stretch>  $stretches  The stretches.
      * @param  list<Landmark>  $landmarks  The places that may be named.
-     * @param  list<string>  $named  The places already named, which are not named again.
-     * @return ?array{title: string, side: ?string} The place and its side, with no side for one on the way; null when none is near.
+     * @return array<int, array{title: string, side: ?string}> The place each stretch passes, by the stretch's index.
      */
-    private static function landmark(array $legs, array $landmarks, array $named): ?array
+    private static function passed(array $stretches, array $landmarks): array
     {
-        $best = null;
+        $nearest = [];
         foreach ($landmarks as $landmark) {
-            if (in_array($landmark['title'], $named, true)) {
-                continue;
-            }
-            foreach ($legs as $leg) {
-                [$distance, $side] = self::offset($leg, $landmark);
-                if ($distance <= self::LANDMARK_DISTANCE && ($best === null || $distance < $best['distance'])) {
-                    $best = ['title' => $landmark['title'], 'side' => $side, 'distance' => $distance];
+            // Find the stretch this place is nearest, within reach
+            $best = null;
+            foreach ($stretches as $index => $stretch) {
+                foreach ($stretch['legs'] as $leg) {
+                    [$distance, $side] = self::offset($leg, $landmark);
+                    if ($distance <= self::LANDMARK_DISTANCE && ($best === null || $distance < $best['distance'])) {
+                        $best = ['index' => $index, 'distance' => $distance, 'side' => $side];
+                    }
                 }
+            }
+
+            // Keep it when it is the nearest place to that stretch so far
+            if ($best !== null && (! isset($nearest[$best['index']]) || $best['distance'] < $nearest[$best['index']]['distance'])) {
+                $nearest[$best['index']] = ['title' => $landmark['title'], 'side' => $best['side'], 'distance' => $best['distance']];
             }
         }
 
-        return $best === null ? null : ['title' => $best['title'], 'side' => $best['distance'] < self::ON_THE_WAY ? null : $best['side']];
+        return array_map(static fn (array $place): array => ['title' => $place['title'], 'side' => $place['side']], $nearest);
     }
 
     /**
      * How far a point is from a leg, and on which side of it.
      *
      * The leg is flattened onto a local plane in meters, which is exact enough
-     * over the length of a campus walkway.
+     * over the length of a campus walkway. A point beside the leg has a side;
+     * one on the way, or beyond either end, has none.
      *
      * @param  Leg  $leg  The leg.
      * @param  Landmark  $point  The point.
-     * @return array{0: float, 1: string} The distance in meters, and "left" or "right" as the leg is walked.
+     * @return array{0: float, 1: ?string} The distance in meters, and "left", "right" or null as the leg is walked.
      */
     private static function offset(array $leg, array $point): array
     {
@@ -260,10 +321,12 @@ final class Directions
 
         // Find the nearest point of the leg, and which side of its line the point is on
         $length = $dx * $dx + $dy * $dy;
-        $t = $length > 0.0 ? max(0.0, min(1.0, ($px * $dx + $py * $dy) / $length)) : 0.0;
+        $along = $length > 0.0 ? ($px * $dx + $py * $dy) / $length : 0.0;
+        $t = max(0.0, min(1.0, $along));
         $distance = hypot($px - $t * $dx, $py - $t * $dy);
+        $beside = $along > 0.0 && $along < 1.0 && $distance >= self::ON_THE_WAY;
 
-        return [$distance, $dx * $py - $dy * $px > 0.0 ? 'left' : 'right'];
+        return [$distance, $beside ? ($dx * $py - $dy * $px > 0.0 ? 'left' : 'right') : null];
     }
 
     /**
@@ -274,6 +337,19 @@ final class Directions
     private static function heading(array $leg): float
     {
         return Geo::bearing($leg['from']['lat'], $leg['from']['lng'], $leg['to']['lat'], $leg['to']['lng']);
+    }
+
+    /**
+     * The bearing between two points, or null when they are too close to have one.
+     *
+     * @param  float  $lat1  The first latitude.
+     * @param  float  $lng1  The first longitude.
+     * @param  float  $lat2  The second latitude.
+     * @param  float  $lng2  The second longitude.
+     */
+    private static function bearingBetween(float $lat1, float $lng1, float $lat2, float $lng2): ?float
+    {
+        return Geo::meters($lat1, $lng1, $lat2, $lng2) < 1.0 ? null : Geo::bearing($lat1, $lng1, $lat2, $lng2);
     }
 
     /**

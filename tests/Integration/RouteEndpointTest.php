@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Testing\TestResponse;
 use Statamic\Entries\Entry;
@@ -130,8 +131,8 @@ it('joins the walkways wherever the whole way is shortest, not only at the neare
 
     expect(instructions($response))->toContain($reason);
 })->with([
-    'step-free, past the dead-end stub' => ['1', 'Head east along Ramp for 257 m.'],
-    'any, over the stairs' => ['0', 'Head east along Stub for 120 m.'],
+    'step-free, past the dead-end stub' => ['1', 'Head east along Ramp for 222 m.'],
+    'any, over the stairs' => ['0', 'Head east along Stub for 109 m.'],
 ]);
 
 it('reads the path file again once it changes', function (): void {
@@ -271,4 +272,33 @@ it('names a place of interest passed on the way, but never either end of the rou
         'Arrive at Bell Tower.',
     ])
         ->and(implode(' ', instructions($ends)))->not->toContain('Pass ');
+});
+
+it('says the way to take at a fork in one walkway, from the walkways themselves', function (): void {
+    seedRoutes();
+    saveFacility('poi-gate', 'point_of_interest', ['title' => 'Gate', 'map' => ['lat' => 10.0, 'lng' => 20.0]]);
+    saveFacility('poi-court', 'point_of_interest', ['title' => 'Court', 'map' => ['lat' => 10.002, 'lng' => 20.00005]]);
+    config()->set('aether-campus-wayfinding.routing.paths', writePathFile([
+        walkway([[10.0, 20.0], [10.001, 20.0], [10.002, 20.00005]], ['name' => 'Trail']),
+        walkway([[10.001, 20.0], [10.002, 19.9995]], ['name' => 'Trail']),
+    ]));
+
+    expect(instructions(requestRoute(['from' => 'poi-gate', 'to' => 'poi-court'])->assertOk()))->toBe([
+        'Start at Gate.',
+        'Head north along Trail for 111 m.',
+        'Continue straight along Trail, heading north, for 112 m.',
+        'Arrive at Court.',
+    ]);
+});
+
+it('reads the path file again rather than use a graph cached in an earlier shape', function (): void {
+    seedRoutes();
+    $path = config('aether-campus-wayfinding.routing.paths');
+    $path = is_string($path) ? $path : '';
+    clearstatcache(true, $path);
+
+    // A graph cached under the key an earlier version used, whose edges have no slope
+    Cache::forever('aether-campus-wayfinding:paths:'.sha1($path.'|'.filemtime($path).'|'.filesize($path)), ['nodes' => ['x' => ['lat' => 10.0, 'lng' => 20.0]], 'edges' => ['x' => [['to' => 'x', 'meters' => 1.0, 'steps' => false, 'name' => null, 'surface' => null]]]]);
+
+    expect(requestRoute(['from' => 'poi-cafe', 'to' => 'poi-pharmacy'])->assertOk()->json('route.distance'))->toBe(156);
 });

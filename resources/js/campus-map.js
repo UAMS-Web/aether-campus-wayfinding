@@ -469,17 +469,27 @@ export function enhanceRoutes(root, map) {
         }
     })
 
-    // Print the route alone: the print styles show only the result marked for printing, and never the map
+    // Print the route alone: the print styles show only the result marked for printing, and never the map.
+    // The marks come off once printing is over, which a browser whose print() returns at once says only
+    // through `afterprint` or the end of the print media query, never when print() returns
     tools.querySelector('[data-campus-map-route-print]').addEventListener('click', () => {
+        const media = window.matchMedia('print')
         const done = () => {
             delete document.documentElement.dataset.campusMapPrinting
             delete result.dataset.campusMapPrinting
+            window.removeEventListener('afterprint', done)
+            media.removeEventListener('change', ended)
+        }
+        const ended = (event) => {
+            if (!event.matches) {
+                done()
+            }
         }
         document.documentElement.dataset.campusMapPrinting = ''
         result.dataset.campusMapPrinting = ''
-        window.addEventListener('afterprint', done, { once: true })
+        window.addEventListener('afterprint', done)
+        media.addEventListener('change', ended)
         window.print()
-        done()
     })
 
     // Copy the steps as plain text, to paste into a message or a note

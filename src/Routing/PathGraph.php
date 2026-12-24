@@ -66,16 +66,6 @@ final readonly class PathGraph
     }
 
     /**
-     * Whether a node joins three or more walkway points, where a person must choose a way.
-     *
-     * @param  string  $key  The node's key.
-     */
-    public function isJunction(string $key): bool
-    {
-        return count(array_unique(array_column($this->edges[$key] ?? [], 'to'))) >= 3;
-    }
-
-    /**
      * Whether any edge without steps leaves a node.
      *
      * @param  string  $key  The node's key.

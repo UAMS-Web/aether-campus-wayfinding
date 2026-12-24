@@ -281,12 +281,14 @@ test.describe('printing and copying', () => {
     test('"Print the route" prints the result alone, then puts the page back', async ({ page }) => {
         await page.addInitScript(() => {
             window.printed = []
+            // Return at once, as a browser whose print dialog does not block does, and finish printing later
             window.print = () => {
                 window.printed.push({
                     page: document.documentElement.hasAttribute('data-campus-map-printing'),
                     result: document.querySelector('[data-campus-map-route-result]').hasAttribute('data-campus-map-printing'),
                 })
             }
+            window.finishPrinting = () => window.dispatchEvent(new Event('afterprint'))
         })
         await serveRoutes(page)
         await page.goto('/route.html')
@@ -294,16 +296,15 @@ test.describe('printing and copying', () => {
 
         await page.getByRole('button', { name: 'Print the route' }).click()
 
+        // While printing, the page around the result is hidden; once printing ends it is back
         expect(await page.evaluate(() => window.printed)).toEqual([{ page: true, result: true }])
-        expect(await page.evaluate(() => document.querySelectorAll('[data-campus-map-printing]').length)).toBe(0)
         await page.emulateMedia({ media: 'print' })
-        await page.evaluate(() => {
-            document.documentElement.dataset.campusMapPrinting = ''
-            document.querySelector('[data-campus-map-route-result]').dataset.campusMapPrinting = ''
-        })
         await expect(page.locator('#before')).toHaveCSS('visibility', 'hidden')
         await expect(page.locator('[data-campus-map-place]').first()).toHaveCSS('visibility', 'hidden')
         await expect(result(page).locator('[data-campus-map-route-steps] li').first()).toHaveCSS('visibility', 'visible')
+        await page.evaluate(() => window.finishPrinting())
+        expect(await page.evaluate(() => document.querySelectorAll('[data-campus-map-printing]').length)).toBe(0)
+        await expect(page.locator('#before')).toHaveCSS('visibility', 'visible')
     })
 
     test('copies the summary, notes and numbered steps as text', async ({ page, context }) => {
