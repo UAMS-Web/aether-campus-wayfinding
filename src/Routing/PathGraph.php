@@ -38,29 +38,31 @@ final readonly class PathGraph
     }
 
     /**
-     * The node nearest a point, within a distance.
+     * The nodes within a distance of a point, each with its distance. A place
+     * joins the walkways only at a node, never partway along a stretch, so a
+     * walkway needs a point within that distance of every place it serves.
      *
      * @param  float  $lat  The point's latitude.
      * @param  float  $lng  The point's longitude.
      * @param  float  $within  The farthest a node may be, in meters.
      * @param  bool  $stepFree  Whether to consider only nodes a step-free edge leaves.
-     * @return array{key: string, meters: float}|null The node and its distance, or null when none is close enough.
+     * @return array<string, float> The distance in meters to each node close enough, by the node's key.
      */
-    public function nearest(float $lat, float $lng, float $within, bool $stepFree): ?array
+    public function near(float $lat, float $lng, float $within, bool $stepFree): array
     {
         // Measure every node that a route of this kind could leave
-        $best = null;
+        $near = [];
         foreach ($this->nodes as $key => $node) {
             if ($stepFree && ! $this->hasStepFreeEdge($key)) {
                 continue;
             }
             $meters = Geo::meters($lat, $lng, $node['lat'], $node['lng']);
-            if ($meters <= $within && ($best === null || $meters < $best['meters'])) {
-                $best = ['key' => $key, 'meters' => $meters];
+            if ($meters <= $within) {
+                $near[$key] = $meters;
             }
         }
 
-        return $best;
+        return $near;
     }
 
     /**

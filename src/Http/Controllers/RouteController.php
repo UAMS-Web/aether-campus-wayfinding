@@ -13,8 +13,9 @@ use UAMSWeb\Aether\CampusWayfinding\Routing\RoutePlanner;
 /**
  * The route endpoint: `GET /!/aether-campus-wayfinding/route?from=<id>&to=<id>&step_free=1`.
  *
- * `from` and `to` are entry ids of places the directory lists; nothing else is
- * read, so the endpoint never routes to a free coordinate. A route answers
+ * `from` and `to` are entry ids of places the directory lists, and `step_free`
+ * turns on step-free routing; nothing else is read, so the endpoint never
+ * routes to a free coordinate. A route answers
  * `200` with `status: ok`; a failure answers with `status: failed`, a reason,
  * a message a person can read and the directory link, if one is configured.
  */
@@ -59,6 +60,7 @@ final class RouteController
      * A failure as the endpoint returns it.
      *
      * @param  RouteFailure  $failure  The failure.
+     * @param  ?int  $status  The HTTP status, when it is not the failure's own.
      */
     public static function failed(RouteFailure $failure, ?int $status = null): JsonResponse
     {

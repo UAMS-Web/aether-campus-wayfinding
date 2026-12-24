@@ -5,6 +5,8 @@ declare(strict_types=1);
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Testing\TestResponse;
+use Statamic\Entries\Entry;
+use Statamic\Facades\Collection;
 
 /*
  * The route endpoint over the seeded campus: Central Building (building-1),
@@ -127,7 +129,81 @@ it('says when a building has no step-free entrance and uses its main one', funct
     $response = requestRoute(['from' => 'poi-cafe', 'to' => 'building-5', 'step_free' => 'true'])->assertOk();
 
     expect($response->json('route.to.entrance'))->toBe('Front door')
+        ->and($response->json('route.summary'))->toEndWith(', on step-free walkways')
         ->and($response->json('route.notes'))->toBe(['No step-free entrance is recorded for Annex, so the route ends at its main entrance.']);
+});
+
+it('says when the step-free entrance of a building has no location yet', function (): void {
+    seedRoutes();
+    saveFacility('building-5', 'building', [
+        'title' => 'Annex',
+        'entrances' => [
+            ['id' => 'annex-main', 'label' => 'Front door', 'is_main' => true, 'step_free' => 'no', 'map' => ['lat' => 10.0511, 'lng' => -20.0211]],
+            ['id' => 'annex-side', 'label' => 'Side door', 'is_main' => false, 'step_free' => 'yes'],
+        ],
+    ]);
+
+    expect(requestRoute(['from' => 'building-5', 'to' => 'poi-cafe', 'step_free' => '1'])->assertOk()->json('route.notes'))
+        ->toBe(['The step-free entrance of Annex has no location on the map yet, so the route starts at its main entrance.']);
+});
+
+it('uses the own point of a building, with a note, when it has no entrances on a step-free route', function (): void {
+    seedRoutes();
+    saveFacility('building-6', 'building', ['title' => 'Lodge', 'map' => ['lat' => 10.0512, 'lng' => -20.0212]]);
+
+    $response = requestRoute(['from' => 'poi-cafe', 'to' => 'building-6', 'step_free' => '1'])->assertOk();
+
+    expect($response->json('route.to'))->toMatchArray(['entrance' => null, 'lat' => 10.0512, 'lng' => -20.0212])
+        ->and($response->json('route.notes'))->toBe(['No step-free entrance is recorded for Lodge, so the route ends at its main entrance.']);
+});
+
+it('joins the walkways wherever the whole way is shortest, not only at the nearest point', function (string $stepFree, string $reason): void {
+    seedRoutes();
+    saveFacility('poi-gate', 'point_of_interest', ['title' => 'Gate', 'map' => ['lat' => 10.0, 'lng' => 19.9999]]);
+    saveFacility('poi-court', 'point_of_interest', ['title' => 'Court', 'map' => ['lat' => 10.0, 'lng' => 20.002]]);
+    config()->set('aether-campus-wayfinding.routing.paths', writePathFile([
+        walkway([[10.0, 20.0], [10.0, 20.001]], ['name' => 'Stub']),
+        walkway([[10.0, 20.001], [10.0, 20.002]], ['name' => 'Stairs', 'steps' => true]),
+        walkway([[10.0003, 20.0], [10.0, 20.002]], ['name' => 'Ramp']),
+    ]));
+
+    $response = requestRoute(['from' => 'poi-gate', 'to' => 'poi-court', 'step_free' => $stepFree])->assertOk();
+
+    expect(instructions($response))->toContain($reason);
+})->with([
+    'step-free, past the dead-end stub' => ['1', 'Walk 257 m along Ramp.'],
+    'any, over the stairs' => ['0', 'Walk 120 m along Stub.'],
+]);
+
+it('reads the path file again once it changes', function (): void {
+    seedRoutes();
+    $path = config('aether-campus-wayfinding.routing.paths');
+    $path = is_string($path) ? $path : '';
+
+    requestRoute(['from' => 'poi-cafe', 'to' => 'poi-pharmacy'])->assertOk();
+
+    // Rewrite the file without the stairs, so its size changes
+    $walkways = campusWalkways();
+    unset($walkways[2], $walkways[4]);
+    file_put_contents($path, json_encode(['type' => 'FeatureCollection', 'features' => array_values($walkways)], JSON_THROW_ON_ERROR));
+
+    expect(requestRoute(['from' => 'poi-cafe', 'to' => 'poi-pharmacy'])->assertOk()->json('route.distance'))->toBe(349);
+});
+
+it('refuses a published entry of another collection, without naming it', function (): void {
+    seedRoutes();
+    $pages = Collection::make('pages');
+    $pages->save();
+
+    $page = new Entry;
+    $page->collection('pages');
+    $page->id('page-1');
+    $page->slug('page-1');
+    $page->data(['title' => 'Secret page']);
+    $page->save();
+
+    $response = requestRoute(['from' => 'page-1', 'to' => 'poi-cafe'])->assertStatus(422)->assertJson(['reason' => 'unknown_place']);
+    expect((string) $response->getContent())->not->toContain('Secret page');
 });
 
 it('says plainly when every way between two places has steps', function (): void {
@@ -215,5 +291,10 @@ it('limits how many routes one address may ask for a minute', function (): void 
     requestRoute(['from' => 'poi-cafe', 'to' => 'poi-pharmacy'])->assertOk();
     requestRoute(['from' => 'poi-cafe', 'to' => 'poi-pharmacy'])
         ->assertStatus(429)
+        ->assertHeader('Retry-After')
         ->assertJson(['status' => 'failed', 'reason' => 'rate_limited', 'message' => 'Too many route requests. Wait a minute, then try again.']);
+
+    // Expect another address to keep its own limit
+    test()->withServerVariables(['REMOTE_ADDR' => '192.0.2.7']);
+    requestRoute(['from' => 'poi-cafe', 'to' => 'poi-pharmacy'])->assertOk();
 });

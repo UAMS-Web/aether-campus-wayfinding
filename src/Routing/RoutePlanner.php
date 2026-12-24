@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace UAMSWeb\Aether\CampusWayfinding\Routing;
 
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Statamic\Entries\Entry;
 use UAMSWeb\Aether\Campus\Services\BuildingEntranceService;
@@ -14,9 +15,10 @@ use UAMSWeb\Aether\CampusWayfinding\Places\PlaceDirectory;
  *
  * Only places the directory lists can be a start or a destination, never a
  * free coordinate. A building is reached at an entrance: its step-free one
- * when the route must be step-free, its main one otherwise. Each end joins the
- * walkways at their nearest point, within the configured distance, and the
- * walkways come from the host's path file, read by `PathGraphReader`.
+ * when the route must be step-free, its main one otherwise. Each end may join
+ * the walkways at any walkway point (node) within the configured distance, and
+ * the shortest way through any of them is taken. The walkways come from the
+ * host's path file, read by `PathGraphReader`.
  *
  * @phpstan-import-type Edge from PathGraph
  * @phpstan-import-type Entrance from BuildingEntranceService
@@ -104,7 +106,9 @@ final readonly class RoutePlanner
         if ($place->lat === null || $place->lng === null) {
             return new RouteFailure(RouteFailure::NO_COORDINATE, "{$place->title} has no location on the map yet, so no route can {$this->verb($role)} there.");
         }
-        $note = $stepFree && $place->kind === self::BUILDING ? self::noStepFreeEntrance($place->title, $role) : null;
+        $note = $stepFree && $place->kind === self::BUILDING
+            ? self::noStepFreeEntrance($place->title, $role, $this->entrances->resolveEntrances($found['entry']) ?? [])
+            : null;
 
         return new RouteEnd($place->id, $place->title, $place->lat, $place->lng, null, $note);
     }
@@ -121,11 +125,9 @@ final readonly class RoutePlanner
      */
     private function entrance(Entry $building, string $title, string $role, bool $stepFree): ?array
     {
-        // Read the entrances that have a point, step-free first, then main ones
-        $entrances = array_values(array_filter(
-            $this->entrances->resolveEntrances($building) ?? [],
-            static fn (array $entrance): bool => $entrance['map'] !== null,
-        ));
+        // Read the entrances, step-free first, then main ones, and keep those that have a point
+        $all = $this->entrances->resolveEntrances($building) ?? [];
+        $entrances = array_values(array_filter($all, static fn (array $entrance): bool => $entrance['map'] !== null));
 
         // A step-free route takes the first step-free entrance
         if ($stepFree) {
@@ -137,7 +139,7 @@ final readonly class RoutePlanner
         }
 
         // Otherwise take the first main entrance, saying when a step-free one was wanted
-        $note = $stepFree ? self::noStepFreeEntrance($title, $role) : null;
+        $note = $stepFree ? self::noStepFreeEntrance($title, $role, $all) : null;
         foreach ($entrances as $entrance) {
             if ($entrance['is_main']) {
                 return self::point($entrance, $note);
@@ -178,16 +180,48 @@ final readonly class RoutePlanner
             return new RouteFailure(RouteFailure::UNAVAILABLE, 'Routes are not available on this site yet.');
         }
 
-        // Read it, relative to the application when the path is not absolute
+        // Read it, relative to the application when the path is not absolute,
+        // reusing the graph built from the same file while it is unchanged
         $path = trim($path);
         $path = preg_match('#^([A-Za-z]:)?[\\\\/]#', $path) === 1 ? $path : base_path($path);
         try {
-            return $this->reader->read($path);
+            return $this->cached($path);
         } catch (InvalidPathData $invalidPathData) {
             Log::error('The campus path file cannot be used, so no route can be planned.', ['path' => $path, 'error' => $invalidPathData->getMessage()]);
 
             return new RouteFailure(RouteFailure::UNAVAILABLE, 'Routes are not available right now.');
         }
+    }
+
+    /**
+     * The graph of a path file, from the cache while the file keeps its
+     * modification time and size, so a request does not parse it again.
+     *
+     * @param  string  $path  The file's path.
+     *
+     * @throws InvalidPathData When the file cannot be read or holds something that is not a walkway.
+     */
+    private function cached(string $path): PathGraph
+    {
+        // Name the file's current version; one that cannot be measured is read, so the reader says why
+        clearstatcache(true, $path);
+        $modified = is_file($path) ? filemtime($path) : false;
+        $size = is_file($path) ? filesize($path) : false;
+        if ($modified === false || $size === false) {
+            return $this->reader->read($path);
+        }
+        $key = 'aether-campus-wayfinding:paths:'.sha1("{$path}|{$modified}|{$size}");
+
+        // Rebuild the graph unless the cache holds this version
+        $stored = Cache::get($key);
+        if (is_array($stored) && is_array($stored['nodes'] ?? null) && is_array($stored['edges'] ?? null)) {
+            /** @var array{nodes: array<string, array{lat: float, lng: float}>, edges: array<string, list<Edge>>} $stored */
+            return new PathGraph($stored['nodes'], $stored['edges']);
+        }
+        $graph = $this->reader->read($path);
+        Cache::forever($key, ['nodes' => $graph->nodes, 'edges' => $graph->edges]);
+
+        return $graph;
     }
 
     /**
@@ -200,19 +234,21 @@ final readonly class RoutePlanner
      */
     private function walk(PathGraph $graph, RouteEnd $start, RouteEnd $destination, bool $stepFree): ?Route
     {
-        // Join each end to the nearest walkway point it may use
+        // Join each end to every walkway point it may use, then take the shortest way between any of them
         $within = self::number(config('aether-campus-wayfinding.routing.snap_distance'), 75.0);
-        $first = $graph->nearest($start->lat, $start->lng, $within, $stepFree);
-        $last = $graph->nearest($destination->lat, $destination->lng, $within, $stepFree);
-        if ($first === null || $last === null) {
-            return null;
-        }
-
-        // Find the shortest way between those points
-        $way = $this->router->shortest($graph, $first['key'], $last['key'], $stepFree);
+        $way = $this->router->shortest(
+            $graph,
+            $graph->near($start->lat, $start->lng, $within, $stepFree),
+            $graph->near($destination->lat, $destination->lng, $within, $stepFree),
+            $stepFree,
+        );
         if ($way === null) {
             return null;
         }
+        $first = $graph->nodes[$way['nodes'][0]];
+        $last = $graph->nodes[$way['nodes'][count($way['nodes']) - 1]];
+        $toPath = Geo::meters($start->lat, $start->lng, $first['lat'], $first['lng']);
+        $fromPath = Geo::meters($destination->lat, $destination->lng, $last['lat'], $last['lng']);
 
         // Draw the line from the start, along the walkways, to the destination
         $coordinates = [[$start->lng, $start->lat]];
@@ -221,8 +257,8 @@ final readonly class RoutePlanner
         }
         $coordinates[] = [$destination->lng, $destination->lat];
 
-        // Measure it, and time it at the configured walking speed
-        $meters = $first['meters'] + array_sum(array_column($way['edges'], 'meters')) + $last['meters'];
+        // Time it at the configured walking speed
+        $meters = $way['meters'];
         $speed = self::number(config('aether-campus-wayfinding.routing.walking_speed'), 1.2);
 
         return new Route(
@@ -232,7 +268,7 @@ final readonly class RoutePlanner
             coordinates: self::distinct($coordinates),
             meters: (int) round($meters),
             seconds: (int) ceil($meters / $speed),
-            steps: self::steps($start, $destination, $way['edges'], $first['meters'], $last['meters']),
+            steps: self::steps($start, $destination, $way['edges'], $toPath, $fromPath),
             notes: array_values(array_filter([$start->note, $destination->note], static fn (?string $note): bool => $note !== null)),
         );
     }
@@ -288,11 +324,16 @@ final readonly class RoutePlanner
         $stretches[] = $current ?? ['name' => null, 'steps' => false, 'meters' => 0.0];
 
         // Say each stretch in words, between the start and the arrival, counting the
-        // walks to and from the walkways in the first and last stretches
+        // walks to and from the walkways in the first and last stretches, and rounding
+        // the distance walked so far so the steps add up to the route's distance
         $steps = [['instruction' => "Start at {$start->label()}.", 'meters' => 0]];
         $last = count($stretches) - 1;
+        $walked = 0.0;
+        $said = 0;
         foreach ($stretches as $index => $stretch) {
-            $meters = (int) round($stretch['meters'] + ($index === 0 ? $toPath : 0.0) + ($index === $last ? $fromPath : 0.0));
+            $walked += $stretch['meters'] + ($index === 0 ? $toPath : 0.0) + ($index === $last ? $fromPath : 0.0);
+            $meters = (int) round($walked) - $said;
+            $said += $meters;
             $along = $stretch['name'] === null ? '' : " along {$stretch['name']}";
             $steps[] = ['instruction' => "Walk {$meters} m{$along}.".($stretch['steps'] ? ' This part has steps.' : ''), 'meters' => $meters];
         }
@@ -302,14 +343,23 @@ final readonly class RoutePlanner
     }
 
     /**
-     * The note for a building with no recorded step-free entrance.
+     * The note for a building a step-free route cannot use a step-free
+     * entrance of: none is recorded, or the one recorded has no point.
      *
      * @param  string  $title  The building.
      * @param  string  $role  "start" or "destination".
+     * @param  list<Entrance>  $entrances  All its entrances, with or without a point.
      */
-    private static function noStepFreeEntrance(string $title, string $role): string
+    private static function noStepFreeEntrance(string $title, string $role, array $entrances): string
     {
-        return "No step-free entrance is recorded for {$title}, so the route ".($role === 'start' ? 'starts' : 'ends').' at its main entrance.';
+        $ends = ($role === 'start' ? 'starts' : 'ends').' at its main entrance.';
+        foreach ($entrances as $entrance) {
+            if ($entrance['step_free'] === BuildingEntranceService::YES) {
+                return "The step-free entrance of {$title} has no location on the map yet, so the route {$ends}";
+            }
+        }
+
+        return "No step-free entrance is recorded for {$title}, so the route {$ends}";
     }
 
     /**

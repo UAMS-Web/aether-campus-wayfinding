@@ -27,14 +27,14 @@ it('measures the distance between two points on the ground', function (): void {
 });
 
 it('takes the shortest way, over steps when they are allowed', function (): void {
-    $way = (new Router)->shortest(squareOfWalkways(), PathGraph::key(10.0, 20.0), PathGraph::key(10.001, 20.001), false);
+    $way = (new Router)->shortest(squareOfWalkways(), [PathGraph::key(10.0, 20.0) => 0.0], [PathGraph::key(10.001, 20.001) => 0.0], false);
 
     expect($way['nodes'] ?? null)->toBe([PathGraph::key(10.0, 20.0), PathGraph::key(10.001, 20.0), PathGraph::key(10.001, 20.001)])
         ->and(array_column($way['edges'] ?? [], 'name'))->toBe(['Short', 'Stairs']);
 });
 
 it('goes the long way round when the route must be step-free', function (): void {
-    $way = (new Router)->shortest(squareOfWalkways(), PathGraph::key(10.0, 20.0), PathGraph::key(10.001, 20.001), true);
+    $way = (new Router)->shortest(squareOfWalkways(), [PathGraph::key(10.0, 20.0) => 0.0], [PathGraph::key(10.001, 20.001) => 0.0], true);
 
     expect(array_column($way['edges'] ?? [], 'steps'))->toBe([false, false, false, false])
         ->and($way['nodes'] ?? [])->toHaveCount(5);
@@ -43,19 +43,47 @@ it('goes the long way round when the route must be step-free', function (): void
 it('finds no way to a point reached only by steps, when the route must be step-free', function (): void {
     $graph = squareOfWalkways();
 
-    expect((new Router)->shortest($graph, PathGraph::key(10.0, 20.0), PathGraph::key(10.002, 20.001), true))->toBeNull()
-        ->and((new Router)->shortest($graph, PathGraph::key(10.0, 20.0), PathGraph::key(10.002, 20.001), false))->not->toBeNull();
+    expect((new Router)->shortest($graph, [PathGraph::key(10.0, 20.0) => 0.0], [PathGraph::key(10.002, 20.001) => 0.0], true))->toBeNull()
+        ->and((new Router)->shortest($graph, [PathGraph::key(10.0, 20.0) => 0.0], [PathGraph::key(10.002, 20.001) => 0.0], false))->not->toBeNull();
 });
 
 it('walks nowhere from a node to itself', function (): void {
-    expect((new Router)->shortest(squareOfWalkways(), PathGraph::key(10.0, 20.0), PathGraph::key(10.0, 20.0), true))
-        ->toBe(['nodes' => [PathGraph::key(10.0, 20.0)], 'edges' => []]);
+    expect((new Router)->shortest(squareOfWalkways(), [PathGraph::key(10.0, 20.0) => 1.5], [PathGraph::key(10.0, 20.0) => 2.0], true))
+        ->toBe(['nodes' => [PathGraph::key(10.0, 20.0)], 'edges' => [], 'meters' => 3.5]);
 });
 
-it('finds the nearest node within a distance, skipping nodes only steps leave on a step-free route', function (): void {
+it('finds the nodes within a distance, skipping nodes only steps leave on a step-free route', function (): void {
     $graph = squareOfWalkways();
 
-    expect($graph->nearest(10.0021, 20.001, 50.0, false)['key'] ?? null)->toBe(PathGraph::key(10.002, 20.001))
-        ->and($graph->nearest(10.0021, 20.001, 150.0, true)['key'] ?? null)->toBe(PathGraph::key(10.001, 20.001))
-        ->and($graph->nearest(10.0021, 20.001, 5.0, false))->toBeNull();
+    expect(array_keys($graph->near(10.0021, 20.001, 50.0, false)))->toBe([PathGraph::key(10.002, 20.001)])
+        ->and(array_keys($graph->near(10.0021, 20.001, 150.0, true)))->toBe([PathGraph::key(10.001, 20.001)])
+        ->and($graph->near(10.0021, 20.001, 5.0, false))->toBe([]);
+});
+
+it('starts from whichever nearby node gives the shortest whole way, not just the nearest', function (): void {
+    // A dead-end stub is nearest the start; only the farther node reaches the end without steps
+    $graph = (new PathGraphReader)->read(writePathFile([
+        walkway([[10.0, 20.0], [10.0, 20.001]], ['name' => 'Stub']),
+        walkway([[10.0, 20.001], [10.0, 20.002]], ['name' => 'Stairs', 'steps' => true]),
+        walkway([[10.0003, 20.0], [10.0, 20.002]], ['name' => 'Ramp']),
+    ]));
+    $starts = $graph->near(10.0, 19.9999, 75.0, true);
+    $ends = $graph->near(10.0, 20.002, 75.0, true);
+
+    $way = (new Router)->shortest($graph, $starts, $ends, true);
+
+    expect($starts)->toHaveKeys([PathGraph::key(10.0, 20.0), PathGraph::key(10.0003, 20.0)])
+        ->and($way['nodes'] ?? null)->toBe([PathGraph::key(10.0003, 20.0), PathGraph::key(10.0, 20.002)])
+        ->and($way['meters'] ?? null)->toEqualWithDelta($starts[PathGraph::key(10.0003, 20.0)] + $graph->edges[PathGraph::key(10.0003, 20.0)][0]['meters'], 0.001);
+});
+
+it('takes the step-free one of two walkways between the same points on a step-free route', function (): void {
+    $graph = (new PathGraphReader)->read(writePathFile([
+        walkway([[10.0, 20.0], [10.001, 20.0]], ['name' => 'Stairs', 'steps' => true]),
+        walkway([[10.0, 20.0], [10.001, 20.0]], ['name' => 'Ramp']),
+    ]));
+
+    $way = (new Router)->shortest($graph, [PathGraph::key(10.0, 20.0) => 0.0], [PathGraph::key(10.001, 20.0) => 0.0], true);
+
+    expect(array_column($way['edges'] ?? [], 'name'))->toBe(['Ramp']);
 });

@@ -40,13 +40,21 @@ final readonly class Route
 
     /**
      * The distance and time as one line, such as "350 m, about 5 minutes on foot".
+     * A step-free route says "step-free" only when both ends are step-free too;
+     * when an end is a building's main entrance instead, it says the walkways are.
      */
     public function summary(): string
     {
         $minutes = $this->minutes();
         $unit = $minutes === 1 ? 'minute' : 'minutes';
 
-        return "{$this->meters} m, about {$minutes} {$unit} on foot".($this->stepFree ? ', step-free' : '');
+        $access = match (true) {
+            ! $this->stepFree => '',
+            $this->notes === [] => ', step-free',
+            default => ', on step-free walkways',
+        };
+
+        return "{$this->meters} m, about {$minutes} {$unit} on foot{$access}";
     }
 
     /**

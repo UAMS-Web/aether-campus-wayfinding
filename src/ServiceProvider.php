@@ -72,10 +72,10 @@ class ServiceProvider extends AddonServiceProvider
 
             return Limit::perMinute(is_numeric($perMinute) && (int) $perMinute > 0 ? (int) $perMinute : 30)
                 ->by((string) $request->ip())
-                ->response(static fn (): JsonResponse => RouteController::failed(
+                ->response(static fn (Request $request, array $headers): JsonResponse => RouteController::failed(
                     new RouteFailure('rate_limited', 'Too many route requests. Wait a minute, then try again.'),
                     429,
-                ));
+                )->withHeaders($headers));
         });
 
         // Offer the block in the page builder, unless the host turned it off

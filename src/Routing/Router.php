@@ -15,37 +15,49 @@ use SplPriorityQueue;
 final class Router
 {
     /**
-     * The shortest way from one node to another.
+     * The shortest way from any of several start nodes to any of several end
+     * nodes, counting the walk to the start node and from the end node.
      *
      * @param  PathGraph  $graph  The walkways.
-     * @param  string  $from  The start node's key.
-     * @param  string  $to  The end node's key.
+     * @param  array<string, float>  $starts  The meters to walk to each start node, by its key.
+     * @param  array<string, float>  $ends  The meters to walk from each end node, by its key.
      * @param  bool  $stepFree  Whether to leave out every edge with steps.
-     * @return array{nodes: list<string>, edges: list<Edge>}|null The nodes passed, in order, and the edges between them; null when no way connects them.
+     * @return array{nodes: list<string>, edges: list<Edge>, meters: float}|null The nodes passed, in order, the edges between them and the whole distance; null when no way connects them.
      */
-    public function shortest(PathGraph $graph, string $from, string $to, bool $stepFree): ?array
+    public function shortest(PathGraph $graph, array $starts, array $ends, bool $stepFree): ?array
     {
-        // Start from the first node, with nothing walked
+        // Start from every start node at once, each at the walk to it
         /** @var array<string, float> $distance */
-        $distance = [$from => 0.0];
+        $distance = [];
         /** @var array<string, array{0: string, 1: Edge}> $previous */
         $previous = [];
         $done = [];
+        // cspell:words EXTR
         /** @var SplPriorityQueue<float, string> $queue */
         $queue = new SplPriorityQueue;
-        // cspell:words EXTR
         $queue->setExtractFlags(SplPriorityQueue::EXTR_DATA);
-        $queue->insert($from, 0.0);
+        foreach ($starts as $key => $meters) {
+            $distance[$key] = $meters;
+            $queue->insert($key, -$meters);
+        }
 
-        // Settle the nearest unsettled node until the end is reached
+        // Settle the nearest unsettled node until no shorter way to an end can remain
+        $best = INF;
+        $end = null;
         while (! $queue->isEmpty()) {
             $node = $queue->extract();
             if (! is_string($node) || isset($done[$node])) {
                 continue;
             }
-            $done[$node] = true;
-            if ($node === $to) {
+            if ($distance[$node] >= $best) {
                 break;
+            }
+            $done[$node] = true;
+
+            // Keep the best way to an end so far
+            if (isset($ends[$node]) && $best > $distance[$node] + $ends[$node]) {
+                $best = $distance[$node] + $ends[$node];
+                $end = $node;
             }
 
             // Shorten the way to each neighbor this node reaches
@@ -62,19 +74,19 @@ final class Router
             }
         }
 
-        // Give up when the end was never reached
-        if (! isset($done[$to])) {
+        // Give up when no end was reached
+        if ($end === null) {
             return null;
         }
 
         // Walk back from the end to read the way in order
-        $nodes = [$to];
+        $nodes = [$end];
         $edges = [];
-        for ($node = $to; isset($previous[$node]); $node = $previous[$node][0]) {
+        for ($node = $end; isset($previous[$node]); $node = $previous[$node][0]) {
             array_unshift($nodes, $previous[$node][0]);
             array_unshift($edges, $previous[$node][1]);
         }
 
-        return ['nodes' => $nodes, 'edges' => $edges];
+        return ['nodes' => $nodes, 'edges' => $edges, 'meters' => $best];
     }
 }
