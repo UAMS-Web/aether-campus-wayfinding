@@ -55,7 +55,7 @@ class ServiceProvider extends AddonServiceProvider
         View::addLocation(__DIR__.'/../resources/views');
 
         // Offer the block in the page builder, unless the host turned it off
-        if (config('aether-campus-wayfinding.map.block') === true) {
+        if (filter_var(config('aether-campus-wayfinding.map.block'), FILTER_VALIDATE_BOOLEAN)) {
             self::registerWithPageBuilder($this->app->make(BlockRegistry::class));
         }
     }

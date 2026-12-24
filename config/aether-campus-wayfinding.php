@@ -26,8 +26,8 @@ return [
     | The campus map block.
     |
     | `block` offers the block in the page builder; set it to false to keep the
-    | block out of the picker. A page that already carries the block then renders
-    | nothing for it.
+    | block out of the picker. A page that already carries the block still
+    | renders it, so remove the block from those pages too.
     |
     | `style_url` is the MapLibre style the map draws, which names the PMTiles
     | file of the campus tiles. It is the host's own URL and never ships with the

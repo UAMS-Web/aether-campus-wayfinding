@@ -84,13 +84,3 @@ export function initialView(places, start) {
     }
 }
 
-/**
- * The URL of a file beside another, such as MapLibre's worker beside the built script.
- *
- * @param {string} url The URL of the file it sits beside, query and fragment included.
- * @param {string} name The other file's name.
- * @returns {string} The other file's URL, with no query or fragment.
- */
-export function siblingUrl(url, name) {
-    return url.replace(/[^/?#]*([?#].*)?$/, name)
-}

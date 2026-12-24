@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace UAMSWeb\Aether\CampusWayfinding\Places;
 
 use Statamic\Entries\Entry;
+use Statamic\Facades\Collection;
 use Statamic\Facades\Entry as Entries;
+use Statamic\Facades\Site;
 use Statamic\Facades\Term;
 use Statamic\Fields\Blueprint;
+use Statamic\Sites\Site as SiteObject;
 use Statamic\Taxonomies\LocalizedTerm;
 
 /**
@@ -43,11 +46,18 @@ final class PlaceDirectory
      */
     public function places(array $categories = []): array
     {
-        // Read the published points of interest from the facilities collection
+        // A site without the facilities collection has no places
+        if (Collection::find(self::COLLECTION) === null) {
+            return [];
+        }
+
+        // Read the current site's live points of interest from the facilities collection
+        $current = Site::current();
+        $site = $current instanceof SiteObject ? $current->handle() : null;
         $places = [];
         foreach (Entries::whereCollection(self::COLLECTION) as $entry) {
-            // Skip anything that is not a published point of interest
-            if (! $entry instanceof Entry || ! $entry->published()) {
+            // Skip anything that is not this site's entry, live now: a dated entry can be published yet scheduled or expired
+            if (! $entry instanceof Entry || $entry->locale() !== $site || $entry->status() !== 'published') {
                 continue;
             }
             $blueprint = $entry->blueprint();
@@ -139,11 +149,19 @@ final class PlaceDirectory
     /**
      * Narrow a stored or computed value to a point with numeric `lat` and `lng`.
      *
+     * A building's `map` field can still hold the older `"lat, lng"` text form,
+     * which aether-fieldtypes' GPS field reads as well.
+     *
      * @param  mixed  $value  The value to read.
      * @return array{lat: float, lng: float}|null The point, or null when the value is not one.
      */
     private static function point(mixed $value): ?array
     {
+        // Read the text form as its two numbers
+        if (is_string($value) && preg_match('/^\s*(-?[0-9]+(?:\.[0-9]+)?)\s*,\s*(-?[0-9]+(?:\.[0-9]+)?)\s*$/', $value, $parts) === 1) {
+            $value = ['lat' => $parts[1], 'lng' => $parts[2]];
+        }
+
         // Refuse anything without a numeric latitude and longitude
         if (! is_array($value) || ! is_numeric($value['lat'] ?? null) || ! is_numeric($value['lng'] ?? null)) {
             return null;

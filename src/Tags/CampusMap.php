@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace UAMSWeb\Aether\CampusWayfinding\Tags;
 
+use Illuminate\Support\Collection;
 use Statamic\Fields\Value;
-use Statamic\Statamic;
+use Statamic\Query\Builder;
+use Statamic\Query\EloquentQueryBuilder;
+use Statamic\Query\OrderedQueryBuilder;
+use Statamic\Query\StatusQueryBuilder;
 use Statamic\Tags\Tags;
 use UAMSWeb\Aether\CampusWayfinding\Places\PlaceDirectory;
 
@@ -68,9 +72,25 @@ final class CampusMap extends Tags
             'styleUrl' => $style,
             'center' => $center,
             'defaultView' => $view,
-            'script' => $style === null ? null : Statamic::vendorPackageAssetUrl('aether-campus-wayfinding', 'campus-map.js', 'frontend'),
-            'stylesheet' => $style === null ? null : Statamic::vendorPackageAssetUrl('aether-campus-wayfinding', 'campus-map.css', 'frontend'),
+            'script' => $style === null ? null : self::asset('campus-map.js'),
+            'stylesheet' => $style === null ? null : self::asset('campus-map.css'),
         ])->render();
+    }
+
+    /**
+     * The published URL of a front-end file, versioned by its built contents so a
+     * browser fetches it again after an update.
+     *
+     * @param  string  $file  The file's name in `resources/dist/frontend`.
+     */
+    public static function asset(string $file): string
+    {
+        // Version the URL by the built file, when it is there to read
+        $built = __DIR__.'/../../resources/dist/frontend/'.$file;
+        $hash = is_file($built) ? hash_file('xxh3', $built) : false;
+        $url = asset('vendor/aether-campus-wayfinding/frontend/'.$file);
+
+        return is_string($hash) ? $url.'?v='.substr($hash, 0, 12) : $url;
     }
 
     /**
@@ -89,14 +109,9 @@ final class CampusMap extends Tags
      */
     public static function slugs(mixed $value): array
     {
-        // Unwrap a field value and turn a collection into its items
+        // Split a string of slugs; otherwise read the terms or slugs the value holds
         $value = $value instanceof Value ? $value->value() : $value;
-        if (is_object($value) && method_exists($value, 'all')) {
-            $value = $value->all();
-        }
-
-        // Split a string; read a single term or slug as a list of one
-        $items = is_string($value) ? explode('|', $value) : (is_array($value) ? $value : [$value]);
+        $items = is_string($value) ? explode('|', $value) : self::items($value);
 
         // Keep each item's slug
         $slugs = [];
@@ -119,18 +134,43 @@ final class CampusMap extends Tags
      */
     public static function id(mixed $value): ?string
     {
-        // Unwrap a field value and take the first of a list or collection
-        $value = $value instanceof Value ? $value->value() : $value;
-        if (is_object($value) && method_exists($value, 'first')) {
-            $value = $value->first();
-        } elseif (is_array($value)) {
-            $value = $value[0] ?? null;
-        }
+        // Take the first entry or id the value holds
+        $value = self::items($value)[0] ?? null;
 
         // Read an entry's id, or the id itself
         $id = is_object($value) && method_exists($value, 'id') ? $value->id() : $value;
 
         return self::text($id);
+    }
+
+    /**
+     * The items a parameter holds, whatever shape a template passes it in.
+     *
+     * A page builder set's `terms` and `entries` fields reach the tag augmented:
+     * as a query builder (always for several terms, and for entries when
+     * `statamic.system.always_augment_to_query` is on), a collection, or a
+     * single term or entry.
+     *
+     * @param  mixed  $value  A field value, query builder, collection, list, or single item.
+     * @return list<mixed> The items, in order.
+     */
+    private static function items(mixed $value): array
+    {
+        // Unwrap a field value, run a query, and open a collection
+        $value = $value instanceof Value ? $value->value() : $value;
+        if ($value instanceof Builder || $value instanceof OrderedQueryBuilder || $value instanceof StatusQueryBuilder || $value instanceof EloquentQueryBuilder) {
+            $value = $value->get();
+        }
+        if ($value instanceof Collection) {
+            $value = $value->all();
+        }
+
+        // Read a list as it is, nothing as no items, and anything else as one item
+        if (is_array($value)) {
+            return array_values($value);
+        }
+
+        return $value === null ? [] : [$value];
     }
 
     /**

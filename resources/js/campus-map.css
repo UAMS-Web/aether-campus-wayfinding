@@ -1,5 +1,10 @@
 /* The campus map block. Selection is shown by an outline and a weight change, never by color alone. */
 
+/* The display rules below would otherwise show a control the view hides until the script runs. */
+.campus-map [hidden] {
+    display: none !important;
+}
+
 .campus-map__canvas {
     block-size: min(70vh, 32rem);
     inline-size: 100%;
@@ -16,14 +21,13 @@
     block-size: 1.75rem;
     inline-size: 1.75rem;
     border: 3px solid #fff;
-    border-radius: 50% 50% 50% 0;
+    border-radius: 50%;
     background: #9d2235;
     box-shadow: 0 0 0 1px #222;
     cursor: pointer;
-    transform: rotate(-45deg);
 }
 
-.campus-map__marker[aria-pressed='true'] {
+.campus-map__marker[aria-current='true'] {
     block-size: 2.25rem;
     inline-size: 2.25rem;
     border-width: 5px;

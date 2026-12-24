@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { initialView, markerLabel, readNumber, readPlace, siblingUrl } from './places.js'
+import { initialView, markerLabel, readNumber, readPlace } from './places.js'
 
 describe('readNumber', () => {
     it('reads a finite number', () => {
@@ -64,13 +64,5 @@ describe('initialView', () => {
     it('has no view when nothing has a point', () => {
         expect(initialView([none], null)).toBeNull()
         expect(initialView([], { lat: 1, lng: null })).toBeNull()
-    })
-})
-
-describe('siblingUrl', () => {
-    it('names a file beside another, dropping the query and fragment', () => {
-        expect(siblingUrl('https://example.test/vendor/x/frontend/campus-map.js', 'w.mjs')).toBe('https://example.test/vendor/x/frontend/w.mjs')
-        expect(siblingUrl('https://example.test/f/campus-map.js?v=2#top', 'w.mjs')).toBe('https://example.test/f/w.mjs')
-        expect(siblingUrl('https://example.test/f/', 'w.mjs')).toBe('https://example.test/f/w.mjs')
     })
 })

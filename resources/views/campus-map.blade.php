@@ -20,7 +20,7 @@
             <button type="button" class="campus-map__toggle" aria-controls="{{ $id }}-canvas" aria-expanded="false" data-campus-map-toggle>Show map</button>
             <button type="button" class="campus-map__locate" data-campus-map-locate>Show my location</button>
         </div>
-        <div id="{{ $id }}-canvas" class="campus-map__canvas" role="region" aria-label="Map: {{ $heading }}" data-campus-map-canvas hidden></div>
+        <div id="{{ $id }}-canvas" class="campus-map__canvas" data-campus-map-canvas hidden></div>
         <p class="campus-map__status" role="status" data-campus-map-status></p>
     @endif
 

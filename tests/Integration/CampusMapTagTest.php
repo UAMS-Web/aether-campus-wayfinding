@@ -2,12 +2,16 @@
 
 declare(strict_types=1);
 
+use Carbon\CarbonInterface;
+use Statamic\Entries\Collection as StatamicCollection;
 use Statamic\Entries\Entry as StatamicEntry;
 use Statamic\Facades\Antlers;
 use Statamic\Facades\Blueprint;
 use Statamic\Facades\Collection;
 use Statamic\Facades\Entry;
 use Statamic\Facades\Taxonomy;
+use Statamic\Fields\Field;
+use Statamic\Fields\Value;
 use Statamic\Taxonomies\Term as StatamicTerm;
 use Statamic\Testing\Concerns\PreventsSavingStacheItemsToDisk;
 use UAMSWeb\Aether\CampusWayfinding\Tags\CampusMap;
@@ -34,8 +38,9 @@ uses(PreventsSavingStacheItemsToDisk::class);
  * @param  string  $blueprint  The blueprint handle.
  * @param  array<string, mixed>  $data  The entry data.
  * @param  bool  $published  Whether the entry is published.
+ * @param  ?CarbonInterface  $date  The entry's date, for a dated collection.
  */
-function saveFacility(string $id, string $blueprint, array $data, bool $published = true): void
+function saveFacility(string $id, string $blueprint, array $data, bool $published = true, ?CarbonInterface $date = null): void
 {
     /** @var StatamicEntry $entry */
     $entry = Entry::make();
@@ -45,6 +50,9 @@ function saveFacility(string $id, string $blueprint, array $data, bool $publishe
     $entry->slug($id);
     $entry->published($published);
     $entry->data($data);
+    if ($date instanceof CarbonInterface) {
+        $entry->date($date);
+    }
     $entry->save();
 }
 
@@ -52,13 +60,21 @@ function saveFacility(string $id, string $blueprint, array $data, bool $publishe
  * Seed two categories, a building, and four points of interest: two with a
  * point, one without, and one draft.
  */
-function seedCampus(): void
+function seedCampus(?string $future = null, ?string $past = null): void
 {
     // Serve stand-ins for the two facilities blueprints the block reads, which the locked aether-campus release predates
     Blueprint::addNamespace('collections.facilities', (string) realpath(__DIR__.'/../Fixtures/blueprints/facilities'));
 
     // Make the collection and taxonomy findable, and resolve a coordinate the way aether-campus does for a place with its own point
-    Collection::make('facilities')->save();
+    $collection = new StatamicCollection;
+    $collection->handle('facilities');
+    if ($future !== null && $past !== null) {
+        // A `private` side makes an entry dated on it scheduled (future) or expired (past), while it stays published
+        $collection->dated(true);
+        $collection->futureDateBehavior($future);
+        $collection->pastDateBehavior($past);
+    }
+    $collection->save();
     Taxonomy::save(Taxonomy::make('point_of_interest_categories'));
     Collection::computed('facilities', 'resolved_coordinate', fn (StatamicEntry $entry): mixed => $entry->get('map'));
 
@@ -73,6 +89,7 @@ function seedCampus(): void
 
     // Save a building and the points of interest, out of title order
     saveFacility('building-1', 'building', ['title' => 'Central Building', 'map' => ['lat' => 34.7501, 'lng' => -92.3201]]);
+    saveFacility('building-2', 'building', ['title' => 'Old Building', 'map' => ' 34.7601 , -92.3301 ']);
     saveFacility('poi-pharmacy', 'point_of_interest', [
         'title' => 'Pharmacy',
         'category' => 'services',
@@ -172,8 +189,8 @@ it('renders the map hidden behind the list, with its script, when a map style is
     expect($html)->toContain('data-style-url="https://tiles.example.test/style.json"')
         ->toMatch('/<div class="campus-map__controls" data-campus-map-controls hidden>/')
         ->toMatch('/data-campus-map-canvas hidden>/')
-        ->toContain('src="http://localhost/vendor/aether-campus-wayfinding/frontend/campus-map.js"')
-        ->toContain('href="http://localhost/vendor/aether-campus-wayfinding/frontend/campus-map.css"');
+        ->toMatch('#src="http://localhost/vendor/aether-campus-wayfinding/frontend/campus-map\.js\?v=[0-9a-f]{12}"#')
+        ->toMatch('#href="http://localhost/vendor/aether-campus-wayfinding/frontend/campus-map\.css\?v=[0-9a-f]{12}"#');
 
     // Expect a "show on the map" button for each place with a point, and none for the place without one
     expect(substr_count($html, 'data-campus-map-show'))->toBe(2)
@@ -192,17 +209,24 @@ it('gives each place with a point its coordinates, and the place without one non
         ->and($item[0] ?? '')->toContain('data-title="Cafe 2"')->not->toContain('data-lat');
 });
 
-it('opens the map on the starting building, and fits the places without one', function (mixed $building, bool $centered): void {
+it('opens the map on the starting building, and fits the places without one', function (mixed $building, ?bool $centered): void {
     seedCampus();
     config(['aether-campus-wayfinding.map.style_url' => 'https://tiles.example.test/style.json']);
 
     $html = renderCampusMap(['start_building' => $building]);
 
-    // Expect the building's point only when a building with one is named
+    // Expect the building's point only when a building with one is named; null marks the building whose point is stored as text
+    if ($centered === null) {
+        expect($html)->toContain('data-center-lat="34.7601" data-center-lng="-92.3301"');
+
+        return;
+    }
+
     expect(str_contains($html, 'data-center-lat="34.7501" data-center-lng="-92.3201"'))->toBe($centered)
         ->and(str_contains($html, 'data-center-lat'))->toBe($centered);
 })->with([
     'by id' => ['building-1', true],
+    'stored as text' => ['building-2', null],
     'as a list' => [['building-1'], true],
     'none' => [null, false],
     'missing' => ['no-such-building', false],
@@ -259,4 +283,56 @@ it('renders through the page builder view with the block fields', function (): v
     // Expect the heading and the two food places
     expect($html)->toContain('>Where to eat</h2>')
         ->and(listedTitles($html))->toBe(['Cafe 2', 'Cafe 10']);
+});
+
+it('reads the categories and starting building a page builder set passes as augmented field values', function (bool $toQuery): void {
+    seedCampus();
+    config(['aether-campus-wayfinding.map.style_url' => 'https://tiles.example.test/style.json']);
+    config(['statamic.system.always_augment_to_query' => $toQuery]);
+
+    // Build the values as the block's fieldset makes them, so the tag receives what Antlers hands it
+    $categories = new Field('categories', ['type' => 'terms', 'taxonomies' => ['point_of_interest_categories']]);
+    $building = new Field('start_building', ['type' => 'entries', 'collections' => ['facilities'], 'max_items' => 1]);
+    $html = renderCampusMap([
+        'categories' => new Value(['food'], 'categories', $categories->fieldtype()),
+        'start_building' => new Value(['building-1'], 'start_building', $building->fieldtype()),
+    ]);
+
+    // Expect only the food places, and the map opening on the building
+    expect(listedTitles($html))->toBe(['Cafe 2', 'Cafe 10'])
+        ->and($html)->toContain('data-center-lat="34.7501" data-center-lng="-92.3201"');
+})->with([
+    'augmented to values' => [false],
+    'augmented to queries' => [true],
+]);
+
+it('lists nothing, without failing, on a site that has no facilities collection', function (): void {
+    // Render with no collection at all
+    expect(renderCampusMap())->toContain('No places to show.');
+});
+
+it('leaves out a dated place that is scheduled or expired', function (string $future, string $past, string $hidden, string $shown): void {
+    // Seed a dated collection, and a place on either side of now
+    seedCampus($future, $past);
+    saveFacility('poi-later', 'point_of_interest', ['title' => 'Later place'], date: now()->addDay());
+    saveFacility('poi-earlier', 'point_of_interest', ['title' => 'Earlier place'], date: now()->subDay());
+
+    // Expect the place on the private side left out and the other listed
+    expect(listedTitles(renderCampusMap()))->not->toContain($hidden)->toContain($shown);
+})->with([
+    'scheduled' => ['private', 'public', 'Later place', 'Earlier place'],
+    'expired' => ['public', 'private', 'Earlier place', 'Later place'],
+]);
+
+it('escapes a title inside the attributes the script reads', function (): void {
+    seedCampus();
+    config(['aether-campus-wayfinding.map.style_url' => 'https://tiles.example.test/style.json']);
+    saveFacility('poi-quote', 'point_of_interest', ['title' => 'Say "hi" <b>', 'map' => ['lat' => 34.75, 'lng' => -92.32]]);
+
+    $html = renderCampusMap();
+
+    // Expect the quote and the markup escaped in the data attribute and the button text
+    expect($html)->toContain('data-title="Say &quot;hi&quot; &lt;b&gt;"')
+        ->toContain('Show Say &quot;hi&quot; &lt;b&gt; on the map')
+        ->not->toContain('<b>');
 });

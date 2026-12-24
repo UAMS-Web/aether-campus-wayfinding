@@ -7,7 +7,8 @@ import { defineConfig } from 'vite'
 // The block's view links the file names written here, so they carry no hash. The output is
 // committed, because a Composer install does not run npm.
 
-// MapLibre starts its worker from a separate file, which the bundle does not include.
+// MapLibre starts its worker from `maplibre-gl-worker.mjs` beside the bundle, which the bundle does
+// not include. Its source map is not shipped, so the comment pointing at it is dropped.
 const worker = fileURLToPath(new URL('./node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs', import.meta.url))
 
 export default defineConfig({
@@ -29,7 +30,8 @@ export default defineConfig({
         {
             name: 'maplibre-worker',
             generateBundle() {
-                this.emitFile({ type: 'asset', fileName: 'maplibre-gl-worker.mjs', source: readFileSync(worker, 'utf8') })
+                const source = readFileSync(worker, 'utf8').replace(/\n\/\/# sourceMappingURL=\S+\s*$/, '\n')
+                this.emitFile({ type: 'asset', fileName: 'maplibre-gl-worker.mjs', source })
             },
         },
     ],

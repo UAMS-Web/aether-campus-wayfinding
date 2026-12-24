@@ -30,3 +30,7 @@ tabs:
             handle: map
             field:
               type: array
+          -
+            handle: date
+            field:
+              type: date

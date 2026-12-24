@@ -58,8 +58,9 @@ php artisan vendor:publish --tag=aether-campus-wayfinding --force
 With the map shown:
 
 - Each place with a point has a marker, a button named for the place and its category. Selecting a marker marks the place in the list, and each list item's "Show on the map" button selects its marker, so both always show the same place.
+- When the browser cannot draw the map (no WebGL, or a style that does not load), the map and its controls are taken away and the list stays, with a status message saying so.
 - Every control is a button that works from the keyboard, focus is always visible, and selection is shown by outline and weight as well as color.
-- "Show my location" asks the browser for the visitor's position only when pressed. The position stays in the page: it is not stored, logged or sent to the server.
+- "Show my location" asks the browser for the visitor's position only when pressed. The add-on does not store, log or send the position. The map then moves to it, so the tiles around it are fetched from the site's tile server, as for any part of the map.
 
 ## License
 
