@@ -85,3 +85,13 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 **Rejected.** Waiting for the general decision from UAMS legal in `UAMS-Web/uams-statamic#261`: the operator chose not to wait. If that decision names another license, this entry is replaced.
 
 **Companion.** `UAMS-Web/aether-campus-wayfinding#4`, `UAMS-Web/aether-campus-wayfinding#30`.
+
+## 2026-12-23: Routes come from an owned graph computed in PHP (#8)
+
+**Decision.** Outdoor routes, and later indoor ones, are calculated by the add-on in PHP over its own graph of nodes and weighted edges, held as content (option B). No routing service and no database extension is involved.
+
+**Why.** Only a graph the add-on owns can carry elevator-only routes, closed paths and indoor links in the same model as outdoor routes, so one model serves every phase, and it needs no external service to run or pay for. The cost is that campus paths must be authored and kept correct; who does that is a separate decision.
+
+**Rejected.** A, a hosted or self-hosted routing service such as OpenRouteService, Valhalla or OSRM: indoor data on OpenStreetMap is thin, so the indoor phase would need its own graph anyway, and it adds a service to run or pay for. C, the graph shipped as JSON and routed in the browser: a large campus makes a large download, and the routing logic runs on phones. D, pgRouting: it needs PostgreSQL, which a typical Statamic host does not have.
+
+**Companion.** `UAMS-Web/aether-campus-wayfinding#8`.
