@@ -157,6 +157,8 @@ export function enhance(root) {
 
             new Marker({ element: button }).setLngLat([place.lng, place.lat]).addTo(map)
         }
+
+        return true
     }
 
     /**
