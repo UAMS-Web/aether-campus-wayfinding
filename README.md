@@ -13,7 +13,8 @@ The add-on is being built a feature at a time. So far it has the [campus map blo
 
 ## What the neighboring add-ons keep
 
-- **`uams-web/aether-campus`** keeps the `facilities` collection (buildings, building complexes and divisions, parking), its blueprints, and the address and parking resolvers. This add-on refers to a building by its handle and never copies its data, classes or configuration.
+- **`uams-web/aether-campus`**, a required dependency, keeps the campus location content: the `facilities` collection and its blueprints (buildings, building complexes and divisions, parking facilities and areas, and points of interest), the points-of-interest category taxonomy, building entrances, addresses and parking, and the resolvers that fill in what an entry inherits. This add-on reads them where they are and stores none of them: it never copies their data, classes or configuration, and reads a facility's address and parking only through the `ResolvesFacilityAddress` and `ResolvesFacilityParking` resolvers. Something a route needs that `aether-campus` does not carry is added there, not here.
+- **This add-on** keeps what is built on those places: the place directory, the campus map, routes and floor plans.
 - **[`uams-web/aether-geography`](https://github.com/UAMS-Web/aether-geography)** keeps the `geographic_locations` collection and the fieldset that links content to a geographic location. This add-on does not hold geographic locations.
 - **[`uams-web/aether-map-embeds`](https://github.com/UAMS-Web/aether-map-embeds)**, still being set up, keeps the purpose-neutral map of one point that editors place on a page, with its configuration, tag and Page Builder block. This add-on's maps serve wayfinding: the directory, routes and floor plans.
 

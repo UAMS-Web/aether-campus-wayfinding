@@ -6,6 +6,9 @@ namespace UAMSWeb\Aether\CampusWayfinding\Tests;
 
 use Illuminate\Foundation\Application;
 use Statamic\Addons\Manifest;
+use Statamic\Facades\Path;
+use Statamic\Facades\Stache;
+use Statamic\Stache\Stores\Store;
 use Statamic\Testing\AddonTestCase;
 use UAMSWeb\Aether\Campus\ServiceProvider as CampusServiceProvider;
 use UAMSWeb\Aether\CampusWayfinding\ServiceProvider;
@@ -24,6 +27,42 @@ abstract class TestCase extends AddonTestCase
      * @var string Class name of this add-on's service provider.
      */
     protected string $addonServiceProvider = ServiceProvider::class;
+
+    /**
+     * The directory a test using `PreventsSavingStacheItemsToDisk` points the
+     * Stache at, which Statamic's test case sets and deletes after each test.
+     *
+     * @var string The directory.
+     */
+    protected string $fakeStacheDirectory = '';
+
+    /**
+     * Give each parallel worker its own fake Stache directory.
+     *
+     * Statamic's test case points every worker's Stache at one directory,
+     * `tests/__fixtures__/dev-null`, and deletes it after each test, so a worker
+     * finishing a test removed a term file another worker was reading ("Failed
+     * to open stream: No such file or directory" on a taxonomy term).
+     */
+    #[\Override]
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Leave a test that writes no Stache items, and a run in one process, as Statamic sets them
+        $token = $_SERVER['TEST_TOKEN'] ?? null;
+        if ($this->fakeStacheDirectory === '' || (! \is_string($token) && ! \is_int($token))) {
+            return;
+        }
+
+        // Move every store into this worker's directory, which tearDown() then deletes
+        $shared = $this->fakeStacheDirectory;
+        $worker = $shared.'-'.$token;
+        Stache::stores()->each(function (Store $store) use ($shared, $worker): void {
+            $store->directory(str_replace($shared, $worker, Path::tidy($store->directory())));
+        });
+        $this->fakeStacheDirectory = $worker;
+    }
 
     /**
      * Boot the page builder add-on ahead of this one, as a host does, so its block
@@ -169,5 +208,13 @@ abstract class TestCase extends AddonTestCase
         // edition they require, are read per request and left to each test.
         $app['config']->set('statamic.api.enabled', true);
         $app['config']->set('statamic.graphql.enabled', true);
+
+        // Saving an entry or term updates Statamic's search indexes, which the local driver
+        // writes to Testbench's storage, one directory every parallel worker shares: two
+        // workers creating it at once failed a save with "mkdir(): File exists". The add-on
+        // does not search, so the tests keep no index, the Control Panel's built-in `cp` included.
+        foreach (['cp', ...array_keys((array) $app['config']->get('statamic.search.indexes', []))] as $index) {
+            $app['config']->set("statamic.search.indexes.{$index}.driver", 'null');
+        }
     }
 }

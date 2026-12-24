@@ -52,9 +52,9 @@ final class CampusMap extends Tags
      */
     public function index(): string
     {
-        // Read the places and the map's starting point
-        $directory = new PlaceDirectory;
-        $places = $directory->places(self::slugs($this->params->get('categories')));
+        // Read the places and the map's starting point: the block lists the points of interest; the directory also holds the facilities
+        $directory = app(PlaceDirectory::class);
+        $places = $directory->places(self::slugs($this->params->get('categories')), [PlaceDirectory::BLUEPRINT]);
         $center = $directory->buildingPoint(self::id($this->params->get('start_building')));
 
         // Read the map style; without one the block is the list alone
