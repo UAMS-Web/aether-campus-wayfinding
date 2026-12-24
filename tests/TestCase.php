@@ -208,5 +208,13 @@ abstract class TestCase extends AddonTestCase
         // edition they require, are read per request and left to each test.
         $app['config']->set('statamic.api.enabled', true);
         $app['config']->set('statamic.graphql.enabled', true);
+
+        // Saving an entry or term updates Statamic's search indexes, which the local driver
+        // writes to Testbench's storage, one directory every parallel worker shares: two
+        // workers creating it at once failed a save with "mkdir(): File exists". The add-on
+        // does not search, so the tests keep no index, the Control Panel's built-in `cp` included.
+        foreach (['cp', ...array_keys((array) $app['config']->get('statamic.search.indexes', []))] as $index) {
+            $app['config']->set("statamic.search.indexes.{$index}.driver", 'null');
+        }
     }
 }
