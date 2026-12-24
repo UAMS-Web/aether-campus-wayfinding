@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "8c9feacebe00712e62cf1ab1df1a292c",
+    "content-hash": "eaa195039077a50ab13c75c65f5bacc0",
     "packages": [
         {
             "name": "ajthinking/archetype",
@@ -9415,16 +9415,16 @@
         },
         {
             "name": "uams-web/aether-campus",
-            "version": "v0.3.0",
+            "version": "v0.4.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/UAMS-Web/aether-campus.git",
-                "reference": "9a0ba09913940ce33678b54eca23f9859f5842df"
+                "reference": "3cbb1253750ba559f310a4a94764d398c8e8c495"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/UAMS-Web/aether-campus/zipball/9a0ba09913940ce33678b54eca23f9859f5842df",
-                "reference": "9a0ba09913940ce33678b54eca23f9859f5842df",
+                "url": "https://api.github.com/repos/UAMS-Web/aether-campus/zipball/3cbb1253750ba559f310a4a94764d398c8e8c495",
+                "reference": "3cbb1253750ba559f310a4a94764d398c8e8c495",
                 "shasum": ""
             },
             "require": {
@@ -9487,7 +9487,8 @@
                 "issues": "https://github.com/UAMS-Web/aether-campus/issues",
                 "source": "https://github.com/UAMS-Web/aether-campus"
             },
-            "time": "2026-12-20T19:55:45+00:00"
+            "time": "2026-12-24T05:44:50+00:00",
+            "published-time": "2026-12-24T05:57:19+00:00"
         },
         {
             "name": "uams-web/aether-enums",

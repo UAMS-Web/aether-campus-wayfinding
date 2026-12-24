@@ -9,7 +9,7 @@ The add-on is being built a feature at a time. So far it has the [campus map blo
 - PHP 8.4 or later
 - Statamic 6.43.2 or later
 - [`uams-web/aether-page-builder`](https://github.com/UAMS-Web/aether-page-builder) `0.9.1` or later (below `1.0`), installed with the add-on: the add-on's blocks register through its `BlockRegistry`
-- [`uams-web/aether-campus`](https://github.com/UAMS-Web/aether-campus) `0.3` or later (below `1.0`), installed with the add-on: it owns the buildings and points of interest this add-on points to. The campus map block lists the points of interest that `0.4` adds. It asks the host for the `statamic-blueprint-namespace-slash` patch from [`UAMS-Web/patches-statamic-cms`](https://github.com/UAMS-Web/patches-statamic-cms); its README says why
+- [`uams-web/aether-campus`](https://github.com/UAMS-Web/aether-campus) `0.4` or later (below `1.0`), installed with the add-on: it owns the buildings and points of interest this add-on points to, and the campus map block lists those points of interest. It asks the host for the `statamic-blueprint-namespace-slash` patch from [`UAMS-Web/patches-statamic-cms`](https://github.com/UAMS-Web/patches-statamic-cms); its README says why
 
 ## What the neighboring add-ons keep
 

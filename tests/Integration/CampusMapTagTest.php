@@ -9,6 +9,7 @@ use Statamic\Facades\Antlers;
 use Statamic\Facades\Blueprint;
 use Statamic\Facades\Collection;
 use Statamic\Facades\Entry;
+use Statamic\Facades\Fieldset;
 use Statamic\Facades\Taxonomy;
 use Statamic\Fields\Field;
 use Statamic\Fields\Value;
@@ -62,10 +63,10 @@ function saveFacility(string $id, string $blueprint, array $data, bool $publishe
  */
 function seedCampus(?string $future = null, ?string $past = null): void
 {
-    // Serve stand-ins for the two facilities blueprints the block reads, which the locked aether-campus release predates
-    Blueprint::addNamespace('collections.facilities', (string) realpath(__DIR__.'/../Fixtures/blueprints/facilities'));
+    // Serve stand-ins for the host fieldsets the aether-campus facilities blueprints import from
+    Fieldset::setDirectory((string) realpath(__DIR__.'/../Fixtures/fieldsets'));
 
-    // Make the collection and taxonomy findable, and resolve a coordinate the way aether-campus does for a place with its own point
+    // Make the collection and taxonomy findable; aether-campus serves their blueprints and `resolved_coordinate`
     $collection = new StatamicCollection;
     $collection->handle('facilities');
     if ($future !== null && $past !== null) {
@@ -76,7 +77,6 @@ function seedCampus(?string $future = null, ?string $past = null): void
     }
     $collection->save();
     Taxonomy::save(Taxonomy::make('point_of_interest_categories'));
-    Collection::computed('facilities', 'resolved_coordinate', fn (StatamicEntry $entry): mixed => $entry->get('map'));
 
     // Save the two categories
     foreach (['food' => 'Food', 'services' => 'Patient services'] as $slug => $title) {
@@ -207,6 +207,14 @@ it('gives each place with a point its coordinates, and the place without one non
     expect($html)->toMatch('/data-place-id="poi-pharmacy"[^>]*data-lat="34.751" data-lng="-92.321"/')
         ->and(preg_match('/data-place-id="poi-cafe-2"[^>]*>/', $html, $item))->toBe(1)
         ->and($item[0] ?? '')->toContain('data-title="Cafe 2"')->not->toContain('data-lat');
+});
+
+it('places a point of interest with no point of its own at its building', function (): void {
+    seedCampus();
+    saveFacility('poi-desk', 'point_of_interest', ['title' => 'Help Desk', 'category' => 'services', 'building' => ['building-1']]);
+
+    // Expect the building's main entrance point, which aether-campus resolves for the place
+    expect(renderCampusMap())->toMatch('/data-place-id="poi-desk"[^>]*data-lat="34.7501" data-lng="-92.3201"/');
 });
 
 it('opens the map on the starting building, and fits the places without one', function (mixed $building, ?bool $centered): void {

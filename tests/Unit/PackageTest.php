@@ -44,6 +44,6 @@ it('requires the page builder and the campus add-on, below 1.0', function (): vo
     // Expect both add-ons required at their floors, below their first major
     expect($manifest['require'])->toMatchArray([
         'uams-web/aether-page-builder' => '>=0.9.1 <1.0',
-        'uams-web/aether-campus' => '>=0.3 <1.0',
+        'uams-web/aether-campus' => '>=0.4 <1.0',
     ]);
 });
