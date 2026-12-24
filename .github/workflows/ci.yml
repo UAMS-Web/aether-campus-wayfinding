@@ -98,6 +98,9 @@ jobs:
       # source. It never gates. `tests/Unit` boots nothing; no other directory is measured yet.
       changed-tests: true
       changed-tests-paths: tests/Unit
+      # Runs the campus map block in Chromium on Linux: `npm run test:browser` writes the pages
+      # from the real tag (the `Browser` Pest suite) and runs `tests/Browser/*.spec.js` against them.
+      browser-tests: true
 
   # Not in the chain: the repository's decision log has an order a person can break by hand.
   decision-log:

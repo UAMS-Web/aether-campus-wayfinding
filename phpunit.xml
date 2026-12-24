@@ -20,6 +20,10 @@
         <testsuite name="Integration">
             <directory suffix="Test.php">./tests/Integration</directory>
         </testsuite>
+        <!-- Writes the pages the browser tests open; run by npm run test:browser, not composer test. -->
+        <testsuite name="Browser">
+            <directory suffix="Test.php">./tests/Browser</directory>
+        </testsuite>
     </testsuites>
     <!-- The add-on's own code: what coverage and mutation testing measure. -->
     <source>

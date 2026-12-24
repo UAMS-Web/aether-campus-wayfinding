@@ -110,7 +110,9 @@ abstract class TestCase extends AddonTestCase
         // Read the package's composer.json, one level above its provider
         $directory = \dirname((string) new \ReflectionClass($provider)->getFileName());
         $json = json_decode((string) file_get_contents($directory.'/../composer.json'), true, flags: JSON_THROW_ON_ERROR);
-        \assert(\is_array($json) && \is_string($json['name'] ?? null));
+        if (! \is_array($json) || ! \is_string($json['name'] ?? null)) {
+            throw new \RuntimeException("The composer.json beside {$provider} names no package.");
+        }
 
         // Describe it the way Statamic's test case describes this add-on
         $namespace = substr($provider, 0, (int) strrpos($provider, '\\'));

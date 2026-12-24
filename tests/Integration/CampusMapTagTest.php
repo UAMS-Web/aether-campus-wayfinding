@@ -2,20 +2,12 @@
 
 declare(strict_types=1);
 
-use Carbon\CarbonInterface;
-use Statamic\Entries\Collection as StatamicCollection;
-use Statamic\Entries\Entry as StatamicEntry;
 use Statamic\Facades\Antlers;
-use Statamic\Facades\Blueprint;
 use Statamic\Facades\Collection;
-use Statamic\Facades\Entry;
 use Statamic\Facades\Fieldset;
-use Statamic\Facades\Taxonomy;
 use Statamic\Fields\Field;
 use Statamic\Fields\Value;
-use Statamic\Taxonomies\Term as StatamicTerm;
 use Statamic\Testing\Concerns\PreventsSavingStacheItemsToDisk;
-use UAMSWeb\Aether\CampusWayfinding\Tags\CampusMap;
 
 uses(PreventsSavingStacheItemsToDisk::class);
 
@@ -23,103 +15,12 @@ uses(PreventsSavingStacheItemsToDisk::class);
  * The `{{ campus_map }}` tag renders the block's list of places, always, and the
  * map's controls and script over it only when a map style is configured.
  *
- * The points of interest are seeded as `uams-web/aether-campus` stores them: in
- * its `facilities` collection under the `point_of_interest` blueprint, filed
- * under a `point_of_interest_categories` term, with a `resolved_coordinate`
- * computed value. That value is registered here as the place's own `map` point,
- * which is the first of the add-on's fallbacks.
+ * The points of interest are seeded by `tests/Support/campus.php` as
+ * `uams-web/aether-campus` stores them, against its own blueprints and its
+ * `resolved_coordinate` computed value.
  *
  * @command  vendor/bin/pest tests/Integration/CampusMapTagTest.php
  */
-
-/**
- * Save one entry in the facilities collection.
- *
- * @param  string  $id  The entry id.
- * @param  string  $blueprint  The blueprint handle.
- * @param  array<string, mixed>  $data  The entry data.
- * @param  bool  $published  Whether the entry is published.
- * @param  ?CarbonInterface  $date  The entry's date, for a dated collection.
- */
-function saveFacility(string $id, string $blueprint, array $data, bool $published = true, ?CarbonInterface $date = null): void
-{
-    /** @var StatamicEntry $entry */
-    $entry = Entry::make();
-    $entry->collection('facilities');
-    $entry->blueprint($blueprint);
-    $entry->id($id);
-    $entry->slug($id);
-    $entry->published($published);
-    $entry->data($data);
-    if ($date instanceof CarbonInterface) {
-        $entry->date($date);
-    }
-    $entry->save();
-}
-
-/**
- * Seed two categories, a building, and four points of interest: two with a
- * point, one without, and one draft.
- */
-function seedCampus(?string $future = null, ?string $past = null): void
-{
-    // Serve stand-ins for the host fieldsets the aether-campus facilities blueprints import from
-    Fieldset::setDirectory((string) realpath(__DIR__.'/../Fixtures/fieldsets'));
-
-    // Make the collection and taxonomy findable; aether-campus serves their blueprints and `resolved_coordinate`
-    $collection = new StatamicCollection;
-    $collection->handle('facilities');
-    if ($future !== null && $past !== null) {
-        // A `private` side makes an entry dated on it scheduled (future) or expired (past), while it stays published
-        $collection->dated(true);
-        $collection->futureDateBehavior($future);
-        $collection->pastDateBehavior($past);
-    }
-    $collection->save();
-    Taxonomy::save(Taxonomy::make('point_of_interest_categories'));
-
-    // Save the two categories
-    foreach (['food' => 'Food', 'services' => 'Patient services'] as $slug => $title) {
-        $term = new StatamicTerm;
-        $term->taxonomy('point_of_interest_categories');
-        $term->slug($slug);
-        $term->set('title', $title);
-        $term->save();
-    }
-
-    // Save a building and the points of interest, out of title order
-    saveFacility('building-1', 'building', ['title' => 'Central Building', 'map' => ['lat' => 34.7501, 'lng' => -92.3201]]);
-    saveFacility('building-2', 'building', ['title' => 'Old Building', 'map' => ' 34.7601 , -92.3301 ']);
-    saveFacility('poi-pharmacy', 'point_of_interest', [
-        'title' => 'Pharmacy',
-        'category' => 'services',
-        'floor_label' => 'Level 1',
-        'short_description' => 'Prescriptions <and> refills.',
-        'map' => ['lat' => 34.751, 'lng' => -92.321],
-    ]);
-    saveFacility('poi-cafe', 'point_of_interest', [
-        'title' => 'Cafe 10',
-        'category' => ['food'],
-        'map' => ['lat' => 34.752, 'lng' => -92.322],
-    ]);
-    saveFacility('poi-cafe-2', 'point_of_interest', ['title' => 'Cafe 2', 'category' => 'food']);
-    saveFacility('poi-draft', 'point_of_interest', ['title' => 'Draft place', 'category' => 'food'], published: false);
-}
-
-/**
- * Render the tag with parameters.
- *
- * @param  array<string, mixed>  $parameters  The tag's parameters.
- * @return string The rendered HTML.
- */
-function renderCampusMap(array $parameters = []): string
-{
-    $tag = new CampusMap;
-    $tag->setContext([]);
-    $tag->setParameters($parameters);
-
-    return $tag->index();
-}
 
 /**
  * The titles of the places the list shows, in order.
