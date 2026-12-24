@@ -68,6 +68,19 @@ function isRoute(route) {
 }
 
 /**
+ * A route as plain text, for the clipboard: its summary line, its notes, and its numbered steps.
+ *
+ * @param {{from: {title: string}, to: {title: string}, summary: string, notes?: unknown, steps: {instruction: string}[]}} route The route.
+ * @returns {string} The text.
+ */
+export function routeText(route) {
+    const notes = Array.isArray(route.notes) ? route.notes.filter((note) => typeof note === 'string') : []
+    const steps = route.steps.map((step, index) => `${index + 1}. ${step.instruction}`)
+
+    return [`${route.from.title} to ${route.to.title}: ${route.summary}`, ...(notes.length > 0 ? ['', ...notes] : []), '', ...steps].join('\n')
+}
+
+/**
  * The box around a route's line, as MapLibre's [lng, lat] pairs.
  *
  * @param {[number, number][]} coordinates The line.

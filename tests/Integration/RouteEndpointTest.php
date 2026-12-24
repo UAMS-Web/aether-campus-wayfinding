@@ -49,10 +49,10 @@ it('returns the shortest route between two places, with its line, distance, time
         ->and($response->json('route.summary'))->toBe('156 m, about 3 minutes on foot')
         ->and(instructions($response))->toBe([
             'Start at Cafe 10.',
-            'Walk 156 m along Stair Walk. This part has steps.',
+            'Head south-east along Stair Walk for 156 m. This part has steps.',
             'Arrive at Pharmacy.',
         ])
-        ->and($response->json('route.notes'))->toBe([]);
+        ->and($response->json('route.notes'))->toBe(['This route has steps; the steps below say where.']);
 });
 
 it('avoids every walkway with steps when the route must be step-free', function (): void {
@@ -63,7 +63,7 @@ it('avoids every walkway with steps when the route must be step-free', function 
     expect($response->json('route.step_free'))->toBeTrue()
         ->and($response->json('route.summary'))->toEndWith(', step-free')
         ->and($response->json('route.distance'))->toBeGreaterThan(300)
-        ->and(instructions($response))->toBe(['Start at Cafe 10.', 'Walk 349 m along Ramp.', 'Arrive at Pharmacy.']);
+        ->and(instructions($response))->toBe(['Start at Cafe 10.', 'Head south along Ramp for 349 m.', 'Arrive at Pharmacy.']);
 });
 
 it('ends at the step-free entrance of a building on a step-free route, and at the main one otherwise', function (string $stepFree, string $entrance, array $last, ?string $arrival): void {
@@ -75,7 +75,7 @@ it('ends at the step-free entrance of a building on a step-free route, and at th
     $steps = instructions($response);
     expect($response->json('route.to'))->toMatchArray(['id' => 'building-1', 'entrance' => $entrance, 'arrival' => $arrival])
         ->and(is_array($coordinates) ? end($coordinates) : null)->toBe($last)
-        ->and(end($steps))->toBe("Arrive at Central Building, {$entrance}.")
+        ->and(end($steps))->toBe(rtrim("Arrive at Central Building, {$entrance}. {$arrival}"))
         ->and($response->json('route.notes'))->toBe([]);
 })->with([
     'step-free' => ['1', 'East door', [-20.02, 10.05], 'The east door opens by itself.'],
@@ -130,8 +130,8 @@ it('joins the walkways wherever the whole way is shortest, not only at the neare
 
     expect(instructions($response))->toContain($reason);
 })->with([
-    'step-free, past the dead-end stub' => ['1', 'Walk 257 m along Ramp.'],
-    'any, over the stairs' => ['0', 'Walk 120 m along Stub.'],
+    'step-free, past the dead-end stub' => ['1', 'Head east along Ramp for 257 m.'],
+    'any, over the stairs' => ['0', 'Head east along Stub for 120 m.'],
 ]);
 
 it('reads the path file again once it changes', function (): void {
@@ -256,4 +256,19 @@ it('limits how many routes one address may ask for a minute', function (): void 
     // Expect another address to keep its own limit
     test()->withServerVariables(['REMOTE_ADDR' => '192.0.2.7']);
     requestRoute(['from' => 'poi-cafe', 'to' => 'poi-pharmacy'])->assertOk();
+});
+
+it('names a place of interest passed on the way, but never either end of the route', function (): void {
+    seedRoutes();
+
+    $passed = requestRoute(['from' => 'poi-pharmacy', 'to' => 'poi-tower'])->assertOk();
+    $ends = requestRoute(['from' => 'poi-pharmacy', 'to' => 'poi-cafe'])->assertOk();
+
+    expect(instructions($passed))->toBe([
+        'Start at Pharmacy.',
+        'Head north-west along Stair Walk for 156 m. This part has steps. Pass Cafe 10.',
+        'Continue straight onto Tower Stairs, heading north-west, for 156 m. This part has steps.',
+        'Arrive at Bell Tower.',
+    ])
+        ->and(implode(' ', instructions($ends)))->not->toContain('Pass ');
 });

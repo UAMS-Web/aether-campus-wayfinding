@@ -15,7 +15,8 @@ use JsonException;
  *
  * - `name`: what the walkway is called, used in the route's steps;
  * - `steps`: `true` when the walkway has steps, which a step-free route avoids;
- * - `surface`: what the walkway is made of, kept for the route description;
+ * - `surface`: what the walkway is made of, which the steps mention;
+ * - `slope`: how steep it is, in words such as "gentle" or "steep", which the steps mention;
  * - `closed`: `true` to leave the walkway out of every route.
  *
  * A property of the wrong type is an error rather than a default, so a
@@ -69,7 +70,7 @@ final class PathGraphReader
      *
      * @param  mixed  $feature  The feature.
      * @param  string  $where  The feature, as an error message names it.
-     * @return list<array{0: array{lat: float, lng: float}, 1: array{lat: float, lng: float}, 2: array{steps: bool, name: ?string, surface: ?string}}> The stretches.
+     * @return list<array{0: array{lat: float, lng: float}, 1: array{lat: float, lng: float}, 2: array{steps: bool, name: ?string, surface: ?string, slope: ?string}}> The stretches.
      */
     private function stretches(mixed $feature, string $where): array
     {
@@ -90,6 +91,7 @@ final class PathGraphReader
             'steps' => self::flag($properties, 'steps', $where),
             'name' => self::text($properties, 'name', $where),
             'surface' => self::text($properties, 'surface', $where),
+            'slope' => self::text($properties, 'slope', $where),
         ];
 
         // Read its lines: one for a LineString, several for a MultiLineString
@@ -119,7 +121,7 @@ final class PathGraphReader
      * @param  array<string, list<Edge>>  $edges  The edges so far.
      * @param  array{lat: float, lng: float}  $a  One end.
      * @param  array{lat: float, lng: float}  $b  The other end.
-     * @param  array{steps: bool, name: ?string, surface: ?string}  $properties  The walkway's properties.
+     * @param  array{steps: bool, name: ?string, surface: ?string, slope: ?string}  $properties  The walkway's properties.
      */
     private function connect(array &$nodes, array &$edges, array $a, array $b, array $properties): void
     {
