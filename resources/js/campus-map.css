@@ -65,3 +65,61 @@
     font-weight: 700;
     text-decoration: underline;
 }
+
+.campus-map__route {
+    margin-block: 1rem;
+}
+
+.campus-map__route-field {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+    align-items: center;
+    margin-block: 0.5rem;
+}
+
+.campus-map__route-field label {
+    min-inline-size: 4rem;
+}
+
+.campus-map__route-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.campus-map__route select:focus-visible,
+.campus-map__route input:focus-visible,
+.campus-map__route-error a:focus-visible {
+    outline: 3px solid #222;
+    outline-offset: 3px;
+}
+
+.campus-map__route-result {
+    margin-block: 1rem;
+    padding: 0.75rem 1rem;
+    border: 2px solid currentcolor;
+}
+
+.campus-map__route-error {
+    font-weight: 700;
+}
+
+.campus-map__route-end {
+    display: grid;
+    place-items: center;
+    block-size: 1.75rem;
+    inline-size: 1.75rem;
+    border: 3px solid #fff;
+    border-radius: 50%;
+    background: #00467f;
+    box-shadow: 0 0 0 2px #222;
+    color: #fff;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.campus-map__route-end--b {
+    border-radius: 0.25rem;
+    background: #222;
+}

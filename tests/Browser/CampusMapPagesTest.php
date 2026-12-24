@@ -78,9 +78,30 @@ it('writes the campus map pages the browser tests open', function (): void {
         File::put($pages.'/'.$file, browserPage($block));
     }
 
+    // With walkways, the route form over the routing campus, with and without a map
+    seedRoutes();
+    config(['aether-campus-wayfinding.routing.directory_url' => '/places']);
+    config(['aether-campus-wayfinding.map.style_url' => BROWSER_ORIGIN.'/style.json']);
+    $routes = ['route.html' => renderCampusMap(['heading' => 'Campus map'])];
+    config(['aether-campus-wayfinding.map.style_url' => null]);
+    $routes['route-list.html'] = renderCampusMap(['heading' => 'Campus map']);
+    foreach ($routes as $file => $block) {
+        File::put($pages.'/'.$file, browserPage($block));
+        $written[$file] = $block;
+    }
+
+    // The endpoint's real answers, which the browser tests serve in its place: the static server has no endpoint
+    File::ensureDirectoryExists($pages.'/routes');
+    foreach ([['poi-cafe', 'poi-pharmacy', false], ['poi-cafe', 'poi-pharmacy', true], ['poi-cafe', 'poi-tower', true], ['poi-pharmacy', 'building-1', true]] as [$from, $to, $stepFree]) {
+        $response = $this->getJson('/!/aether-campus-wayfinding/route?'.http_build_query(['from' => $from, 'to' => $to, 'step_free' => $stepFree ? '1' : '0']));
+        File::put($pages."/routes/{$from}.{$to}.".($stepFree ? '1' : '0').'.json', json_encode(['status' => $response->status(), 'body' => $response->json()], JSON_THROW_ON_ERROR));
+    }
+
     // Expect every page, holding its block and the built script it loads
     foreach (array_keys($written) as $file) {
         expect(File::get($pages.'/'.$file))->toContain('data-campus-map')->toContain(BROWSER_ORIGIN.'/vendor/aether-campus-wayfinding/frontend/campus-map.js?v=');
     }
-    expect($frontend.'/campus-map.js')->toBeFile()->and($frontend.'/maplibre-gl-worker.mjs')->toBeFile();
+    expect($frontend.'/campus-map.js')->toBeFile()->and($frontend.'/maplibre-gl-worker.mjs')->toBeFile()
+        ->and(File::files($pages.'/routes'))->toHaveCount(4)
+        ->and(File::get($pages.'/route-list.html'))->toContain('data-campus-map-route')->not->toContain('data-style-url');
 });

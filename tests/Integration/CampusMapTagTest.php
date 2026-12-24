@@ -245,3 +245,39 @@ it('escapes a title inside the attributes the script reads', function (): void {
         ->toContain('Show Say &quot;hi&quot; &lt;b&gt; on the map')
         ->not->toContain('<b>');
 });
+
+it('offers no route form when the site has no walkways', function (): void {
+    seedCampus();
+
+    expect(renderCampusMap())->not->toContain('data-campus-map-route');
+});
+
+it('offers a hidden route form over every place in the directory when the site has walkways, with its script', function (): void {
+    seedCampus();
+    config()->set('aether-campus-wayfinding.routing.paths', 'walkways.geojson');
+    config()->set('aether-campus-wayfinding.routing.directory_url', ' /places ');
+
+    $html = renderCampusMap();
+
+    // Expect the form to ask the endpoint, start hidden, and come before the list
+    expect($html)->toMatch('#<form class="campus-map__route" action="/!/aether-campus-wayfinding/route" method="get"[^>]*data-campus-map-route\s+data-directory-url="/places"\s+hidden novalidate>#')
+        ->and(strpos($html, 'data-campus-map-route'))->toBeLessThan((int) strpos($html, 'data-campus-map-list'))
+        ->and($html)->toMatch('#data-campus-map-route-result hidden>#')
+        ->and($html)->toContain('campus-map.js')
+        ->and($html)->not->toContain('data-style-url');
+
+    // Expect both choices to offer every listed place, buildings included, with a point when it has one
+    preg_match('#<select id="campus-map-\d+-route-to"[^>]*>(.*?)</select>#s', $html, $match);
+    preg_match_all('#<option value="([^"]*)"#', $match[1] ?? '', $values);
+    expect($values[1])->toBe(['', 'poi-cafe-2', 'poi-cafe', 'building-1', 'building-2', 'poi-pharmacy'])
+        ->and($match[1] ?? '')->toContain('<option value="building-1"  data-lat="10.0501" data-lng="-20.0201" >Central Building</option>')
+        ->and($match[1] ?? '')->toContain('<option value="poi-cafe-2" >Cafe 2</option>')
+        ->and(substr_count($html, 'data-campus-map-route-from'))->toBe(1);
+});
+
+it('leaves the directory link off the route form when none is configured', function (): void {
+    seedCampus();
+    config()->set('aether-campus-wayfinding.routing.paths', 'walkways.geojson');
+
+    expect(renderCampusMap())->toContain('data-campus-map-route')->not->toContain('data-directory-url');
+});

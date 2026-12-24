@@ -1,8 +1,10 @@
-// The campus map block's front end (UAMS-Web/aether-campus-wayfinding#11).
+// The campus map block's front end (UAMS-Web/aether-campus-wayfinding#11, #12).
 //
 // The server renders the list of places; this draws the map over it as an enhancement. The
 // list stays the content: every place is in it, in the order the markers follow, and selecting
-// a marker or a list item selects the same place in both. Built by vite.frontend.config.js into
+// a marker or a list item selects the same place in both. When the site has walkways, the route
+// form asks the route endpoint for a walking route, lists its steps as text, and draws it on the
+// map when there is one. Built by vite.frontend.config.js into
 // resources/dist/frontend, which the host publishes to public/vendor/aether-campus-wayfinding.
 
 import { Map as MapLibreMap, Marker, NavigationControl, Popup, addProtocol } from 'maplibre-gl'
@@ -10,6 +12,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { Protocol } from 'pmtiles'
 import './campus-map.css'
 import { initialView, markerLabel, readNumber, readPlace } from './campus-map/places.js'
+import { nearestPlace, readRouteAnswer, routeBounds, routeRequestUrl } from './campus-map/route.js'
 
 // MapLibre starts its worker from `maplibre-gl-worker.mjs` beside this file, with its own version
 // in the query; vite.frontend.config.js ships the worker there.
@@ -20,10 +23,14 @@ addProtocol('pmtiles', new Protocol().tile)
 // The zoom the map opens at on a single point.
 const POINT_ZOOM = 17
 
+// The source and layers that draw a route.
+const ROUTE_SOURCE = 'campus-route'
+
 /**
  * Draw the map over one block's list.
  *
  * @param {HTMLElement} root The block's `[data-campus-map]` element.
+ * @returns {{showRoute: function(object): void, clearRoute: function(): void}|null} What the route form draws with, or null when there is no map.
  */
 export function enhance(root) {
     // Leave a block without a map style, or one already drawn, as it is
@@ -32,7 +39,7 @@ export function enhance(root) {
     const controls = root.querySelector('[data-campus-map-controls]')
     const status = root.querySelector('[data-campus-map-status]')
     if (!styleUrl || !canvas || !controls || !status || root.dataset.campusMapReady) {
-        return
+        return null
     }
     root.dataset.campusMapReady = 'true'
 
@@ -44,7 +51,7 @@ export function enhance(root) {
     // With no point to show, a map would only show the world: leave the list alone
     const view = initialView(places, start)
     if (!view) {
-        return
+        return null
     }
 
     const toggle = controls.querySelector('[data-campus-map-toggle]')
@@ -54,6 +61,8 @@ export function enhance(root) {
     let selected = null
     let located = null
     let failed = false
+    let route = null
+    let routeEnds = []
 
     /**
      * Say something to a screen reader through the block's status line.
@@ -129,6 +138,7 @@ export function enhance(root) {
         let loaded = false
         map.on('load', () => {
             loaded = true
+            paintRoute()
         })
         map.on('error', () => {
             if (loaded) {
@@ -237,6 +247,60 @@ export function enhance(root) {
         )
     }
 
+    /**
+     * Draw the current route, or take the last one away, once the map's style has loaded.
+     */
+    function paintRoute() {
+        if (!map || !map.isStyleLoaded()) {
+            return
+        }
+
+        // Clear the last route's line and ends
+        for (const end of routeEnds) {
+            end.remove()
+        }
+        routeEnds = []
+        const data = route ? { type: 'Feature', properties: {}, geometry: route.geometry } : { type: 'FeatureCollection', features: [] }
+        const source = map.getSource(ROUTE_SOURCE)
+        if (source) {
+            source.setData(data)
+        } else {
+            map.addSource(ROUTE_SOURCE, { type: 'geojson', data })
+            const layout = { 'line-cap': 'round', 'line-join': 'round' }
+            map.addLayer({ id: `${ROUTE_SOURCE}-casing`, type: 'line', source: ROUTE_SOURCE, layout, paint: { 'line-color': '#ffffff', 'line-width': 9 } })
+            map.addLayer({ id: ROUTE_SOURCE, type: 'line', source: ROUTE_SOURCE, layout, paint: { 'line-color': '#00467f', 'line-width': 5 } })
+        }
+        if (!route) {
+            return
+        }
+
+        // Mark both ends, each named for what it is, and fit the route in view
+        routeEnds = [
+            routeEnd(route.from, 'Start', 'A', route.geometry.coordinates[0]),
+            routeEnd(route.to, 'Destination', 'B', route.geometry.coordinates[route.geometry.coordinates.length - 1]),
+        ]
+        map.fitBounds(routeBounds(route.geometry.coordinates), { padding: 48, maxZoom: 18 })
+    }
+
+    /**
+     * Mark one end of the route.
+     *
+     * @param {{title?: string, entrance?: string|null}} end The end.
+     * @param {string} role "Start" or "Destination".
+     * @param {string} letter The letter shown on the marker.
+     * @param {[number, number]} point Where it is, as [lng, lat].
+     * @returns {Marker} The marker.
+     */
+    function routeEnd(end, role, letter, point) {
+        const mark = document.createElement('span')
+        mark.className = `campus-map__route-end campus-map__route-end--${letter.toLowerCase()}`
+        mark.setAttribute('role', 'img')
+        mark.setAttribute('aria-label', `${role}: ${[end?.title, end?.entrance].filter(Boolean).join(', ')}`)
+        mark.textContent = letter
+
+        return new Marker({ element: mark }).setLngLat(point).addTo(map)
+    }
+
     // Wire the controls and the list's "show on the map" buttons
     toggle.addEventListener('click', () => setOpen(canvas.hidden))
     locate.addEventListener('click', showLocation)
@@ -251,13 +315,188 @@ export function enhance(root) {
     // Show the controls, and open the map unless the block starts on the list
     controls.hidden = false
     setOpen(root.dataset.defaultView !== 'list')
+
+    return {
+        showRoute(next) {
+            route = next
+            paintRoute()
+        },
+        clearRoute() {
+            route = null
+            paintRoute()
+        },
+    }
+}
+
+/**
+ * Show one block's route form, and list each route it finds as text, drawing it on the map
+ * when there is one.
+ *
+ * @param {HTMLElement} root The block's `[data-campus-map]` element.
+ * @param {{showRoute: function(object): void, clearRoute: function(): void}|null} map The map to draw on, if any.
+ */
+export function enhanceRoutes(root, map) {
+    // Leave a block without a route form, or one already wired, as it is
+    const form = root.querySelector('[data-campus-map-route]')
+    const result = root.querySelector('[data-campus-map-route-result]')
+    if (!form || !result || form.dataset.campusMapRouteReady) {
+        return
+    }
+    form.dataset.campusMapRouteReady = 'true'
+
+    const from = form.querySelector('[data-campus-map-route-from]')
+    const to = form.querySelector('[data-campus-map-route-to]')
+    const stepFree = form.querySelector('[data-campus-map-route-step-free]')
+    const here = form.querySelector('[data-campus-map-route-here]')
+    const status = form.querySelector('[data-campus-map-route-status]')
+    const summary = result.querySelector('[data-campus-map-route-summary]')
+    const notes = result.querySelector('[data-campus-map-route-notes]')
+    const steps = result.querySelector('[data-campus-map-route-steps]')
+    const error = result.querySelector('[data-campus-map-route-error]')
+    const directoryUrl = form.dataset.directoryUrl ?? null
+    const options = [...from.options].filter((option) => option.value !== '').map((option) => ({
+        id: option.value,
+        title: option.textContent.trim(),
+        lat: readNumber(option.dataset.lat),
+        lng: readNumber(option.dataset.lng),
+    }))
+    let asked = 0
+
+    /**
+     * Fill a list with one item per text.
+     *
+     * @param {HTMLElement} list The list.
+     * @param {string[]} texts The items.
+     */
+    function fill(list, texts) {
+        list.replaceChildren(
+            ...texts.map((text) => {
+                const item = document.createElement('li')
+                item.textContent = text
+
+                return item
+            }),
+        )
+    }
+
+    /**
+     * Show a route: its summary, notes and steps, and its line on the map.
+     *
+     * @param {object} route The route the endpoint answered with.
+     */
+    function showRoute(route) {
+        const line = `${route.from?.title ?? ''} to ${route.to?.title ?? ''}: ${route.summary}`
+        summary.textContent = line
+        const texts = Array.isArray(route.notes) ? route.notes.filter((note) => typeof note === 'string') : []
+        fill(notes, texts)
+        notes.hidden = texts.length === 0
+        fill(steps, route.steps.map((step) => step.instruction))
+        steps.hidden = false
+        error.hidden = true
+        result.hidden = false
+        status.textContent = `Route found. ${line}`
+        map?.showRoute(route)
+    }
+
+    /**
+     * Show why there is no route, with the directory link when there is one.
+     *
+     * @param {string} message What went wrong.
+     * @param {string|null} link The directory's URL.
+     */
+    function showFailure(message, link) {
+        summary.textContent = 'No route to show'
+        fill(notes, [])
+        notes.hidden = true
+        fill(steps, [])
+        steps.hidden = true
+        error.replaceChildren(document.createTextNode(message))
+        if (link) {
+            const anchor = document.createElement('a')
+            anchor.href = link
+            anchor.textContent = 'Find the place in the directory'
+            error.append(' ', anchor)
+        }
+        error.hidden = false
+        result.hidden = false
+        status.textContent = message
+        map?.clearRoute()
+    }
+
+    // Ask for a route when the form is sent, showing only the answer to the latest question
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault()
+        if (from.value === '' || to.value === '') {
+            showFailure('Choose a start and a destination from the list of places.', null)
+            ;(from.value === '' ? from : to).focus()
+
+            return
+        }
+
+        const question = ++asked
+        status.textContent = 'Finding a route.'
+        let body = null
+        try {
+            const response = await fetch(routeRequestUrl(form.getAttribute('action'), { from: from.value, to: to.value, stepFree: stepFree.checked }, window.location.origin), {
+                headers: { Accept: 'application/json' },
+            })
+            body = await response.json().catch(() => null)
+        } catch {
+            body = null
+        }
+        if (question !== asked) {
+            return
+        }
+
+        const answer = readRouteAnswer(body, directoryUrl)
+        if (answer.ok) {
+            showRoute(answer.route)
+        } else {
+            showFailure(answer.message, answer.directoryUrl)
+        }
+    })
+
+    // Start from the place nearest the visitor, once they ask; the position stays in this page
+    here.addEventListener('click', () => {
+        if (!('geolocation' in navigator)) {
+            status.textContent = 'This browser cannot share your location. Choose a start from the list.'
+
+            return
+        }
+        status.textContent = 'Finding your location.'
+        navigator.geolocation.getCurrentPosition(
+            (position) => {
+                const id = nearestPlace(options, position.coords.latitude, position.coords.longitude)
+                const place = options.find((option) => option.id === id)
+                if (!place) {
+                    status.textContent = 'No place with a location could be chosen. Choose a start from the list.'
+
+                    return
+                }
+                from.value = place.id
+                status.textContent = `Start set to ${place.title}, the place nearest you.`
+            },
+            () => {
+                status.textContent = 'Your location could not be found. Choose a start from the list.'
+            },
+            { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 },
+        )
+    })
+
+    form.hidden = false
 }
 
 // Enhance every campus map on the page; one that fails leaves the others, and its own list, alone
 for (const root of document.querySelectorAll('[data-campus-map]')) {
+    let map = null
     try {
-        enhance(root)
+        map = enhance(root)
     } catch (error) {
         console.error('Campus map: the map could not be drawn; the list of places is complete.', error)
+    }
+    try {
+        enhanceRoutes(root, map)
+    } catch (error) {
+        console.error('Campus map: the route form could not be shown; the list of places is complete.', error)
     }
 }
