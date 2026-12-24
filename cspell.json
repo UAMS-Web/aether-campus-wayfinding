@@ -38,6 +38,9 @@
         "public/vendor/**",
         "build/**",
         "dist/**",
+        // Built front-end and Control Panel output, which bundles third-party code (MapLibre's worker
+        // among it) whose comments and identifiers are not this repository's prose.
+        "resources/dist/**",
         "storage/**",
         "bootstrap/cache/**",
         "**/*.lock",

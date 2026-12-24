@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use Statamic\Facades\Addon;
+use Statamic\Facades\Fieldset;
 use UAMSWeb\Aether\CampusWayfinding\ServiceProvider;
+use UAMSWeb\Aether\PageBuilder\BlockRegistry;
 
 /**
  * The add-on boots inside a minimal Statamic.
@@ -24,11 +26,61 @@ it('publishes its config file under the tag the README names', function (): void
         ->and(array_values($paths))->toBe([config_path('aether-campus-wayfinding.php')]);
 });
 
-it('merges its config with an empty group for each feature still to come', function (): void {
-    // Expect the three groups later slices fill in, each empty, and nothing else
+it('merges its config with the map block on, no map style, and an empty group for each feature still to come', function (): void {
+    // Expect the map group's defaults, the two groups later slices fill in, each empty, and nothing else
     expect(config('aether-campus-wayfinding'))->toBe([
-        'map' => [],
+        'map' => [
+            'block' => true,
+            'style_url' => null,
+        ],
         'routing' => [],
         'directory' => [],
     ]);
+});
+
+it('offers the campus map block in the page builder', function (): void {
+    // Expect the block among the registry's blocks, with the add-on's fieldset
+    $registry = app(BlockRegistry::class);
+
+    expect($registry->handles(BlockRegistry::BLOCK))->toContain(ServiceProvider::BLOCK)
+        ->and(Fieldset::find('aether-campus-wayfinding::'.ServiceProvider::BLOCK))->not->toBeNull();
+});
+
+it('keeps the block out of the page builder when the config turns it off', function (bool $on): void {
+    // Boot the add-on again against an empty registry, with the block on or off
+    app()->instance(BlockRegistry::class, new BlockRegistry);
+    config(['aether-campus-wayfinding.map.block' => $on]);
+    new ServiceProvider(app())->bootAddon();
+
+    // Expect the block registered only when it is on
+    expect(in_array(ServiceProvider::BLOCK, app(BlockRegistry::class)->handles(BlockRegistry::BLOCK), true))->toBe($on);
+})->with([
+    'on' => [true],
+    'off' => [false],
+]);
+
+it('gives the block fieldset the fields the block view reads', function (): void {
+    // Read the fieldset's field handles
+    $fieldset = Fieldset::find('aether-campus-wayfinding::'.ServiceProvider::BLOCK);
+
+    // Expect the heading, the categories, the starting building and the default view
+    $fields = $fieldset?->contents()['fields'] ?? null;
+
+    expect($fields)->toBeArray()
+        ->and(array_column(is_array($fields) ? $fields : [], 'handle'))->toBe(['block_heading', 'categories', 'start_building', 'default_view']);
+});
+
+it('publishes the campus map front end under the add-on tag', function (): void {
+    // Read the paths published under the add-on's tag
+    $paths = ServiceProvider::pathsToPublish(ServiceProvider::class, 'aether-campus-wayfinding');
+    $frontend = realpath(__DIR__.'/../../resources/dist/frontend');
+
+    // Expect the built front end to publish to the add-on's public vendor directory
+    $published = [];
+    foreach ($paths as $from => $to) {
+        $published[(string) realpath($from)] = $to;
+    }
+
+    expect($published)->toHaveKey((string) $frontend)
+        ->and($published[(string) $frontend])->toBe(public_path('vendor/aether-campus-wayfinding/frontend'));
 });

@@ -1,0 +1,43 @@
+title: 'UAMSWeb Block, Campus Map'
+fields:
+  -
+    handle: block_heading
+    field: aether-page-builder::uamsweb_common_block.block_heading
+    config:
+      display: 'Block Heading'
+      validate:
+        - required
+  -
+    handle: categories
+    field:
+      type: terms
+      taxonomies:
+        - point_of_interest_categories
+      create: false
+      mode: select
+      display: 'Categories to Show'
+      instructions: 'Leave empty to show every place.'
+      localizable: false
+  -
+    handle: start_building
+    field:
+      type: entries
+      collections:
+        - facilities
+      max_items: 1
+      create: false
+      mode: select
+      display: 'Starting Building'
+      instructions: 'The map opens on this building. Leave empty to fit every place shown.'
+      localizable: false
+  -
+    handle: default_view
+    field:
+      type: button_group
+      options:
+        map: Map
+        list: List
+      default: map
+      display: 'Default View'
+      instructions: 'The list of places is always shown; this chooses whether the map is open when the page loads.'
+      localizable: false

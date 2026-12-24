@@ -7,6 +7,7 @@ namespace UAMSWeb\Aether\CampusWayfinding\Places;
 use Statamic\Entries\Entry;
 use Statamic\Facades\Entry as Entries;
 use Statamic\Facades\Term;
+use Statamic\Fields\Blueprint;
 use Statamic\Taxonomies\LocalizedTerm;
 
 /**
@@ -42,18 +43,15 @@ final class PlaceDirectory
      */
     public function places(array $categories = []): array
     {
-        // Read the published points of interest
-        $entries = Entries::query()
-            ->where('collection', self::COLLECTION)
-            ->where('blueprint', self::BLUEPRINT)
-            ->where('published', true)
-            ->get();
-
-        // Turn each entry into a place, keeping those in the chosen categories
+        // Read the published points of interest from the facilities collection
         $places = [];
-        foreach ($entries as $entry) {
-            // Skip anything the query returns that is not an entry
-            if (! $entry instanceof Entry) {
+        foreach (Entries::whereCollection(self::COLLECTION) as $entry) {
+            // Skip anything that is not a published point of interest
+            if (! $entry instanceof Entry || ! $entry->published()) {
+                continue;
+            }
+            $blueprint = $entry->blueprint();
+            if (! $blueprint instanceof Blueprint || $blueprint->handle() !== self::BLUEPRINT) {
                 continue;
             }
 
@@ -100,9 +98,12 @@ final class PlaceDirectory
         // Read the coordinate the campus add-on resolves
         $point = self::point($entry->getComputed('resolved_coordinate'));
 
+        // Read the id, which keys the list item and the marker, and is the title of last resort
+        $id = self::text($entry->id()) ?? '';
+
         return new Place(
-            id: (string) $entry->id(),
-            title: self::text($entry->get('title')) ?? (string) $entry->id(),
+            id: $id,
+            title: self::text($entry->get('title')) ?? $id,
             description: self::text($entry->get('short_description')),
             category: $term['title'] ?? null,
             floor: self::text($entry->get('floor_label')),

@@ -1,0 +1,63 @@
+/* The campus map block. Selection is shown by an outline and a weight change, never by color alone. */
+
+.campus-map__canvas {
+    block-size: min(70vh, 32rem);
+    inline-size: 100%;
+}
+
+.campus-map__controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-block-end: 0.5rem;
+}
+
+.campus-map__marker {
+    block-size: 1.75rem;
+    inline-size: 1.75rem;
+    border: 3px solid #fff;
+    border-radius: 50% 50% 50% 0;
+    background: #9d2235;
+    box-shadow: 0 0 0 1px #222;
+    cursor: pointer;
+    transform: rotate(-45deg);
+}
+
+.campus-map__marker[aria-pressed='true'] {
+    block-size: 2.25rem;
+    inline-size: 2.25rem;
+    border-width: 5px;
+    box-shadow: 0 0 0 2px #222;
+}
+
+.campus-map__you {
+    display: block;
+    block-size: 1.25rem;
+    inline-size: 1.25rem;
+    border: 4px solid #fff;
+    border-radius: 50%;
+    background: #1b4f8a;
+    box-shadow: 0 0 0 2px #222;
+}
+
+.campus-map button:focus-visible,
+.campus-map__place:focus-visible,
+.campus-map .maplibregl-canvas:focus-visible {
+    outline: 3px solid #222;
+    outline-offset: 3px;
+}
+
+.campus-map__marker:focus-visible {
+    outline: 3px solid #222;
+    outline-offset: 4px;
+}
+
+.campus-map__place[aria-current='true'] {
+    outline: 3px solid currentcolor;
+    outline-offset: 2px;
+}
+
+.campus-map__place[aria-current='true'] .campus-map__place-title {
+    font-weight: 700;
+    text-decoration: underline;
+}
