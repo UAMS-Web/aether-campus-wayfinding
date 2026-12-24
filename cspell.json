@@ -18,7 +18,9 @@
         // A repository name, cited as the source of the decision the comment describes.
         { "filename": "rector.php", "words": ["uamswp"] },
         // A package name in the verbatim Composer error the troubleshooting page quotes.
-        { "filename": "docs/wiki/Troubleshooting.md", "words": ["phpoffice", "phpspreadsheet"] }
+        { "filename": "docs/wiki/Troubleshooting.md", "words": ["phpoffice", "phpspreadsheet"] },
+        // The name of a routing engine the decision log lists as a rejected option.
+        { "filename": "docs/DECISIONS.md", "words": ["OSRM"] }
     ],
     // scripts/spell.mjs reads files with --dot so .github/ and .githooks/ are checked, which also makes
     // every other dot-path reachable. Each exclusion below is deliberate.
