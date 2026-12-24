@@ -3,8 +3,15 @@
 declare(strict_types=1);
 
 /*
- * Walkway files for the routing tests. Each file is written to its own name in
- * the system's temporary directory, so parallel workers never share one.
+ * Walkway files for the routing tests, and the campus they route over. Each
+ * file is written to its own name in the system's temporary directory, so
+ * parallel workers never share one.
+ *
+ * The seeded campus joins Central Building (building-1), the pharmacy and
+ * Cafe 10 by walkways where the short way from the pharmacy to the cafe has
+ * steps and a longer ramp avoids them, and the Bell Tower is reached only by
+ * steps. Central Building has a main door with steps and a step-free east
+ * door; the Annex has only a main door with steps.
  */
 
 /**
@@ -36,4 +43,42 @@ function writePathFile(mixed $contents): string
     file_put_contents($path, $json);
 
     return $path;
+}
+
+/**
+ * The walkways of the seeded campus.
+ *
+ * @return list<array<string, mixed>> The features.
+ */
+function campusWalkways(): array
+{
+    return [
+        walkway([[10.0501, -20.0201], [10.051, -20.021]], ['name' => 'Main Walk']),
+        walkway([[10.05, -20.02], [10.0501, -20.0201]], ['name' => 'East Path']),
+        walkway([[10.051, -20.021], [10.052, -20.022]], ['name' => 'Stair Walk', 'steps' => true]),
+        walkway([[10.051, -20.021], [10.0505, -20.0225], [10.052, -20.022]], ['name' => 'Ramp']),
+        walkway([[10.052, -20.022], [10.053, -20.023]], ['name' => 'Tower Stairs', 'steps' => true]),
+    ];
+}
+
+/**
+ * Seed the campus and its walkways, and point the add-on at them.
+ */
+function seedRoutes(): void
+{
+    seedCampus();
+    saveFacility('building-1', 'building', [
+        'title' => 'Central Building',
+        'map' => ['lat' => 10.0501, 'lng' => -20.0201],
+        'entrances' => [
+            ['id' => 'main-door', 'label' => 'Main door', 'is_main' => true, 'step_free' => 'no', 'map' => ['lat' => 10.0501, 'lng' => -20.0201]],
+            ['id' => 'east-door', 'label' => 'East door', 'is_main' => false, 'step_free' => 'yes', 'map' => ['lat' => 10.05, 'lng' => -20.02], 'arrival_description' => 'The east door opens by itself.'],
+        ],
+    ]);
+    saveFacility('building-5', 'building', [
+        'title' => 'Annex',
+        'entrances' => [['id' => 'annex-main', 'label' => 'Front door', 'is_main' => true, 'step_free' => 'no', 'map' => ['lat' => 10.0511, 'lng' => -20.0211]]],
+    ]);
+    saveFacility('poi-tower', 'point_of_interest', ['title' => 'Bell Tower', 'map' => ['lat' => 10.053, 'lng' => -20.023]]);
+    config()->set('aether-campus-wayfinding.routing.paths', writePathFile(campusWalkways()));
 }

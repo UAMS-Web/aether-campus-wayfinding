@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace UAMSWeb\Aether\CampusWayfinding\Tags;
 
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Route;
 use Statamic\Fields\Value;
 use Statamic\Query\Builder;
 use Statamic\Query\EloquentQueryBuilder;
@@ -65,6 +66,10 @@ final class CampusMap extends Tags
         $heading = self::text($this->params->get('heading')) ?? self::DEFAULT_HEADING;
         $view = self::text($this->params->get('default_view')) === 'list' ? 'list' : 'map';
 
+        // Offer routes between every place in the directory when the site has walkways
+        $routeUrl = self::routeUrl();
+        $loads = $style !== null || $routeUrl !== null;
+
         return view()->file(self::view(), [
             'id' => 'campus-map-'.(++self::$rendered),
             'heading' => $heading,
@@ -72,9 +77,25 @@ final class CampusMap extends Tags
             'styleUrl' => $style,
             'center' => $center,
             'defaultView' => $view,
-            'script' => $style === null ? null : self::asset('campus-map.js'),
-            'stylesheet' => $style === null ? null : self::asset('campus-map.css'),
+            'routeUrl' => $routeUrl,
+            'routePlaces' => $routeUrl === null ? [] : $directory->places(),
+            'directoryUrl' => self::text(config('aether-campus-wayfinding.routing.directory_url')),
+            'script' => $loads ? self::asset('campus-map.js') : null,
+            'stylesheet' => $loads ? self::asset('campus-map.css') : null,
         ])->render();
+    }
+
+    /**
+     * The route endpoint's URL, relative to the site, or null when the site has
+     * no walkways for it to route over.
+     */
+    public static function routeUrl(): ?string
+    {
+        $name = 'statamic.aether-campus-wayfinding.route';
+
+        return self::text(config('aether-campus-wayfinding.routing.paths')) !== null && Route::has($name)
+            ? route($name, [], false)
+            : null;
     }
 
     /**

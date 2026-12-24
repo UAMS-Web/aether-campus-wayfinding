@@ -4,7 +4,9 @@
     The list of places is the content and is always rendered; the map is drawn over
     it by resources/js/campus-map.js only when a map style is configured. The map's
     controls and canvas start hidden, so a page without JavaScript shows the list
-    alone and no control that cannot work.
+    alone and no control that cannot work. When the site has walkways, the route
+    form and its result come first, before the map in reading order, and start
+    hidden for the same reason; the result is text, so it needs no map.
 --}}
 <section class="campus-map" id="{{ $id }}" aria-labelledby="{{ $id }}-heading" data-campus-map
     @if ($styleUrl !== null)
@@ -14,6 +16,40 @@
     @endif
 >
     <h2 id="{{ $id }}-heading" class="campus-map__heading">{{ $heading }}</h2>
+
+    @if ($routeUrl !== null)
+        <form class="campus-map__route" action="{{ $routeUrl }}" method="get" aria-labelledby="{{ $id }}-route-heading" data-campus-map-route
+            @if ($directoryUrl !== null) data-directory-url="{{ $directoryUrl }}" @endif
+            hidden novalidate>
+            <h3 id="{{ $id }}-route-heading" class="campus-map__route-heading">Walking route</h3>
+            @foreach (['from' => 'From', 'to' => 'To'] as $field => $label)
+                <p class="campus-map__route-field">
+                    <label for="{{ $id }}-route-{{ $field }}">{{ $label }}</label>
+                    <select id="{{ $id }}-route-{{ $field }}" name="{{ $field }}" data-campus-map-route-{{ $field }}>
+                        <option value="">Choose a place</option>
+                        @foreach ($routePlaces as $place)
+                            <option value="{{ $place->id }}" @if ($place->hasCoordinate()) data-lat="{{ $place->lat }}" data-lng="{{ $place->lng }}" @endif>{{ $place->title }}</option>
+                        @endforeach
+                    </select>
+                </p>
+            @endforeach
+            <p class="campus-map__route-field">
+                <input type="checkbox" id="{{ $id }}-route-step-free" name="step_free" value="1" data-campus-map-route-step-free>
+                <label for="{{ $id }}-route-step-free">Step-free route (no steps, step-free entrances where recorded)</label>
+            </p>
+            <p class="campus-map__route-actions">
+                <button type="submit" class="campus-map__route-go">Show route</button>
+                <button type="button" class="campus-map__route-here" data-campus-map-route-here>Start from the place nearest me</button>
+            </p>
+            <p class="campus-map__route-status" role="status" data-campus-map-route-status></p>
+        </form>
+        <section class="campus-map__route-result" aria-labelledby="{{ $id }}-route-summary" data-campus-map-route-result hidden>
+            <h3 id="{{ $id }}-route-summary" class="campus-map__route-summary" data-campus-map-route-summary></h3>
+            <ul class="campus-map__route-notes" data-campus-map-route-notes hidden></ul>
+            <ol class="campus-map__route-steps" aria-label="Steps" data-campus-map-route-steps></ol>
+            <p class="campus-map__route-error" data-campus-map-route-error hidden></p>
+        </section>
+    @endif
 
     @if ($styleUrl !== null)
         <div class="campus-map__controls" data-campus-map-controls hidden>
@@ -54,7 +90,7 @@
         </ol>
     @endif
 
-    @if ($styleUrl !== null)
+    @if ($script !== null)
         <link rel="stylesheet" href="{{ $stylesheet }}">
         <script type="module" src="{{ $script }}"></script>
     @endif

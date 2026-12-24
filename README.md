@@ -63,6 +63,14 @@ With the map shown:
 - Every control is a button that works from the keyboard, focus is always visible, and selection is shown by outline and weight as well as color.
 - "Show my location" asks the browser for the visitor's position only when pressed. The add-on does not store, log or send the position. The map then moves to it, so the tiles around it are fetched from the site's tile server, as for any part of the map.
 
+When the site has walkways (`routing.paths`, see the [route endpoint](#route-endpoint)), the block also offers a walking route form above the list, with its script, even when no map style is set:
+
+- "From" and "To" offer every place the directory lists, buildings included. "Step-free route" asks for a route with no steps that reaches a building at a step-free entrance where one is recorded.
+- The route is listed as text: a summary with the distance and time, any notes, and each step. With the map shown, the route is also drawn on it, with its start and destination marked and named. Without a map, the text is the whole route.
+- A route that cannot be found shows the endpoint's message, and a link to the directory when `routing.directory_url` is set. The list of places stays either way.
+- "Start from the place nearest me" asks the browser for the visitor's position only when pressed, and sets "From" to the nearest place with a point. The position stays in the page; only the chosen place's id is sent.
+- Without JavaScript the form is hidden, since it needs the script to ask for a route.
+
 ## Route endpoint
 
 `GET /!/aether-campus-wayfinding/route?from=<id>&to=<id>&step_free=1` plans a walking route between two places the directory lists, named by their entry ids. It never takes a free coordinate. A building is reached at an entrance from `uams-web/aether-campus`: a step-free one when `step_free` is on and the building has one, and its main one otherwise, with a note saying so when a step-free one was wanted.
