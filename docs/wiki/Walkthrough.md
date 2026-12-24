@@ -1,17 +1,27 @@
-By the end of this page you will have <what the reader will have>. Replace this sentence with it, then the steps below.
+By the end of this page the add-on will be installed in a Statamic site, and the site will list it among its add-ons.
 
-It assumes the add-on is installed (see [Installation (README)](https://github.com/UAMS-Web/aether-campus-wayfinding#installation)) in <the setup the reader needs>.
+It assumes a Statamic 6.43.2 or later site on PHP 8.4 or later, where you can run Composer and `php artisan`. The add-on brings `uams-web/aether-campus` and `uams-web/aether-page-builder` with it; read `aether-campus`'s requirements first, because it asks the site for a patch to `statamic/cms`.
 
-## 1. <An action>
+## 1. Require the package
 
-<What to do, and what the reader sees afterward.>
+From the site's root:
 
-## 2. <The next action>
+```bash
+composer require uams-web/aether-campus-wayfinding
+```
 
-<What to do, and what the reader sees afterward.>
+Composer installs the add-on and the two add-ons it requires. Its output ends with a `Discovered Addon:` line for each, including `uams-web/aether-campus-wayfinding`. Statamic registers the service provider on its own; there is nothing to add to the site's configuration.
 
-**Note:** mark a caution as a bold *Note* or *Warning* paragraph.
+## 2. Confirm the site loaded it
+
+```bash
+php artisan tinker --execute='echo \Statamic\Facades\Addon::all()->map->package()->implode(",");'
+```
+
+The list includes `uams-web/aether-campus-wayfinding`.
+
+**Note:** in this release the add-on adds no collection, block, page or Control Panel screen, so installing it changes nothing a visitor or an editor sees.
 
 ## Go further
 
-- [Task guide](Task-guide.md): <what it adds>.
+- [Task guide](Task-guide.md): publish the configuration file to the site.

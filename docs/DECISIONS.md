@@ -78,10 +78,10 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 
 ## 2026-12-23: The add-on is MIT licensed (#4)
 
-**Decision.** The add-on is licensed under MIT: a `LICENSE` file with the same text as `uams-web/aether-campus`, and `"license": "MIT"` in `composer.json`. This replaces the "no license" part of the 2026-12-23 entry for #1.
+**Decision.** The add-on is licensed under MIT: a `LICENSE` file with the MIT text and the copyright holder "UAMS Web Services" (#30), and `"license": "MIT"` in `composer.json`. This replaces the "no license" part of the 2026-12-23 entry for #1.
 
 **Why.** The operator chose MIT on 2026-12-23, matching the license the other Aether add-ons already ship, so the package can be submitted to Packagist with a declared license.
 
 **Rejected.** Waiting for the general decision from UAMS legal in `UAMS-Web/uams-statamic#261`: the operator chose not to wait. If that decision names another license, this entry is replaced.
 
-**Companion.** `UAMS-Web/aether-campus-wayfinding#4`.
+**Companion.** `UAMS-Web/aether-campus-wayfinding#4`, `UAMS-Web/aether-campus-wayfinding#30`.

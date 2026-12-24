@@ -1,17 +1,17 @@
-Replace this paragraph with what the add-on does and who it is for.
+Aether Campus Wayfinding is a Statamic add-on for accessible campus wayfinding on UAMS sites: a searchable place directory, outdoor routes with a text description of each, static floor plans, and QR code anchors for indoor start points. It is for site developers who install it and for editors who will place its blocks.
 
-This wiki holds the documentation: a walkthrough, task guides by role, the reference, and troubleshooting. The [README](https://github.com/UAMS-Web/aether-campus-wayfinding#readme) keeps an overview, the requirements and installation.
+Release `v0.1.0` is the add-on's starting point. It installs, registers its service provider and publishes an empty configuration file, but none of the features above exist yet. Each one has its own issue in the [repository](https://github.com/UAMS-Web/aether-campus-wayfinding/issues), and these pages describe a feature only once a release ships it.
 
-The pages in this folder are skeletons, one per page shape the `github-wiki` skill describes. Copy each, fill it in, rename it for its subject, and keep Home, the sidebar and the footer listing the same pages under the same labels.
+The [README](https://github.com/UAMS-Web/aether-campus-wayfinding#readme) keeps an overview, the requirements and installation.
 
 ## Getting started
 
 - [Installation (README)](https://github.com/UAMS-Web/aether-campus-wayfinding#installation): add the package to a Statamic install.
-- [Walkthrough](Walkthrough.md): a first use of the add-on, from nothing to a visible result.
+- [Walkthrough](Walkthrough.md): install the add-on and confirm the site loaded it.
 
 ## Guides
 
-- [Task guide](Task-guide.md): one task, the steps, and the reference it used.
+- [Task guide](Task-guide.md): publish the configuration file to the site.
 
 ## Troubleshooting
 
@@ -19,7 +19,7 @@ The pages in this folder are skeletons, one per page shape the `github-wiki` ski
 
 ## Reference
 
-- [Reference](Reference.md): every setting, tag, command or permission of one area.
+- [Reference](Reference.md): the configuration file's groups.
 
 ## Project
 
