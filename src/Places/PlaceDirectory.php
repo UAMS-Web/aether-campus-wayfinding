@@ -26,12 +26,14 @@ use UAMSWeb\Aether\Campus\Contracts\ResolvesFacilityParking;
  * entrance. A facility's is its own `map` point, its main entrance. A place with
  * neither is still listed, and has no marker. A facility's address and parking
  * come from the resolvers that add-on binds, which fill in what an entry
- * inherits from the facility it sits in.
+ * inherits from the facility it sits in. Resolve the directory from the
+ * container, which needs that add-on's provider booted, as it is wherever the
+ * add-on is installed.
  */
 final readonly class PlaceDirectory
 {
     /**
-     * The collection that holds the points of interest.
+     * The collection that holds every place: the facilities and the points of interest.
      */
     public const string COLLECTION = 'facilities';
 
@@ -59,7 +61,8 @@ final readonly class PlaceDirectory
      *
      * A category is a point of interest's term slug or a facility's blueprint
      * handle, so `['food', 'parking_facility']` keeps the food places and the
-     * parking facilities.
+     * parking facilities. The two share one set of names: a term whose slug is a
+     * blueprint handle, such as `building`, matches both.
      *
      * @param  list<string>  $categories  Category slugs to keep; empty keeps every place.
      * @param  list<string>  $kinds  Blueprint handles to keep; empty keeps every blueprint.
@@ -82,19 +85,20 @@ final readonly class PlaceDirectory
                 continue;
             }
             $blueprint = $entry->blueprint();
-            if (! $blueprint instanceof Blueprint || ($kinds !== [] && ! in_array($blueprint->handle(), $kinds, true))) {
+            $kind = $blueprint instanceof Blueprint ? self::text($blueprint->handle()) : null;
+            if (! $blueprint instanceof Blueprint || $kind === null || ($kinds !== [] && ! in_array($kind, $kinds, true))) {
                 continue;
             }
 
             // Skip a place outside the chosen categories
-            $term = $this->category($entry, $blueprint);
+            $term = $this->category($entry, $kind, $blueprint);
             if ($categories !== [] && ($term === null || ! in_array($term['slug'], $categories, true))) {
                 continue;
             }
 
-            $places[] = $blueprint->handle() === self::BLUEPRINT
+            $places[] = $kind === self::BLUEPRINT
                 ? $this->pointOfInterest($entry, $term)
-                : $this->facility($entry, $blueprint->handle(), $term);
+                : $this->facility($entry, $kind, $term);
         }
 
         // Sort by title as a person reads it, then by id so equal titles keep one order
@@ -205,14 +209,15 @@ final readonly class PlaceDirectory
      * filed under, or the blueprint of a facility.
      *
      * @param  Entry  $entry  The place.
+     * @param  string  $kind  Its blueprint handle.
      * @param  Blueprint  $blueprint  Its blueprint.
      * @return array{slug: string, title: ?string}|null The category, or null when a point of interest has none or it cannot be loaded.
      */
-    private function category(Entry $entry, Blueprint $blueprint): ?array
+    private function category(Entry $entry, string $kind, Blueprint $blueprint): ?array
     {
         // A facility's category is its kind
-        if ($blueprint->handle() !== self::BLUEPRINT) {
-            return ['slug' => $blueprint->handle(), 'title' => self::text($blueprint->title())];
+        if ($kind !== self::BLUEPRINT) {
+            return ['slug' => $kind, 'title' => self::text($blueprint->title())];
         }
 
         // Read the stored slug: the field holds one term, stored as a string or a one-item list

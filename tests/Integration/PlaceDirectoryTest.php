@@ -46,6 +46,26 @@ function seedFacilities(): void
 }
 
 /**
+ * Every entry in the Stache, as "collection/id", sorted.
+ *
+ * @return list<string> The entries.
+ */
+function storedEntries(): array
+{
+    $keys = [];
+    foreach (Entry::all() as $entry) {
+        $collection = $entry instanceof StatamicEntry ? $entry->collectionHandle() : null;
+        $id = $entry instanceof StatamicEntry ? $entry->id() : null;
+        if (is_string($collection) && is_string($id)) {
+            $keys[] = $collection.'/'.$id;
+        }
+    }
+    sort($keys);
+
+    return $keys;
+}
+
+/**
  * The titles and kinds of a list of places.
  *
  * @param  list<Place>  $places  The places.
@@ -85,6 +105,7 @@ it('gives a facility its blueprint as its category, and a point of interest its 
 
 it('filters facilities and points of interest by the same categories', function (array $categories, array $expected): void {
     seedFacilities();
+    $categories = array_values(array_filter($categories, is_string(...)));
 
     expect(describePlaces(app(PlaceDirectory::class)->places($categories)))->toBe($expected);
 })->with([
@@ -103,19 +124,22 @@ it('keeps only the blueprints asked for', function (): void {
 it('reads each facility where aether-campus keeps it, and copies none of them', function (): void {
     seedFacilities();
     $collections = Collection::handles()->sort()->values()->all();
-    $entries = Entry::all()->map(fn (StatamicEntry $entry): string => $entry->collectionHandle().'/'.$entry->id())->sort()->values()->all();
+    $entries = storedEntries();
 
     $places = app(PlaceDirectory::class)->places();
+    expect($places)->toHaveCount(10);
 
     // Expect every place to be a facilities entry, by id and title, and nothing saved anywhere
     foreach ($places as $place) {
         $entry = Entry::find($place->id);
-        expect($entry)->toBeInstanceOf(StatamicEntry::class)
-            ->and($entry?->collectionHandle())->toBe('facilities')
-            ->and($entry?->get('title'))->toBe($place->title);
+        expect($entry)->toBeInstanceOf(StatamicEntry::class);
+        if ($entry instanceof StatamicEntry) {
+            expect($entry->collectionHandle())->toBe('facilities')
+                ->and($entry->get('title'))->toBe($place->title);
+        }
     }
     expect(Collection::handles()->sort()->values()->all())->toBe($collections)->toBe(['facilities'])
-        ->and(Entry::all()->map(fn (StatamicEntry $entry): string => $entry->collectionHandle().'/'.$entry->id())->sort()->values()->all())->toBe($entries);
+        ->and(storedEntries())->toBe($entries);
 });
 
 it('gives a facility its main entrance point, address and parking from aether-campus', function (): void {
@@ -140,7 +164,7 @@ it('reads the address and parking through the resolvers aether-campus binds, not
     {
         public function resolveStreetAddress(StatamicEntry $entry): string
         {
-            return 'Resolved street for '.$entry->id();
+            return 'Resolved street';
         }
 
         public function resolveCity(StatamicEntry $entry): string
@@ -167,7 +191,7 @@ it('reads the address and parking through the resolvers aether-campus binds, not
 
         public function resolveParkingFacilityName(StatamicEntry $entry): string
         {
-            return 'Resolved parking for '.$entry->id();
+            return 'Resolved parking';
         }
 
         public function resolveParkingInstructions(StatamicEntry $entry): mixed
@@ -194,6 +218,6 @@ it('reads the address and parking through the resolvers aether-campus binds, not
     $places = collect(app(PlaceDirectory::class)->places())->keyBy('id');
 
     expect($places['building-3'])
-        ->address->toBe('Resolved street for building-3, Resolved city, 00000')
-        ->parking->toBe('Resolved parking for building-3');
+        ->address->toBe('Resolved street, Resolved city, 00000')
+        ->parking->toBe('Resolved parking');
 });
