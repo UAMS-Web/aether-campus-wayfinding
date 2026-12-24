@@ -164,6 +164,7 @@ Fa'afafine
 facetwp
 fatals
 fieldset
+fieldsets
 fieldtype
 fieldtype's
 fieldtypes
@@ -312,6 +313,7 @@ macrolanguage
 macrolanguages
 Mailables
 maint
+maplibre
 maskfield
 Materializer
 Mathur's
@@ -421,6 +423,7 @@ plainband
 ploc
 PMID
 PMIDs
+pmtiles
 pmxe
 pmxi
 popen
@@ -596,6 +599,7 @@ uamshealth
 uamshealthmu
 uamsnow
 uamspeople
+uamsweb
 uamswppusher
 uasys
 ueberdosis

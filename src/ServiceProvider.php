@@ -4,18 +4,27 @@ declare(strict_types=1);
 
 namespace UAMSWeb\Aether\CampusWayfinding;
 
+use Illuminate\Support\Facades\View;
 use Statamic\Providers\AddonServiceProvider;
+use UAMSWeb\Aether\PageBuilder\BlockRegistry;
 
 /**
  * Service provider for the add-on.
  *
  * The host application discovers it through `extra.laravel.providers` in
- * `composer.json`. Register the add-on's tags, fieldtypes, listeners, routes and
- * the like here, using the properties `AddonServiceProvider` documents, or in
- * `bootAddon()` for anything that needs Statamic booted first.
+ * `composer.json`. Statamic finds the `Tags` classes under this namespace by
+ * itself, serves `resources/fieldsets/` as `aether-campus-wayfinding::<handle>`
+ * and `resources/views/` under the same namespace. `bootAddon()` serves the
+ * block's page builder view and registers the Campus Map block, unless the
+ * host's config turns it off.
  */
 class ServiceProvider extends AddonServiceProvider
 {
+    /**
+     * The block this add-on adds to the page builder replicator.
+     */
+    public const string BLOCK = 'uamsweb_block_campus_map';
+
     /**
      * The Vite build of the Control Panel assets. `input` and `publicDirectory`
      * must match `vite.config.js`; the built files are committed under
@@ -42,6 +51,43 @@ class ServiceProvider extends AddonServiceProvider
      */
     public function bootAddon(): void
     {
-        // Register the add-on's behavior here
+        // Serve the block's page builder view under the name the page builder calls, after the host's views
+        View::addLocation(__DIR__.'/../resources/views');
+
+        // Offer the block in the page builder, unless the host turned it off
+        if (filter_var(config('aether-campus-wayfinding.map.block'), FILTER_VALIDATE_BOOLEAN)) {
+            self::registerWithPageBuilder($this->app->make(BlockRegistry::class));
+        }
+    }
+
+    /**
+     * Publish the campus map's front-end build to
+     * `public/vendor/aether-campus-wayfinding/frontend`, alongside the Control
+     * Panel build Statamic publishes from `$vite`, under the add-on's publish tag.
+     */
+    #[\Override]
+    protected function bootPublishables(): static
+    {
+        $this->publishables = [__DIR__.'/../resources/dist/frontend' => 'frontend'];
+
+        parent::bootPublishables();
+
+        return $this;
+    }
+
+    /**
+     * Register the block on the page builder's registry.
+     *
+     * @param  BlockRegistry  $registry  The registry the page builder binds.
+     */
+    public static function registerWithPageBuilder(BlockRegistry $registry): void
+    {
+        // The Campus Map block, in the page builder's Interactive group (the registry's default group)
+        $registry->registerBlock(self::BLOCK, 'aether-campus-wayfinding::'.self::BLOCK, [
+            'display' => 'Campus Map',
+            'instructions' => 'Places on campus, as a list with a map',
+            'icon' => 'pin',
+            'order' => 100,
+        ]);
     }
 }

@@ -77,7 +77,7 @@ permissions:
 jobs:
   # The shared chain. Its checks report as `checks / <job name> (<operating system>)`.
   checks:
-    uses: UAMS-Web/uams-ci-workflows/.github/workflows/ci.yml@v0.34.0
+    uses: UAMS-Web/uams-ci-workflows/.github/workflows/ci.yml@v0.35.0
     # Budget kill-switch: see the RUN_REMOTE_CI note in the header.
     if: vars.RUN_REMOTE_CI != 'false'
     with:
@@ -98,6 +98,12 @@ jobs:
       # source. It never gates. `tests/Unit` boots nothing; no other directory is measured yet.
       changed-tests: true
       changed-tests-paths: tests/Unit
+      # Runs the campus map block in Chromium on Linux: `npm run test:browser` writes the pages
+      # from the real tag (the `Browser` Pest suite) and runs `tests/Browser/*.spec.js` against them.
+      browser-tests: true
+      # The browser job runs `npm ci`, which `engines` refuses under the npm that Node 22 ships;
+      # the same range as this file's own Node jobs.
+      npm-version: ^11.10.0
 
   # Not in the chain: the repository's decision log has an order a person can break by hand.
   decision-log:

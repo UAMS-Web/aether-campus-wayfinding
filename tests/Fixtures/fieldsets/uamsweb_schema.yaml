@@ -1,0 +1,20 @@
+# A stand-in for the host site's uamsweb_schema fieldset, which the facilities blueprints of
+# uams-web/aether-campus import fields from without a namespace. It carries only the three
+# fields they import; the campus map block reads none of them.
+title: 'Schema'
+fields:
+  -
+    handle: same_as
+    field:
+      type: list
+      display: 'Same As'
+  -
+    handle: brand_organization
+    field:
+      type: text
+      display: 'Brand Organization'
+  -
+    handle: brand_organization_query
+    field:
+      type: text
+      display: 'Brand Organization Query'

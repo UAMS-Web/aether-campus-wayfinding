@@ -1,5 +1,7 @@
 /vendor
 /storage/phpstan
+# The pages the browser tests open, written by the Browser suite
+/storage/browser-pages
 # Statamic's AddonTestCase points its Stache stores here; a test that writes
 # content must use a temporary directory instead, so nothing here is kept.
 /tests/__fixtures__/
@@ -8,6 +10,10 @@
 .claude/worktrees/
 .claude/settings.local.json
 node_modules/
+
+# Playwright's results and report
+/test-results/
+/playwright-report/
 
 # JUnit reports written for the band checks
 /junit-*.xml

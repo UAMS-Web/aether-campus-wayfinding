@@ -1,0 +1,175 @@
+// The campus map block in a browser (UAMS-Web/aether-campus-wayfinding#11): the list without
+// JavaScript, the map and the list selecting the same place, keyboard use with no trap, and the
+// list left whole when the map cannot be drawn. The pages are the real tag's output, written by
+// tests/Browser/CampusMapPagesTest.php; `npm run test:browser` runs both.
+import { expect, test } from '@playwright/test'
+
+// The seeded places in list order, and the two with a point of their own
+const TITLES = ['Cafe 2', 'Cafe 10', 'Pharmacy']
+const MARKERS = ['Cafe 10, Food', 'Pharmacy, Patient services']
+
+/**
+ * The block on the page.
+ *
+ * @param {import('@playwright/test').Page} page The page.
+ */
+function block(page) {
+    return page.locator('[data-campus-map]')
+}
+
+/**
+ * A place's list item.
+ *
+ * @param {import('@playwright/test').Page} page The page.
+ * @param {string} id The place's entry id.
+ */
+function item(page, id) {
+    return page.locator(`[data-campus-map-place][data-place-id="${id}"]`)
+}
+
+test.describe('without JavaScript', () => {
+    test.use({ javaScriptEnabled: false })
+
+    test('lists every place, and shows no control that cannot work', async ({ page }) => {
+        await page.goto('/map.html')
+
+        await expect(block(page).locator('[data-campus-map-place] h3')).toHaveText(TITLES)
+        await expect(block(page).getByRole('button')).toHaveCount(0)
+        await expect(block(page).locator('[data-campus-map-canvas]')).toBeHidden()
+    })
+})
+
+test.describe('with the map', () => {
+    test('opens on the map, with one named marker for each place with a point', async ({ page }) => {
+        await page.goto('/map.html')
+
+        await expect(page.getByRole('button', { name: 'Hide map' })).toHaveAttribute('aria-expanded', 'true')
+        await expect(block(page).locator('[data-campus-map-canvas]')).toBeVisible()
+        await expect(page.getByLabel('Map: Campus map')).toBeVisible()
+        await expect(block(page).locator('.campus-map__marker')).toHaveCount(MARKERS.length)
+        for (const name of MARKERS) {
+            await expect(page.getByRole('button', { name, exact: true })).toBeVisible()
+        }
+        await expect(block(page).locator('[data-campus-map-place] h3')).toHaveText(TITLES)
+    })
+
+    test('selecting a marker selects its place in the list', async ({ page }) => {
+        await page.goto('/map.html')
+
+        await page.getByRole('button', { name: 'Pharmacy, Patient services', exact: true }).click()
+
+        await expect(item(page, 'poi-pharmacy')).toHaveAttribute('aria-current', 'true')
+        await expect(item(page, 'poi-pharmacy')).toBeFocused()
+        await expect(block(page).getByRole('status')).toHaveText('Selected Pharmacy, Patient services.')
+    })
+
+    test('showing a place from the list selects its marker', async ({ page }) => {
+        await page.goto('/map.html')
+
+        await page.getByRole('button', { name: 'Show Cafe 10 on the map' }).click()
+
+        const marker = page.getByRole('button', { name: 'Cafe 10, Food', exact: true })
+        await expect(marker).toHaveAttribute('aria-current', 'true')
+        await expect(marker).toBeFocused()
+        await expect(item(page, 'poi-cafe')).toHaveAttribute('aria-current', 'true')
+        await expect(page.getByRole('button', { name: 'Pharmacy, Patient services', exact: true })).not.toHaveAttribute('aria-current')
+    })
+
+    test('starts on the list when the block asks, and opens the map from a place', async ({ page }) => {
+        await page.goto('/list.html')
+
+        const toggle = page.getByRole('button', { name: 'Show map' })
+        await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+        await expect(block(page).locator('[data-campus-map-canvas]')).toBeHidden()
+
+        await page.getByRole('button', { name: 'Show Pharmacy on the map' }).click()
+
+        await expect(page.getByRole('button', { name: 'Hide map' })).toHaveAttribute('aria-expanded', 'true')
+        await expect(page.getByRole('button', { name: 'Pharmacy, Patient services', exact: true })).toHaveAttribute('aria-current', 'true')
+    })
+})
+
+test.describe('from the keyboard', () => {
+    test('reaches every control in order, and leaves the block both ways', async ({ page }) => {
+        await page.goto('/map.html')
+        await expect(block(page).locator('.campus-map__marker')).toHaveCount(MARKERS.length)
+
+        // Tab from the link before the block until focus reaches the link after it
+        await page.locator('#before').focus()
+        const visited = []
+        for (let step = 0; step < 40; step++) {
+            await page.keyboard.press('Tab')
+            const name = await page.evaluate(() => {
+                const el = document.activeElement
+                return el?.id === 'after' ? '#after' : (el?.getAttribute('aria-label') ?? el?.textContent?.trim() ?? '')
+            })
+            visited.push(name)
+            if (name === '#after') {
+                break
+            }
+        }
+
+        expect(visited.at(-1)).toBe('#after')
+        for (const name of ['Hide map', 'Show my location', 'Map: Campus map', 'Zoom in', 'Zoom out', ...MARKERS, 'Show Cafe 10 on the map', 'Show Pharmacy on the map']) {
+            expect(visited).toContain(name)
+        }
+        expect(visited.indexOf('Hide map')).toBeLessThan(visited.indexOf('Show Cafe 10 on the map'))
+
+        // And back out the other way
+        for (let step = 0; step < visited.length; step++) {
+            await page.keyboard.press('Shift+Tab')
+        }
+        await expect(page.locator('#before')).toBeFocused()
+    })
+
+    test('moves between a place and its marker with Enter', async ({ page }) => {
+        await page.goto('/map.html')
+
+        await page.getByRole('button', { name: 'Show Cafe 10 on the map' }).focus()
+        await page.keyboard.press('Enter')
+        const marker = page.getByRole('button', { name: 'Cafe 10, Food', exact: true })
+        await expect(marker).toBeFocused()
+
+        await page.keyboard.press('Enter')
+        await expect(item(page, 'poi-cafe')).toBeFocused()
+        await expect(item(page, 'poi-cafe')).toHaveAttribute('aria-current', 'true')
+    })
+
+    test('closes and reopens the map from its toggle', async ({ page }) => {
+        await page.goto('/map.html')
+
+        await page.getByRole('button', { name: 'Hide map' }).focus()
+        await page.keyboard.press('Enter')
+        await expect(page.getByRole('button', { name: 'Show map' })).toHaveAttribute('aria-expanded', 'false')
+        await expect(block(page).locator('[data-campus-map-canvas]')).toBeHidden()
+
+        await page.keyboard.press('Enter')
+        await expect(page.getByRole('button', { name: 'Hide map' })).toHaveAttribute('aria-expanded', 'true')
+        await expect(block(page).locator('[data-campus-map-canvas]')).toBeVisible()
+    })
+})
+
+test.describe('when the map cannot be drawn', () => {
+    test('a browser without WebGL keeps the whole list and loses the map controls', async ({ page }) => {
+        await page.addInitScript(() => {
+            const getContext = HTMLCanvasElement.prototype.getContext
+            HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+                return /webgl/i.test(type) ? null : getContext.call(this, type, ...rest)
+            }
+        })
+        await page.goto('/map.html')
+
+        await expect(block(page).getByRole('status')).toHaveText('The map cannot be shown here. The list of places is complete.')
+        await expect(block(page).getByRole('button')).toHaveCount(0)
+        await expect(block(page).locator('[data-campus-map-canvas]')).toBeHidden()
+        await expect(block(page).locator('[data-campus-map-place] h3')).toHaveText(TITLES)
+    })
+
+    test('a map style that fails to load keeps the whole list and loses the map controls', async ({ page }) => {
+        await page.goto('/missing-style.html')
+
+        await expect(block(page).getByRole('status')).toHaveText('The map cannot be shown here. The list of places is complete.')
+        await expect(block(page).getByRole('button')).toHaveCount(0)
+        await expect(block(page).locator('[data-campus-map-place] h3')).toHaveText(TITLES)
+    })
+})

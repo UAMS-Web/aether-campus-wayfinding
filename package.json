@@ -7,16 +7,22 @@
     },
     "scripts": {
         "dev": "vite",
-        "build": "vite build",
+        "build": "vite build && vite build --config vite.frontend.config.js",
         "spell": "node scripts/spell.mjs",
-        "test:scripts": "vitest run"
+        "test:scripts": "vitest run",
+        "test:browser": "php vendor/bin/pest --testsuite=Browser && playwright test"
     },
     "devDependencies": {
+        "@playwright/test": "^1.66.1",
         "@statamic/cms": "file:vendor/statamic/cms/resources/dist-package",
         "cspell": "^10.7.0",
         "laravel-vite-plugin": "^3.2.1",
         "vite": "^8.4.4",
         "vitest": "^5.1.2",
         "yaml": "^2.9.1"
+    },
+    "dependencies": {
+        "maplibre-gl": "^6.23.0",
+        "pmtiles": "^4.5.0"
     }
 }

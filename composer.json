@@ -49,7 +49,7 @@
     "require": {
         "php": "^8.4",
         "statamic/cms": "^6.43.2",
-        "uams-web/aether-campus": ">=0.3 <1.0",
+        "uams-web/aether-campus": ">=0.4 <1.0",
         "uams-web/aether-page-builder": ">=0.9.1 <1.0"
     },
     "require-dev": {
@@ -63,7 +63,8 @@
         "pestphp/pest-plugin-phpstan": "^5.2",
         "rector/rector": "^2.7",
         "uams-web/patches-orchestra-testbench-core": "^1.3.0",
-        "uams-web/patches-pest-plugin-mutate": "^1.4.0"
+        "uams-web/patches-pest-plugin-mutate": "^1.4.0",
+        "uams-web/patches-statamic-cms": "1.5"
     },
     "config": {
         "sort-packages": true,

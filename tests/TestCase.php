@@ -5,8 +5,12 @@ declare(strict_types=1);
 namespace UAMSWeb\Aether\CampusWayfinding\Tests;
 
 use Illuminate\Foundation\Application;
+use Statamic\Addons\Manifest;
 use Statamic\Testing\AddonTestCase;
+use UAMSWeb\Aether\Campus\ServiceProvider as CampusServiceProvider;
 use UAMSWeb\Aether\CampusWayfinding\ServiceProvider;
+use UAMSWeb\Aether\PageBuilder\ServiceProvider as PageBuilderServiceProvider;
+use UAMSWeb\Aether\Shared\ServiceProvider as SharedServiceProvider;
 
 /**
  * Base class for the Integration suite: boots a minimal Statamic through
@@ -22,8 +26,10 @@ abstract class TestCase extends AddonTestCase
     protected string $addonServiceProvider = ServiceProvider::class;
 
     /**
-     * Give each parallel worker its own add-on manifest.
+     * Boot the page builder add-on ahead of this one, as a host does, so its block
+     * registry is bound when this add-on registers the campus map block.
      *
+     * This method also gives each parallel worker its own add-on manifest.
      * Testbench's workers share one application skeleton, and Testbench gives each
      * its own `services.php` and `packages.php` but not Statamic's `addons.php`.
      * On Windows two workers rewriting that file at once can fail with "Access is
@@ -44,7 +50,16 @@ abstract class TestCase extends AddonTestCase
             $_SERVER['STATAMIC_ADDONS_CACHE'] = $manifest;
         }
 
-        return parent::getPackageProviders($app);
+        // Put the add-ons this one reads directly before it: the shared fields, the campus collections and the page builder
+        $providers = parent::getPackageProviders($app);
+        $at = array_search($this->addonServiceProvider, $providers, true);
+        array_splice($providers, $at === false ? \count($providers) : $at, 0, [
+            SharedServiceProvider::class,
+            CampusServiceProvider::class,
+            PageBuilderServiceProvider::class,
+        ]);
+
+        return $providers;
     }
 
     /**
@@ -75,6 +90,42 @@ abstract class TestCase extends AddonTestCase
         if ($path !== null) {
             $app['config']->set('cache.stores.outpost.path', $path);
         }
+
+        // List the add-ons this one reads beside it, so Statamic boots them as a host would
+        $manifest = $app->make(Manifest::class);
+        foreach ([SharedServiceProvider::class, CampusServiceProvider::class] as $provider) {
+            $manifest->manifest = [...$manifest->manifest ?? [], ...self::addonManifestEntry($provider)];
+        }
+    }
+
+    /**
+     * The add-on manifest entry Statamic would write for an installed add-on,
+     * read from the composer.json beside its provider's `src/` directory.
+     *
+     * @param  class-string  $provider  The add-on's service provider.
+     * @return array<string, array<string, mixed>> The entry, keyed by package name.
+     */
+    private static function addonManifestEntry(string $provider): array
+    {
+        // Read the package's composer.json, one level above its provider
+        $directory = \dirname((string) new \ReflectionClass($provider)->getFileName());
+        $json = json_decode((string) file_get_contents($directory.'/../composer.json'), true, flags: JSON_THROW_ON_ERROR);
+        if (! \is_array($json) || ! \is_string($json['name'] ?? null)) {
+            throw new \RuntimeException("The composer.json beside {$provider} names no package.");
+        }
+
+        // Describe it the way Statamic's test case describes this add-on
+        $namespace = substr($provider, 0, (int) strrpos($provider, '\\'));
+        $extra = \is_array($json['extra'] ?? null) && \is_array($json['extra']['statamic'] ?? null) ? $json['extra']['statamic'] : [];
+
+        return [$json['name'] => [
+            'id' => $json['name'],
+            'slug' => $extra['slug'] ?? null,
+            'version' => 'dev-main',
+            'namespace' => $namespace,
+            'autoload' => 'src',
+            'provider' => $provider,
+        ]];
     }
 
     /**
