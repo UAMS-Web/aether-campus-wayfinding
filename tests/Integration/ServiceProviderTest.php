@@ -23,3 +23,12 @@ it('publishes its config file under the tag the README names', function (): void
     expect(array_map(realpath(...), array_keys($paths)))->toBe([realpath(__DIR__.'/../../config/aether-campus-wayfinding.php')])
         ->and(array_values($paths))->toBe([config_path('aether-campus-wayfinding.php')]);
 });
+
+it('merges its config with an empty group for each feature still to come', function (): void {
+    // Expect the three groups later slices fill in, each empty, and nothing else
+    expect(config('aether-campus-wayfinding'))->toBe([
+        'map' => [],
+        'routing' => [],
+        'directory' => [],
+    ]);
+});

@@ -35,3 +35,15 @@ it('carries its own package name, namespace and display name rather than the tem
         // Expect the provider class to live under that prefix
         ->and(ServiceProvider::class)->toStartWith('UAMSWeb\\Aether\\CampusWayfinding\\');
 });
+
+it('requires the page builder and the campus add-on, below 1.0', function (): void {
+    // Decode the manifest
+    /** @var array{require: array<string, string>} $manifest */
+    $manifest = json_decode((string) file_get_contents(__DIR__.'/../../composer.json'), true, flags: JSON_THROW_ON_ERROR);
+
+    // Expect both add-ons required at their floors, below their first major
+    expect($manifest['require'])->toMatchArray([
+        'uams-web/aether-page-builder' => '>=0.9.1 <1.0',
+        'uams-web/aether-campus' => '>=0.3 <1.0',
+    ]);
+});
