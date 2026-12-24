@@ -105,3 +105,13 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 **Rejected.** A, raster tiles with Leaflet: no floor switching, and the public OpenStreetMap tile server is not meant for high traffic. C, vector tiles from a third-party host: a recurring cost, keys to manage, and lock-in. Considered afterwards, from each format's documented behavior rather than a measurement: MBTiles holds the same tiles in a SQLite file that a browser cannot read from static storage, so it needs a tile server (it remains a likely build step, since tools convert it to PMTiles); Cloud Optimized GeoTIFF is raster imagery, without crisp vector zoom or per-floor layers; FlatGeobuf is a vector format without tiles that MapLibre does not read natively, and it would compete with GeoJSON for the floor plan and routing data, not with PMTiles for the base map.
 
 **Companion.** `UAMS-Web/aether-campus-wayfinding#9`.
+
+## 2026-12-23: Floor plans start as hand-traced GeoJSON, later from facilities exports (#10)
+
+**Decision.** For the first buildings, a small team hand-traces rooms and corridors as GeoJSON over the existing PDF floor plans, in the format the map already reads (option B). The planned long-term source is facilities' CAD or BIM exports converted to GeoJSON (option A), once facilities can supply them; that changes where the file comes from, not how the map reads it.
+
+**Why.** Traced GeoJSON gives the map real geometry now, without waiting on exports, and that geometry can feed the routing graph and generate the text a screen reader needs. Moving to exports later keeps the data current with the buildings without changing the add-on.
+
+**Rejected.** C, an image or PDF per floor: it has no geometry, so it can feed neither routing nor an accessible text description. D, a vendor mapping service: cost, lock-in and licensing, against the decision to own the routing graph.
+
+**Companion.** `UAMS-Web/aether-campus-wayfinding#10`.
