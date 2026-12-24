@@ -33,7 +33,13 @@ it('merges its config with the map block on, no map style, and an empty group fo
             'block' => true,
             'style_url' => null,
         ],
-        'routing' => [],
+        'routing' => [
+            'paths' => null,
+            'snap_distance' => 75.0,
+            'walking_speed' => 1.2,
+            'rate_limit' => 30,
+            'directory_url' => null,
+        ],
         'directory' => [],
     ]);
 });

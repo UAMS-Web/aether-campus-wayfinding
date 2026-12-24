@@ -76,35 +76,51 @@ final readonly class PlaceDirectory
         }
 
         // Read the current site's live places from the facilities collection
-        $current = Site::current();
-        $site = $current instanceof SiteObject ? $current->handle() : null;
         $places = [];
         foreach (Entries::whereCollection(self::COLLECTION) as $entry) {
-            // Skip anything that is not this site's entry, live now: a dated entry can be published yet scheduled or expired
-            if (! $entry instanceof Entry || $entry->locale() !== $site || $entry->status() !== 'published') {
-                continue;
-            }
-            $blueprint = $entry->blueprint();
-            $kind = $blueprint instanceof Blueprint ? self::text($blueprint->handle()) : null;
-            if (! $blueprint instanceof Blueprint || $kind === null || ($kinds !== [] && ! in_array($kind, $kinds, true))) {
+            // Skip anything that is not a listed place, or not of the kinds asked for
+            $listed = self::listed($entry);
+            if ($listed === null || ($kinds !== [] && ! in_array($listed[1], $kinds, true))) {
                 continue;
             }
 
             // Skip a place outside the chosen categories
+            [$entry, $kind, $blueprint] = $listed;
             $term = $this->category($entry, $kind, $blueprint);
             if ($categories !== [] && ($term === null || ! in_array($term['slug'], $categories, true))) {
                 continue;
             }
 
-            $places[] = $kind === self::BLUEPRINT
-                ? $this->pointOfInterest($entry, $term)
-                : $this->facility($entry, $kind, $term);
+            $places[] = $this->build($entry, $kind, $term);
         }
 
         // Sort by title as a person reads it, then by id so equal titles keep one order
         usort($places, fn (Place $a, Place $b): int => strnatcasecmp($a->title, $b->title) ?: strcmp($a->id, $b->id));
 
         return $places;
+    }
+
+    /**
+     * One listed place, by its entry id.
+     *
+     * A place is found only when `places()` would list it: an entry of this
+     * site in the facilities collection, live now.
+     *
+     * @param  string  $id  The place's entry id.
+     * @return array{place: Place, entry: Entry}|null The place and its entry, or null when no listed place has that id.
+     */
+    public function find(string $id): ?array
+    {
+        // Load the entry, and keep it only when it is a listed place
+        $listed = $id === '' || Collection::find(self::COLLECTION) === null ? null : self::listed(Entries::find($id));
+        if ($listed === null || $listed[0]->collectionHandle() !== self::COLLECTION) {
+            return null;
+        }
+
+        // Build the place as the list shows it
+        [$entry, $kind, $blueprint] = $listed;
+
+        return ['place' => $this->build($entry, $kind, $this->category($entry, $kind, $blueprint)), 'entry' => $entry];
     }
 
     /**
@@ -122,6 +138,44 @@ final readonly class PlaceDirectory
         }
 
         return self::point($building->get('map'));
+    }
+
+    /**
+     * An entry, its blueprint handle and its blueprint, when it is a place the
+     * directory lists: this site's entry, live now. A dated entry can be
+     * published yet scheduled or expired.
+     *
+     * @param  mixed  $entry  The candidate entry.
+     * @return array{0: Entry, 1: string, 2: Blueprint}|null The entry, its kind and its blueprint, or null when it is not listed.
+     */
+    private static function listed(mixed $entry): ?array
+    {
+        // Keep only this site's live entries
+        $current = Site::current();
+        $site = $current instanceof SiteObject ? $current->handle() : null;
+        if (! $entry instanceof Entry || $entry->locale() !== $site || $entry->status() !== 'published') {
+            return null;
+        }
+
+        // Keep only entries with a blueprint, whose handle is the place's kind
+        $blueprint = $entry->blueprint();
+        $kind = $blueprint instanceof Blueprint ? self::text($blueprint->handle()) : null;
+
+        return $blueprint instanceof Blueprint && $kind !== null ? [$entry, $kind, $blueprint] : null;
+    }
+
+    /**
+     * Build the place for a listed entry.
+     *
+     * @param  Entry  $entry  The entry.
+     * @param  string  $kind  Its blueprint handle.
+     * @param  array{slug: string, title: ?string}|null  $term  Its category, if any.
+     */
+    private function build(Entry $entry, string $kind, ?array $term): Place
+    {
+        return $kind === self::BLUEPRINT
+            ? $this->pointOfInterest($entry, $term)
+            : $this->facility($entry, $kind, $term);
     }
 
     /**

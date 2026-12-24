@@ -4,8 +4,14 @@ declare(strict_types=1);
 
 namespace UAMSWeb\Aether\CampusWayfinding;
 
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
 use Statamic\Providers\AddonServiceProvider;
+use UAMSWeb\Aether\CampusWayfinding\Http\Controllers\RouteController;
+use UAMSWeb\Aether\CampusWayfinding\Routing\RouteFailure;
 use UAMSWeb\Aether\PageBuilder\BlockRegistry;
 
 /**
@@ -14,9 +20,10 @@ use UAMSWeb\Aether\PageBuilder\BlockRegistry;
  * The host application discovers it through `extra.laravel.providers` in
  * `composer.json`. Statamic finds the `Tags` classes under this namespace by
  * itself, serves `resources/fieldsets/` as `aether-campus-wayfinding::<handle>`
- * and `resources/views/` under the same namespace. `bootAddon()` serves the
- * block's page builder view and registers the Campus Map block, unless the
- * host's config turns it off.
+ * and `resources/views/` under the same namespace, and `routes/actions.php`
+ * under `/!/aether-campus-wayfinding/`. `bootAddon()` serves the block's page
+ * builder view, limits route requests, and registers the Campus Map block,
+ * unless the host's config turns it off.
  */
 class ServiceProvider extends AddonServiceProvider
 {
@@ -24,6 +31,11 @@ class ServiceProvider extends AddonServiceProvider
      * The block this add-on adds to the page builder replicator.
      */
     public const string BLOCK = 'uamsweb_block_campus_map';
+
+    /**
+     * The rate limiter the route endpoint uses.
+     */
+    public const string ROUTE_LIMITER = 'aether-campus-wayfinding-routes';
 
     /**
      * The Vite build of the Control Panel assets. `input` and `publicDirectory`
@@ -53,6 +65,18 @@ class ServiceProvider extends AddonServiceProvider
     {
         // Serve the block's page builder view under the name the page builder calls, after the host's views
         View::addLocation(__DIR__.'/../resources/views');
+
+        // Limit route requests from one address to the configured number a minute
+        RateLimiter::for(self::ROUTE_LIMITER, static function (Request $request): Limit {
+            $perMinute = config('aether-campus-wayfinding.routing.rate_limit');
+
+            return Limit::perMinute(is_numeric($perMinute) && (int) $perMinute > 0 ? (int) $perMinute : 30)
+                ->by((string) $request->ip())
+                ->response(static fn (): JsonResponse => RouteController::failed(
+                    new RouteFailure('rate_limited', 'Too many route requests. Wait a minute, then try again.'),
+                    429,
+                ));
+        });
 
         // Offer the block in the page builder, unless the host turned it off
         if (filter_var(config('aether-campus-wayfinding.map.block'), FILTER_VALIDATE_BOOLEAN)) {

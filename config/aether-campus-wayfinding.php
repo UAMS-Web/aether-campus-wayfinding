@@ -39,9 +39,29 @@ return [
     ],
 
     /*
-    | Outdoor routes between places. Filled in by the slice that adds routing.
+    | Outdoor walking routes between places, served at
+    | `/!/aether-campus-wayfinding/route`.
+    |
+    | `paths` is the GeoJSON file of the campus walkways: a FeatureCollection of
+    | LineString or MultiLineString features, drawn to meet at shared points, each
+    | with optional `name`, `steps`, `surface` and `closed` properties. A relative
+    | path is read from the application's base directory. The file is the host's
+    | own and never ships with the add-on. Left unset, every route request answers
+    | that routes are not available.
+    |
+    | `snap_distance` is how far, in meters, a place may be from the nearest
+    | walkway point and still be routed from it. `walking_speed`, in meters a
+    | second, sets the estimated time. `rate_limit` is how many route requests one
+    | address may make a minute. `directory_url` is the place directory's page,
+    | which a failed route links to; left unset, no link is given.
     */
-    'routing' => [],
+    'routing' => [
+        'paths' => env('AETHER_CAMPUS_WAYFINDING_ROUTING_PATHS'),
+        'snap_distance' => (float) env('AETHER_CAMPUS_WAYFINDING_ROUTING_SNAP_DISTANCE', 75),
+        'walking_speed' => (float) env('AETHER_CAMPUS_WAYFINDING_ROUTING_WALKING_SPEED', 1.2),
+        'rate_limit' => (int) env('AETHER_CAMPUS_WAYFINDING_ROUTING_RATE_LIMIT', 30),
+        'directory_url' => env('AETHER_CAMPUS_WAYFINDING_DIRECTORY_URL'),
+    ],
 
     /*
     | The searchable place directory. Filled in by the slice that adds it.
