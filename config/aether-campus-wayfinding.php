@@ -13,9 +13,9 @@ declare(strict_types=1);
 |
 |     php artisan vendor:publish --tag=aether-campus-wayfinding-config
 |
-| Each group below is empty: the slice that builds the feature adds its keys,
-| each with a comment saying what it does and a default that is safe to leave
-| unset. Buildings come from `uams-web/aether-campus` by handle, so no group
+| A group that is still empty is filled by the slice that builds its feature,
+| each key with a comment saying what it does and a default that is safe to
+| leave unset. Buildings come from `uams-web/aether-campus` by handle, so no group
 | here holds building data.
 |
 */
@@ -23,10 +23,20 @@ declare(strict_types=1);
 return [
 
     /*
-    | The map: where it opens and where its tiles come from. Filled in by the
-    | slice that adds the map.
+    | The campus map block.
+    |
+    | `block` offers the block in the page builder; set it to false to keep the
+    | block out of the picker. A page that already carries the block then renders
+    | nothing for it.
+    |
+    | `style_url` is the MapLibre style the map draws, which names the PMTiles
+    | file of the campus tiles. It is the host's own URL and never ships with the
+    | add-on. Left unset, the block shows its list of places and no map.
     */
-    'map' => [],
+    'map' => [
+        'block' => (bool) env('AETHER_CAMPUS_WAYFINDING_MAP_BLOCK', true),
+        'style_url' => env('AETHER_CAMPUS_WAYFINDING_MAP_STYLE_URL'),
+    ],
 
     /*
     | Outdoor routes between places. Filled in by the slice that adds routing.
