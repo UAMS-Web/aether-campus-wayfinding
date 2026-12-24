@@ -9415,16 +9415,16 @@
         },
         {
             "name": "uams-web/aether-campus",
-            "version": "v0.4.0",
+            "version": "v0.5.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/UAMS-Web/aether-campus.git",
-                "reference": "3cbb1253750ba559f310a4a94764d398c8e8c495"
+                "reference": "35c27c7ced4cba7f22775e3ce371b556b052b680"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/UAMS-Web/aether-campus/zipball/3cbb1253750ba559f310a4a94764d398c8e8c495",
-                "reference": "3cbb1253750ba559f310a4a94764d398c8e8c495",
+                "url": "https://api.github.com/repos/UAMS-Web/aether-campus/zipball/35c27c7ced4cba7f22775e3ce371b556b052b680",
+                "reference": "35c27c7ced4cba7f22775e3ce371b556b052b680",
                 "shasum": ""
             },
             "require": {
@@ -9487,8 +9487,8 @@
                 "issues": "https://github.com/UAMS-Web/aether-campus/issues",
                 "source": "https://github.com/UAMS-Web/aether-campus"
             },
-            "time": "2026-12-24T05:44:50+00:00",
-            "published-time": "2026-12-24T05:57:19+00:00"
+            "time": "2026-12-24T14:29:15+00:00",
+            "published-time": "2026-12-24T14:32:37+00:00"
         },
         {
             "name": "uams-web/aether-enums",

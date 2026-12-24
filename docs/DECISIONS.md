@@ -115,3 +115,13 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 **Rejected.** C, an image or PDF per floor: it has no geometry, so it can feed neither routing nor an accessible text description. D, a vendor mapping service: cost, lock-in and licensing, against the decision to own the routing graph.
 
 **Companion.** `UAMS-Web/aether-campus-wayfinding#10`.
+
+## 2026-12-24: The routing graph is a GeoJSON file of walkways the host provides (#12)
+
+**Decision.** The walkways routes follow are a GeoJSON `FeatureCollection` of `LineString` and `MultiLineString` features, one walkway each, drawn to meet at shared points, with optional `name`, `steps`, `surface` and `closed` properties. The host names the file in `routing.paths`; it never ships with the add-on. Where walkways meet is a node, each straight stretch an edge.
+
+**Why.** It is the format the hand-traced floor plans already use (#10), so the same editors draw both, and indoor corridors can later join the same graph. The data stays the site's own and out of this public repository. A wrong-typed property is an error, so a walkway with steps is never read as step-free.
+
+**Rejected.** A, a collection in this add-on with one entry per segment: the Control Panel cannot draw a line, so every coordinate would be typed by hand. C, separate node and edge collections: the most explicit, and the heaviest to keep consistent. Accepted cost of the choice: the walkways are not edited field by field in the Control Panel.
+
+**Companion.** `UAMS-Web/aether-campus-wayfinding#12`.
