@@ -57,6 +57,8 @@ function isRoute(route) {
     return (
         !!route &&
         typeof route.summary === 'string' &&
+        typeof route.from?.title === 'string' &&
+        typeof route.to?.title === 'string' &&
         Array.isArray(route.steps) &&
         route.steps.every((step) => typeof step?.instruction === 'string') &&
         Array.isArray(route.geometry?.coordinates) &&

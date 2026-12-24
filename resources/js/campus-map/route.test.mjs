@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { UNREACHABLE, nearestPlace, readRouteAnswer, routeBounds, routeRequestUrl } from './route.js'
 
 const route = {
+    from: { title: 'Cafe 10' },
+    to: { title: 'Pharmacy' },
     summary: '156 m, about 3 minutes on foot',
     steps: [{ instruction: 'Start at Cafe 10.', meters: 0 }],
     geometry: { type: 'LineString', coordinates: [[-20.022, 10.052], [-20.021, 10.051]] },
@@ -37,7 +39,7 @@ describe('readRouteAnswer', () => {
     })
 
     it('says the endpoint cannot be reached for anything it cannot read', () => {
-        for (const body of [null, 'oops', { status: 'ok' }, { status: 'ok', route: { ...route, steps: 'x' } }, { status: 'ok', route: { ...route, geometry: { coordinates: [[1, 2]] } } }, { status: 'failed', message: '  ' }]) {
+        for (const body of [null, 'oops', { status: 'ok' }, { status: 'ok', route: { ...route, steps: 'x' } }, { status: 'ok', route: { ...route, to: undefined } }, { status: 'ok', route: { ...route, from: { title: 3 } } }, { status: 'ok', route: { ...route, geometry: { coordinates: [[1, 2]] } } }, { status: 'failed', message: '  ' }]) {
             expect(readRouteAnswer(body, null)).toEqual({ ok: false, message: UNREACHABLE, directoryUrl: null })
         }
     })

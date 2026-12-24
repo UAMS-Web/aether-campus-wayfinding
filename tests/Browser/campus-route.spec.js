@@ -10,7 +10,8 @@ import { expect, test } from '@playwright/test'
  * Answer the route endpoint with the recorded answer for each question, or abort it.
  *
  * @param {import('@playwright/test').Page} page The page.
- * @param {{abort?: boolean}} options Whether the endpoint cannot be reached.
+ * @param {{abort?: boolean, answer?: string, body?: string}} options Whether the endpoint cannot be
+ *     reached, a recorded answer to give whatever is asked, or a body that is not JSON.
  * @returns {Promise<string[]>} The URLs the page asked, filled in as it asks.
  */
 async function serveRoutes(page, options = {}) {
@@ -25,7 +26,13 @@ async function serveRoutes(page, options = {}) {
 
                 return
             }
-            const file = `/routes/${url.searchParams.get('from')}.${url.searchParams.get('to')}.${url.searchParams.get('step_free') === '1' ? '1' : '0'}.json`
+            if (options.body !== undefined) {
+                await route.fulfill({ status: 500, contentType: 'text/html', body: options.body })
+
+                return
+            }
+            const name = options.answer ?? `${url.searchParams.get('from')}.${url.searchParams.get('to')}.${url.searchParams.get('step_free') === '1' ? '1' : '0'}`
+            const file = `/routes/${name}.json`
             const recorded = await (await page.request.get(file)).json()
             await route.fulfill({ status: recorded.status, json: recorded.body })
         },
@@ -47,6 +54,16 @@ async function ask(page, from, to, stepFree = false) {
     await page.getByLabel('To', { exact: true }).selectOption({ label: to })
     await page.getByLabel(/Step-free route/).setChecked(stepFree)
     await page.getByRole('button', { name: 'Show route' }).click()
+}
+
+/**
+ * Expect the map to hold a route, or none.
+ *
+ * @param {import('@playwright/test').Page} page The page.
+ * @param {boolean} drawn Whether a route should be drawn.
+ */
+async function expectDrawn(page, drawn) {
+    await expect(page.locator('[data-campus-map]')).toHaveAttribute('data-campus-map-route', drawn ? /^[1-9]\d*$/ : '0')
 }
 
 /**
@@ -83,7 +100,7 @@ test.describe('with the map', () => {
         await expect(page.getByRole('status').filter({ hasText: 'Route found.' })).toHaveText('Route found. Cafe 10 to Pharmacy: 156 m, about 3 minutes on foot')
         await expect(page.getByRole('img', { name: 'Start: Cafe 10' })).toBeVisible()
         await expect(page.getByRole('img', { name: 'Destination: Pharmacy' })).toBeVisible()
-        expect(await page.evaluate(() => document.querySelector('[data-campus-map-canvas] canvas') !== null)).toBe(true)
+        await expectDrawn(page, true)
         expect(asked).toEqual(['/!/aether-campus-wayfinding/route?from=poi-cafe&to=poi-pharmacy'])
     })
 
@@ -117,7 +134,81 @@ test.describe('with the map', () => {
         await expect(error.getByRole('link', { name: 'Find the place in the directory' })).toHaveAttribute('href', '/places')
         await expect(result(page).locator('[data-campus-map-route-steps]')).toBeHidden()
         await expect(page.getByRole('img', { name: /^(Start|Destination):/ })).toHaveCount(0)
+        await expectDrawn(page, false)
         await expect(page.locator('[data-campus-map-place]').first()).toBeVisible()
+    })
+
+    for (const [name, from, to, options, message] of [
+        ['the same place', 'Cafe 10', 'Cafe 10', {}, 'The start and the destination are the same place. Choose a different destination.'],
+        ['a place with no point', 'Cafe 2', 'Pharmacy', {}, 'Cafe 2 has no location on the map yet, so no route can start there.'],
+        ['too many requests', 'Cafe 10', 'Pharmacy', { answer: 'rate-limited' }, 'Too many route requests. Wait a minute, then try again.'],
+        ['routes unavailable', 'Cafe 10', 'Pharmacy', { answer: 'unavailable' }, 'Routes are not available right now.'],
+        ['an answer that is not JSON', 'Cafe 10', 'Pharmacy', { body: '<html>Server error</html>' }, 'Routes cannot be reached right now. The list of places is complete.'],
+    ]) {
+        test(`shows the message for ${name}, with the directory link, and keeps the list`, async ({ page }) => {
+            await serveRoutes(page, options)
+            await page.goto('/route.html')
+
+            await ask(page, from, to)
+
+            const error = result(page).locator('[data-campus-map-route-error]')
+            await expect(error).toContainText(message)
+            await expect(error.getByRole('link', { name: 'Find the place in the directory' })).toHaveAttribute('href', '/places')
+            await expect(page.locator('[data-campus-map-route-status]')).toHaveText(message)
+            await expect(page.locator('[data-campus-map-place]').first()).toBeVisible()
+        })
+    }
+
+    test('clears the route from a map still loading tiles', async ({ page }) => {
+        // Answer tiles at once until the route is drawn, then hold them back
+        const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+        let slow = false
+        await page.route('**/tiles/**', async (route) => {
+            if (slow) {
+                await new Promise((resolve) => setTimeout(resolve, 8000))
+            }
+            await route.fulfill({ status: 200, contentType: 'image/png', body: png }).catch(() => {})
+        })
+        await serveRoutes(page)
+        await page.goto('/route-tiles.html')
+        await ask(page, 'Cafe 10', 'Pharmacy')
+        await expectDrawn(page, true)
+
+        // Move the map so it waits on tiles, then ask a question with no route
+        slow = true
+        await page.locator('[data-campus-map-place][data-place-id="poi-tower"] [data-campus-map-show]').click()
+        await ask(page, 'Cafe 10', 'Bell Tower', true)
+
+        await expect(result(page).locator('[data-campus-map-route-error]')).toContainText('There is no step-free route')
+        await expectDrawn(page, false)
+        await expect(page.getByRole('img', { name: /^(Start|Destination):/ })).toHaveCount(0)
+    })
+
+    test('drops an answer still on its way when a later question is asked wrongly', async ({ page }) => {
+        // Hold the first answer until the second question has been asked
+        let release
+        const held = new Promise((resolve) => {
+            release = resolve
+        })
+        await page.route(
+            (url) => url.pathname === '/!/aether-campus-wayfinding/route',
+            async (route) => {
+                await held
+                const recorded = await (await page.request.get('/routes/poi-cafe.poi-pharmacy.0.json')).json()
+                await route.fulfill({ status: recorded.status, json: recorded.body })
+            },
+        )
+        await page.goto('/route.html')
+        await ask(page, 'Cafe 10', 'Pharmacy')
+        await page.getByLabel('From', { exact: true }).selectOption('')
+        await page.getByRole('button', { name: 'Show route' }).click()
+        const response = page.waitForResponse((response) => response.url().includes('/route?'))
+        release()
+        await response
+
+        await expect(result(page).locator('[data-campus-map-route-error]')).toHaveText('Choose a start and a destination from the list of places.')
+        await expect(page.locator('[data-campus-map-route-status]')).toHaveText('Choose a start and a destination from the list of places.')
+        await expect(page.getByRole('img', { name: /^(Start|Destination):/ })).toHaveCount(0)
     })
 
     test('says so when the endpoint cannot be reached', async ({ page }) => {

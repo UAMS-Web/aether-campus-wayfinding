@@ -63,6 +63,7 @@ export function enhance(root) {
     let failed = false
     let route = null
     let routeEnds = []
+    let loaded = false
 
     /**
      * Say something to a screen reader through the block's status line.
@@ -97,6 +98,7 @@ export function enhance(root) {
         failed = true
         map?.remove()
         map = null
+        loaded = false
         canvas.hidden = true
         controls.hidden = true
         for (const place of places) {
@@ -135,7 +137,6 @@ export function enhance(root) {
         map.addControl(new NavigationControl({ showCompass: false }), 'top-right')
 
         // A style that fails before the map loads takes the map away; a tile that fails later is only reported
-        let loaded = false
         map.on('load', () => {
             loaded = true
             paintRoute()
@@ -248,10 +249,13 @@ export function enhance(root) {
     }
 
     /**
-     * Draw the current route, or take the last one away, once the map's style has loaded.
+     * Draw the current route, or take the last one away, once the map has loaded. The map's own
+     * `isStyleLoaded()` is false while any tile is loading, which would drop an answer, so this
+     * waits only for the `load` event, after which a source and layers can always be added.
+     * The block's `data-campus-map-route` says how many points of a route the map holds.
      */
     function paintRoute() {
-        if (!map || !map.isStyleLoaded()) {
+        if (!map || !loaded) {
             return
         }
 
@@ -270,6 +274,7 @@ export function enhance(root) {
             map.addLayer({ id: `${ROUTE_SOURCE}-casing`, type: 'line', source: ROUTE_SOURCE, layout, paint: { 'line-color': '#ffffff', 'line-width': 9 } })
             map.addLayer({ id: ROUTE_SOURCE, type: 'line', source: ROUTE_SOURCE, layout, paint: { 'line-color': '#00467f', 'line-width': 5 } })
         }
+        root.dataset.campusMapRoute = String(route ? route.geometry.coordinates.length : 0)
         if (!route) {
             return
         }
@@ -426,6 +431,9 @@ export function enhanceRoutes(root, map) {
     // Ask for a route when the form is sent, showing only the answer to the latest question
     form.addEventListener('submit', async (event) => {
         event.preventDefault()
+
+        // A new question, even one asked wrongly, makes any answer still on its way stale
+        const question = ++asked
         if (from.value === '' || to.value === '') {
             showFailure('Choose a start and a destination from the list of places.', null)
             ;(from.value === '' ? from : to).focus()
@@ -433,7 +441,6 @@ export function enhanceRoutes(root, map) {
             return
         }
 
-        const question = ++asked
         status.textContent = 'Finding a route.'
         let body = null
         try {
