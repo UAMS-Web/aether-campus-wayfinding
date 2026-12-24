@@ -101,6 +101,9 @@ jobs:
       # Runs the campus map block in Chromium on Linux: `npm run test:browser` writes the pages
       # from the real tag (the `Browser` Pest suite) and runs `tests/Browser/*.spec.js` against them.
       browser-tests: true
+      # The browser job runs `npm ci`, which `engines` refuses under the npm that Node 22 ships;
+      # the same range as this file's own Node jobs.
+      npm-version: ^11.10.0
 
   # Not in the chain: the repository's decision log has an order a person can break by hand.
   decision-log:
