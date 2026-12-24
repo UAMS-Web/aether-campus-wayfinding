@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use UAMSWeb\AddonTemplate\ServiceProvider;
+use UAMSWeb\Aether\CampusWayfinding\ServiceProvider;
 
 /**
  * `composer.json` registers the add-on's service provider for Laravel package
@@ -21,4 +21,17 @@ it('lists its service provider in composer.json so the host discovers it', funct
 
     // Expect the provider among the discovered providers
     expect($manifest['extra']['laravel']['providers'])->toContain(ServiceProvider::class);
+});
+
+it('carries its own package name, namespace and display name rather than the template placeholders', function (): void {
+    // Decode the manifest
+    /** @var array{name: string, autoload: array{'psr-4': array<string, string>}, extra: array{statamic: array{name: string}}} $manifest */
+    $manifest = json_decode((string) file_get_contents(__DIR__.'/../../composer.json'), true, flags: JSON_THROW_ON_ERROR);
+
+    // Expect the add-on's own name, its one namespace prefix mapped to src/, and its own display name
+    expect($manifest['name'])->toBe('uams-web/aether-campus-wayfinding')
+        ->and($manifest['autoload']['psr-4'])->toBe(['UAMSWeb\\Aether\\CampusWayfinding\\' => 'src/'])
+        ->and($manifest['extra']['statamic']['name'])->toBe('Aether Campus Wayfinding')
+        // Expect the provider class to live under that prefix
+        ->and(ServiceProvider::class)->toStartWith('UAMSWeb\\Aether\\CampusWayfinding\\');
 });
