@@ -85,9 +85,10 @@ jobs:
       # See RUNNER LEGS in the header.
       windows-jobs: pest
       # Two spreadsheet packages locked through `uams-web/aether-page-builder` and
-      # `uams-web/aether-campus` require `ext-gd`, which the Windows runner's PHP lacks, so
-      # `composer install` fails there without it (UAMS-Web/uams-ci-workflows#206).
-      extensions: gd
+      # `uams-web/aether-campus` require `ext-gd`, `ext-zip` and `ext-xmlreader`, the extensions
+      # this lock needs beyond the template's. The Windows runner's PHP lacks at least `gd` and
+      # `zip`, so `composer install` fails there without them (UAMS-Web/uams-ci-workflows#206).
+      extensions: gd, zip, xmlreader
       mutate: false
       # `mutate: false` would skip this job too; it audits the `@pest-mutate-ignore` annotations
       # without a mutation pass.
