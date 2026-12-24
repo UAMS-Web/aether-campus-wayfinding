@@ -12,16 +12,23 @@ use Statamic\Facades\Term;
 use Statamic\Fields\Blueprint;
 use Statamic\Sites\Site as SiteObject;
 use Statamic\Taxonomies\LocalizedTerm;
+use UAMSWeb\Aether\Campus\Contracts\ResolvesFacilityAddress;
+use UAMSWeb\Aether\Campus\Contracts\ResolvesFacilityParking;
 
 /**
- * Reads the points of interest that `uams-web/aether-campus` keeps in its
- * `facilities` collection, in the one order the block's list and map share.
+ * Reads the places `uams-web/aether-campus` keeps in its `facilities`
+ * collection, in one list and one shape, without copying any of them: every
+ * facility (buildings, building complexes and divisions, parking facilities and
+ * areas) and every point of interest.
  *
- * The coordinate is the `resolved_coordinate` computed value that add-on gives
- * each point of interest: its own map point, otherwise its building's main
- * entrance. A place with neither is still listed, and has no marker.
+ * A point of interest's coordinate is the `resolved_coordinate` computed value
+ * that add-on gives it: its own map point, otherwise its building's main
+ * entrance. A facility's is its own `map` point, its main entrance. A place with
+ * neither is still listed, and has no marker. A facility's address and parking
+ * come from the resolvers that add-on binds, which fill in what an entry
+ * inherits from the facility it sits in.
  */
-final class PlaceDirectory
+final readonly class PlaceDirectory
 {
     /**
      * The collection that holds the points of interest.
@@ -39,19 +46,33 @@ final class PlaceDirectory
     public const string TAXONOMY = 'point_of_interest_categories';
 
     /**
-     * The published points of interest, sorted by title.
+     * @param  ResolvesFacilityAddress  $addresses  The resolver `aether-campus` binds for a facility's address.
+     * @param  ResolvesFacilityParking  $parking  The resolver `aether-campus` binds for a facility's parking.
+     */
+    public function __construct(
+        private ResolvesFacilityAddress $addresses,
+        private ResolvesFacilityParking $parking,
+    ) {}
+
+    /**
+     * The published places, sorted by title.
+     *
+     * A category is a point of interest's term slug or a facility's blueprint
+     * handle, so `['food', 'parking_facility']` keeps the food places and the
+     * parking facilities.
      *
      * @param  list<string>  $categories  Category slugs to keep; empty keeps every place.
+     * @param  list<string>  $kinds  Blueprint handles to keep; empty keeps every blueprint.
      * @return list<Place> The places, in list order.
      */
-    public function places(array $categories = []): array
+    public function places(array $categories = [], array $kinds = []): array
     {
         // A site without the facilities collection has no places
         if (Collection::find(self::COLLECTION) === null) {
             return [];
         }
 
-        // Read the current site's live points of interest from the facilities collection
+        // Read the current site's live places from the facilities collection
         $current = Site::current();
         $site = $current instanceof SiteObject ? $current->handle() : null;
         $places = [];
@@ -61,17 +82,19 @@ final class PlaceDirectory
                 continue;
             }
             $blueprint = $entry->blueprint();
-            if (! $blueprint instanceof Blueprint || $blueprint->handle() !== self::BLUEPRINT) {
+            if (! $blueprint instanceof Blueprint || ($kinds !== [] && ! in_array($blueprint->handle(), $kinds, true))) {
                 continue;
             }
 
             // Skip a place outside the chosen categories
-            $term = $this->category($entry);
+            $term = $this->category($entry, $blueprint);
             if ($categories !== [] && ($term === null || ! in_array($term['slug'], $categories, true))) {
                 continue;
             }
 
-            $places[] = $this->place($entry, $term);
+            $places[] = $blueprint->handle() === self::BLUEPRINT
+                ? $this->pointOfInterest($entry, $term)
+                : $this->facility($entry, $blueprint->handle(), $term);
         }
 
         // Sort by title as a person reads it, then by id so equal titles keep one order
@@ -98,12 +121,12 @@ final class PlaceDirectory
     }
 
     /**
-     * Build a place from its entry.
+     * Build a place from a point of interest.
      *
      * @param  Entry  $entry  The point of interest.
      * @param  array{slug: string, title: ?string}|null  $term  Its category, if any.
      */
-    private function place(Entry $entry, ?array $term): Place
+    private function pointOfInterest(Entry $entry, ?array $term): Place
     {
         // Read the coordinate the campus add-on resolves
         $point = self::point($entry->getComputed('resolved_coordinate'));
@@ -119,17 +142,79 @@ final class PlaceDirectory
             floor: self::text($entry->get('floor_label')),
             lat: $point['lat'] ?? null,
             lng: $point['lng'] ?? null,
+            kind: self::BLUEPRINT,
+            categorySlug: $term['slug'] ?? null,
         );
     }
 
     /**
-     * The slug and title of the category a point of interest is filed under.
+     * Build a place from a facility, reading its address and parking through the
+     * campus add-on's resolvers.
      *
-     * @param  Entry  $entry  The point of interest.
-     * @return array{slug: string, title: ?string}|null The category, or null when none is stored or it cannot be loaded.
+     * @param  Entry  $entry  The facility.
+     * @param  string  $kind  Its blueprint handle.
+     * @param  array{slug: string, title: ?string}|null  $category  The category its blueprint gives it.
      */
-    private function category(Entry $entry): ?array
+    private function facility(Entry $entry, string $kind, ?array $category): Place
     {
+        // Read the main entrance point the facility stores
+        $point = self::point($entry->get('map'));
+
+        // Read the id, which keys the list item and the marker, and is the title of last resort
+        $id = self::text($entry->id()) ?? '';
+
+        return new Place(
+            id: $id,
+            title: self::text($entry->get('title')) ?? $id,
+            description: null,
+            category: $category['title'] ?? null,
+            floor: null,
+            lat: $point['lat'] ?? null,
+            lng: $point['lng'] ?? null,
+            kind: $kind,
+            categorySlug: $category['slug'] ?? null,
+            address: $this->address($entry),
+            parking: self::text($this->parking->resolveParkingFacilityName($entry)),
+        );
+    }
+
+    /**
+     * A facility's address on one line, as the campus add-on resolves its parts.
+     *
+     * @param  Entry  $entry  The facility.
+     * @return ?string The address, such as "100 Example Ave., Springfield, ZZ 00001", or null when no part resolves.
+     */
+    private function address(Entry $entry): ?string
+    {
+        // Join the state and postal code as one part, then every part that resolves
+        $region = implode(' ', array_filter([
+            self::text($this->addresses->resolveState($entry)),
+            self::text($this->addresses->resolvePostalCode($entry)),
+        ]));
+        $parts = array_filter([
+            self::text($this->addresses->resolveStreetAddress($entry)),
+            self::text($this->addresses->resolveCity($entry)),
+            self::text($region),
+        ]);
+
+        return $parts === [] ? null : implode(', ', $parts);
+    }
+
+    /**
+     * The slug and title of a place's category: the term a point of interest is
+     * filed under, or the blueprint of a facility.
+     *
+     * @param  Entry  $entry  The place.
+     * @param  Blueprint  $blueprint  Its blueprint.
+     * @return array{slug: string, title: ?string}|null The category, or null when a point of interest has none or it cannot be loaded.
+     */
+    private function category(Entry $entry, Blueprint $blueprint): ?array
+    {
+        // A facility's category is its kind
+        if ($blueprint->handle() !== self::BLUEPRINT) {
+            return ['slug' => $blueprint->handle(), 'title' => self::text($blueprint->title())];
+        }
+
         // Read the stored slug: the field holds one term, stored as a string or a one-item list
         $stored = $entry->get('category');
         $slug = is_array($stored) ? ($stored[0] ?? null) : $stored;

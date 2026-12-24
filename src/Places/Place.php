@@ -5,19 +5,24 @@ declare(strict_types=1);
 namespace UAMSWeb\Aether\CampusWayfinding\Places;
 
 /**
- * One point of interest as the campus map block shows it: in the list always,
- * and on the map when it has a coordinate.
+ * One place on campus, in the one shape the directory gives every place: a
+ * facility (a building, building complex, building division, parking facility
+ * or parking area) or a point of interest, all kept by `uams-web/aether-campus`.
  */
 final readonly class Place
 {
     /**
-     * @param  string  $id  The entry id, which keys the list item and its marker.
+     * @param  string  $id  The `facilities` entry id, which keys the list item and its marker.
      * @param  string  $title  The name people look for.
      * @param  ?string  $description  The short description, if any.
-     * @param  ?string  $category  The category's title, if any.
+     * @param  ?string  $category  The category's title: a point of interest's term, or a facility's blueprint title.
      * @param  ?string  $floor  The floor label, if any.
      * @param  ?float  $lat  The latitude, or null when the place has no coordinate.
      * @param  ?float  $lng  The longitude, or null when the place has no coordinate.
+     * @param  string  $kind  The entry's blueprint handle, such as `building` or `point_of_interest`.
+     * @param  ?string  $categorySlug  The category's slug: a point of interest's term slug, or a facility's blueprint handle.
+     * @param  ?string  $address  A facility's address as `aether-campus` resolves it, if any.
+     * @param  ?string  $parking  The name of a facility's parking as `aether-campus` resolves it, if any.
      */
     public function __construct(
         public string $id,
@@ -27,6 +32,10 @@ final readonly class Place
         public ?string $floor,
         public ?float $lat,
         public ?float $lng,
+        public string $kind = PlaceDirectory::BLUEPRINT,
+        public ?string $categorySlug = null,
+        public ?string $address = null,
+        public ?string $parking = null,
     ) {}
 
     /**
