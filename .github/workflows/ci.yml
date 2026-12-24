@@ -77,13 +77,17 @@ permissions:
 jobs:
   # The shared chain. Its checks report as `checks / <job name> (<operating system>)`.
   checks:
-    uses: UAMS-Web/uams-ci-workflows/.github/workflows/ci.yml@v0.30.1
+    uses: UAMS-Web/uams-ci-workflows/.github/workflows/ci.yml@v0.34.0
     # Budget kill-switch: see the RUN_REMOTE_CI note in the header.
     if: vars.RUN_REMOTE_CI != 'false'
     with:
       linux-only: true
       # See RUNNER LEGS in the header.
       windows-jobs: pest
+      # Two spreadsheet packages locked through `uams-web/aether-page-builder` and
+      # `uams-web/aether-campus` require `ext-gd`, which the Windows runner's PHP lacks, so
+      # `composer install` fails there without it (UAMS-Web/uams-ci-workflows#206).
+      extensions: gd
       mutate: false
       # `mutate: false` would skip this job too; it audits the `@pest-mutate-ignore` annotations
       # without a mutation pass.
