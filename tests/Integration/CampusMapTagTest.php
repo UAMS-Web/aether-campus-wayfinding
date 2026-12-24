@@ -105,7 +105,7 @@ it('gives each place with a point its coordinates, and the place without one non
     $html = renderCampusMap();
 
     // Expect the pharmacy's point on its list item, and no point on Cafe 2's
-    expect($html)->toMatch('/data-place-id="poi-pharmacy"[^>]*data-lat="34.751" data-lng="-92.321"/')
+    expect($html)->toMatch('/data-place-id="poi-pharmacy"[^>]*data-lat="10.051" data-lng="-20.021"/')
         ->and(preg_match('/data-place-id="poi-cafe-2"[^>]*>/', $html, $item))->toBe(1)
         ->and($item[0] ?? '')->toContain('data-title="Cafe 2"')->not->toContain('data-lat');
 });
@@ -115,7 +115,7 @@ it('places a point of interest with no point of its own at its building', functi
     saveFacility('poi-desk', 'point_of_interest', ['title' => 'Help Desk', 'category' => 'services', 'building' => ['building-1']]);
 
     // Expect the building's main entrance point, which aether-campus resolves for the place
-    expect(renderCampusMap())->toMatch('/data-place-id="poi-desk"[^>]*data-lat="34.7501" data-lng="-92.3201"/');
+    expect(renderCampusMap())->toMatch('/data-place-id="poi-desk"[^>]*data-lat="10.0501" data-lng="-20.0201"/');
 });
 
 it('opens the map on the starting building, and fits the places without one', function (mixed $building, ?bool $centered): void {
@@ -126,12 +126,12 @@ it('opens the map on the starting building, and fits the places without one', fu
 
     // Expect the building's point only when a building with one is named; null marks the building whose point is stored as text
     if ($centered === null) {
-        expect($html)->toContain('data-center-lat="34.7601" data-center-lng="-92.3301"');
+        expect($html)->toContain('data-center-lat="10.0601" data-center-lng="-20.0301"');
 
         return;
     }
 
-    expect(str_contains($html, 'data-center-lat="34.7501" data-center-lng="-92.3201"'))->toBe($centered)
+    expect(str_contains($html, 'data-center-lat="10.0501" data-center-lng="-20.0201"'))->toBe($centered)
         ->and(str_contains($html, 'data-center-lat'))->toBe($centered);
 })->with([
     'by id' => ['building-1', true],
@@ -209,7 +209,7 @@ it('reads the categories and starting building a page builder set passes as augm
 
     // Expect only the food places, and the map opening on the building
     expect(listedTitles($html))->toBe(['Cafe 2', 'Cafe 10'])
-        ->and($html)->toContain('data-center-lat="34.7501" data-center-lng="-92.3201"');
+        ->and($html)->toContain('data-center-lat="10.0501" data-center-lng="-20.0201"');
 })->with([
     'augmented to values' => [false],
     'augmented to queries' => [true],
@@ -236,7 +236,7 @@ it('leaves out a dated place that is scheduled or expired', function (string $fu
 it('escapes a title inside the attributes the script reads', function (): void {
     seedCampus();
     config(['aether-campus-wayfinding.map.style_url' => 'https://tiles.example.test/style.json']);
-    saveFacility('poi-quote', 'point_of_interest', ['title' => 'Say "hi" <b>', 'map' => ['lat' => 34.75, 'lng' => -92.32]]);
+    saveFacility('poi-quote', 'point_of_interest', ['title' => 'Say "hi" <b>', 'map' => ['lat' => 10.05, 'lng' => -20.02]]);
 
     $html = renderCampusMap();
 
