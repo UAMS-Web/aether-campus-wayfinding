@@ -132,6 +132,7 @@ it('lists places without links when the pages are off, and renders no place for 
     $list = new CampusDirectory;
     $list->setContext([]);
     $list->setParameters(['categories' => 'food', 'heading' => 'Places to eat', 'heading_level' => 9]);
+
     $html = $list->index();
 
     $place = new CampusDirectory;
