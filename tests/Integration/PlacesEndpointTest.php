@@ -20,7 +20,8 @@ it('lists every place the directory lists, in its order, with the fields a clien
     $response = $this->getJson('/!/aether-campus-wayfinding/places')->assertOk();
     $listed = array_map(static fn (Place $place): string => $place->id, app(PlaceDirectory::class)->places());
 
-    expect($response->json('status'))->toBe('ok')
+    expect($response->json('version'))->toBe(1)
+        ->and($response->json('status'))->toBe('ok')
         ->and(array_column((array) $response->json('places'), 'id'))->toBe($listed)
         ->and($listed)->toBe(['poi-cafe-2', 'poi-cafe', 'building-1', 'building-2', 'poi-pharmacy'])
         ->and($response->json('places.4'))->toBe([
@@ -50,7 +51,7 @@ it('leaves out a draft, and a dated place that is scheduled or expired', functio
 ]);
 
 it('lists no places, without failing, on a site that has no facilities collection', function (): void {
-    $this->getJson('/!/aether-campus-wayfinding/places')->assertOk()->assertExactJson(['status' => 'ok', 'places' => []]);
+    $this->getJson('/!/aether-campus-wayfinding/places')->assertOk()->assertExactJson(['version' => 1, 'status' => 'ok', 'places' => []]);
 });
 
 it('gives only ids the route endpoint takes as a start and a destination', function (): void {
@@ -75,7 +76,7 @@ it('limits how many times one address may list the places a minute, apart from i
     $this->getJson('/!/aether-campus-wayfinding/places')
         ->assertStatus(429)
         ->assertHeader('Retry-After')
-        ->assertJson(['status' => 'failed', 'reason' => 'rate_limited', 'message' => 'Too many place requests. Wait a minute, then try again.']);
+        ->assertExactJson(['version' => 1, 'status' => 'failed', 'reason' => 'rate_limited', 'message' => 'Too many place requests. Wait a minute, then try again.', 'directory_url' => null]);
 
     // Expect the route endpoint to keep its own count
     requestRoute($this, ['from' => 'poi-cafe', 'to' => 'poi-pharmacy'])->assertOk();

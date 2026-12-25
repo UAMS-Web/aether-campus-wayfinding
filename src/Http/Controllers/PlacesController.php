@@ -14,7 +14,8 @@ use UAMSWeb\Aether\CampusWayfinding\Places\PlaceDirectory;
  * It lists every place the directory lists, in the directory's order, with the
  * id the route endpoint takes as `from` and `to`. It reads no parameters and
  * writes nothing; a client that offers a start and a destination reads it
- * instead of the rendered Campus Map block.
+ * instead of the rendered Campus Map block. It carries the same contract
+ * `version` as the route endpoint, which raises it for a change to either.
  */
 final class PlacesController
 {
@@ -26,6 +27,7 @@ final class PlacesController
     public function __invoke(PlaceDirectory $places): JsonResponse
     {
         return new JsonResponse([
+            'version' => RouteController::VERSION,
             'status' => 'ok',
             'places' => array_map(self::place(...), $places->places()),
         ]);
