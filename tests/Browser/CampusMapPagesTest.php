@@ -147,4 +147,9 @@ it('writes the place directory pages the browser tests open', function (): void 
         expect(File::get($pages.'/'.$file))->toContain('data-campus-directory-form')->toContain(BROWSER_ORIGIN.'/vendor/aether-campus-wayfinding/frontend/campus-directory.js?v=');
     }
     expect($pages.'/vendor/aether-campus-wayfinding/frontend/campus-directory.js')->toBeFile();
+
+    // A place's page, for the accessibility scan
+    File::ensureDirectoryExists($pages.'/campus/directory/poi-pharmacy');
+    File::put($pages.'/campus/directory/poi-pharmacy/index.html', (string) $this->get('/campus/directory/poi-pharmacy')->assertOk()->getContent());
+    expect(File::get($pages.'/campus/directory/poi-pharmacy/index.html'))->toContain('Pharmacy');
 });

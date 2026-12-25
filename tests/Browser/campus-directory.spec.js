@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
 // The place directory (UAMS-Web/aether-campus-wayfinding#7), on the pages the Browser Pest suite
@@ -90,4 +91,44 @@ test('shows every place again from the link a search offers', async ({ page }) =
     await expect(page.getByRole('status')).toHaveText('5 places, A to Z.')
     await expect(page.getByLabel('Name or keyword')).toHaveValue('')
     await expect(page.getByLabel('Name or keyword')).toBeFocused()
+})
+
+/**
+ * The serious and critical accessibility findings on the page as it stands, by rule and the elements it names.
+ *
+ * @param {import('@playwright/test').Page} page The page.
+ * @returns {Promise<{rule: string, impact: string, targets: string[]}[]>} The findings.
+ */
+async function seriousFindings(page) {
+    const { violations } = await new AxeBuilder({ page }).analyze()
+
+    return violations
+        .filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')
+        .map((violation) => ({ rule: violation.id, impact: violation.impact, targets: violation.nodes.map((node) => node.target.join(' ')) }))
+}
+
+test.describe('the automated accessibility scan', () => {
+    test('finds nothing serious or critical on the list', async ({ page }) => {
+        await page.goto(list)
+        await expect(page.getByRole('status')).toHaveText('5 places, A to Z.')
+
+        expect(await seriousFindings(page)).toEqual([])
+    })
+
+    test('finds nothing serious or critical on a search with no results', async ({ page }) => {
+        await serveSearches(page)
+        await page.goto(list)
+        await page.getByLabel('Name or keyword').fill('xylophone')
+        await page.getByRole('button', { name: 'Search' }).click()
+        await expect(page.getByRole('list', { name: 'Places' })).toHaveCount(0)
+
+        expect(await seriousFindings(page)).toEqual([])
+    })
+
+    test("finds nothing serious or critical on a place's page", async ({ page }) => {
+        await page.goto(`${list}poi-pharmacy/`)
+        await expect(page.getByRole('heading', { name: 'Pharmacy' }).first()).toBeVisible()
+
+        expect(await seriousFindings(page)).toEqual([])
+    })
 })
