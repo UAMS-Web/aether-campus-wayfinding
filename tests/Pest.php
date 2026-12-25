@@ -18,5 +18,6 @@ require_once __DIR__.'/Support/floors.php';
 require_once __DIR__.'/Support/routing.php';
 require_once __DIR__.'/Support/directory.php';
 require_once __DIR__.'/Support/anchors.php';
+require_once __DIR__.'/Support/beacons.php';
 
 pest()->extend(TestCase::class)->in('Integration', 'Browser');

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Route;
+use UAMSWeb\Aether\CampusWayfinding\Http\Controllers\BeaconsController;
 use UAMSWeb\Aether\CampusWayfinding\Http\Controllers\PlacesController;
 use UAMSWeb\Aether\CampusWayfinding\Http\Controllers\RouteController;
 use UAMSWeb\Aether\CampusWayfinding\ServiceProvider;
@@ -21,3 +22,8 @@ Route::get('route', RouteController::class)
 Route::get('places', PlacesController::class)
     ->middleware('throttle:'.ServiceProvider::PLACES_LIMITER)
     ->name('aether-campus-wayfinding.places');
+
+// Return the whole beacon table, for a phone to match the beacon it hears, under a limit of its own of the same size
+Route::get('beacons', BeaconsController::class)
+    ->middleware('throttle:'.ServiceProvider::BEACONS_LIMITER)
+    ->name('aether-campus-wayfinding.beacons');
