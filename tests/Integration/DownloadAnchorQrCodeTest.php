@@ -2,10 +2,16 @@
 
 declare(strict_types=1);
 
+// The decoder's namespace, a name that cannot be respelled; cspell:words Zxing
+use BaconQrCode\Renderer\Image\SvgImageBackEnd;
+use BaconQrCode\Renderer\ImageRenderer;
+use BaconQrCode\Renderer\RendererStyle\RendererStyle;
+use BaconQrCode\Writer;
 use Illuminate\Http\Response;
 use Statamic\Facades\Entry;
 use Statamic\Testing\Concerns\PreventsSavingStacheItemsToDisk;
 use UAMSWeb\Aether\CampusWayfinding\Actions\DownloadAnchorQrCode;
+use Zxing\QrReader;
 
 uses(PreventsSavingStacheItemsToDisk::class);
 
@@ -65,4 +71,27 @@ it('downloads nothing for an anchor without a code', function (): void {
     $entry->set('code', '');
 
     expect((new DownloadAnchorQrCode)->download(collect([$entry]), []))->toBeFalse();
+});
+
+it('downloads a PNG that decodes back to the exact page address', function (string $anchor, string $code, int $size): void {
+    seedAnchors();
+
+    $response = (new DownloadAnchorQrCode)->download(collect([anchorEntry($anchor)]), ['format' => 'png', 'size' => $size]);
+    $png = $response instanceof Response ? (string) $response->getContent() : '';
+    $text = new QrReader($png, QrReader::SOURCE_TYPE_BLOB, false)->text();
+
+    expect($text)->toBe(url('/campus/at/'.$code));
+})->with([
+    'a point of interest, at the default size' => ['anchor-clinic', 'k7m2p9qx', 600],
+    'a building, at the smallest size' => ['anchor-building', 'h4t8w3za', 128],
+]);
+
+it('draws the SVG from the same code matrix as the decoded PNG', function (): void {
+    seedAnchors();
+
+    $response = (new DownloadAnchorQrCode)->download(collect([anchorEntry('anchor-clinic')]), ['format' => 'svg']);
+    $svg = $response instanceof Response ? (string) $response->getContent() : '';
+    $expected = new Writer(new ImageRenderer(new RendererStyle(600, 4), new SvgImageBackEnd))->writeString(url('/campus/at/k7m2p9qx'));
+
+    expect($svg)->toContain((string) preg_replace('/^<\?xml[^>]*\?>\s*/', '', $expected));
 });

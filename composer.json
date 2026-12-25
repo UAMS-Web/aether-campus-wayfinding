@@ -57,6 +57,7 @@
     "require-dev": {
         "cweagans/composer-patches": "^2.0",
         "driftingly/rector-laravel": "^2.6",
+        "khanamiryan/qrcode-detector-decoder": "^2.0.3",
         "larastan/larastan": "^3.13",
         "laravel/pint": "^1.32",
         "orchestra/pest-plugin-testbench": "^5.1",
