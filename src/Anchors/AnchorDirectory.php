@@ -23,7 +23,9 @@ use UAMSWeb\Aether\CampusWayfinding\Places\PlaceDirectory;
  * An anchor is in use when its entry is this site's and published, it is not
  * retired, and the place it names is one the directory lists. Any other code,
  * including one nobody issued, is answered the same way, so a page never says
- * whether a code ever existed.
+ * whether a code ever existed. On a multisite host one code serves every site
+ * the anchor is localized to, and a localization takes what it does not hold
+ * from its origin.
  */
 final readonly class AnchorDirectory
 {
@@ -52,21 +54,22 @@ final readonly class AnchorDirectory
             return null;
         }
 
-        // Find the entry with that code, and keep it only when it is in use
-        $entry = self::withCode($code);
-        if (! $entry instanceof Entry || ! self::live($entry) || filter_var($entry->get('retired'), FILTER_VALIDATE_BOOLEAN)) {
+        // Find this site's entry for that code, and keep it only when it is in use
+        $entry = self::onThisSite(self::withCode($code));
+        if (! $entry instanceof Entry || ! self::live($entry) || filter_var($entry->value('retired'), FILTER_VALIDATE_BOOLEAN)) {
             return null;
         }
 
         // Find the place it is posted at, as the directory lists it
-        $id = PlaceDirectory::reference($entry->get('place'));
-        $found = $id === null ? null : $this->places->find($id);
+        $id = PlaceDirectory::reference($entry->value('place'));
+        $found = $id === null ? null : $this->places->find(PlaceDirectory::onThisSite($id));
 
         return $found === null ? null : new Anchor($code, $found['place'], $this->floorUrl($found['place']));
     }
 
     /**
-     * Give an anchor its code when it is first saved, and never change it.
+     * Give an anchor its code when it is first saved, and never change it. A
+     * localization has its origin's code, so it is given none of its own.
      *
      * @param  EntrySaving  $event  The entry being saved.
      */
@@ -74,7 +77,7 @@ final readonly class AnchorDirectory
     {
         // Leave every other entry, and an anchor that has its code
         $entry = $event->entry;
-        if (! $entry instanceof Entry || $entry->collectionHandle() !== self::COLLECTION || self::text($entry->get('code')) !== null) {
+        if (! $entry instanceof Entry || $entry->collectionHandle() !== self::COLLECTION || self::text($entry->value('code')) !== null) {
             return;
         }
 
@@ -95,6 +98,20 @@ final readonly class AnchorDirectory
         }
 
         return null;
+    }
+
+    /**
+     * The current site's localization of an anchor.
+     *
+     * @param  ?Entry  $entry  Any localization of it.
+     */
+    private static function onThisSite(?Entry $entry): ?Entry
+    {
+        $root = $entry?->root();
+        $current = Site::current();
+        $here = $root instanceof Entry && $current instanceof SiteObject ? $root->in($current->handle()) : null;
+
+        return $here instanceof Entry ? $here : null;
     }
 
     /**

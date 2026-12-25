@@ -87,6 +87,24 @@ function saveFloorPlan(string $id, array $data, bool $published = true): void
 }
 
 /**
+ * Save a localization of an entry on the French site.
+ *
+ * @param  string  $origin  The origin entry's id.
+ * @param  array<string, mixed>  $data  What the localization changes.
+ */
+function localizeFr(string $origin, array $data = []): void
+{
+    /** @var StatamicEntry $source */
+    $source = Entry::find($origin);
+    /** @var StatamicEntry $entry */
+    $entry = $source->makeLocalization('fr');
+    $entry->id($origin.'-fr');
+    $entry->data($data);
+    $entry->published(true);
+    $entry->save();
+}
+
+/**
  * Seed the campus with Central Building's floors and the places on them.
  *
  * Central Building has, out of order: Level 2 (order 2, with a plan), Level 1

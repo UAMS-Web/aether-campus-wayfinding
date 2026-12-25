@@ -166,6 +166,8 @@ A code that was never issued, is retired, is a draft, or names a place the direc
 | --- | --- | --- | --- |
 | `anchors.url` | `AETHER_CAMPUS_WAYFINDING_ANCHORS_URL` | `campus/at` | The path each code's page is served under, as `/campus/at/{code}`. Empty serves no pages, and the download action is not offered. |
 
+On a multisite host, localize an anchor to each site its printed code should work on. The localizations share the origin's code, place and retired setting; a site with no localization of an anchor says its code is not in use.
+
 The `{{ campus_map }}` tag also takes `from`, a place's entry id, to choose the walking route's start, which is how the code's page sets it.
 
 ## Floor plans
