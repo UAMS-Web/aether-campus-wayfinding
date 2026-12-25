@@ -26,6 +26,46 @@ const POINT_ZOOM = 17
 // The source and layers that draw a route.
 const ROUTE_SOURCE = 'campus-route'
 
+// How far one press of a pan button moves the map, in screen pixels
+const PAN_STEP = 120
+
+/**
+ * A map control of four buttons that move the map north, west, east or south by a fixed step, so
+ * the map can be moved with single clicks or taps and not only by dragging (WCAG 2.5.7).
+ *
+ * @returns {import('maplibre-gl').IControl} The control.
+ */
+function panControl() {
+    let container = null
+
+    return {
+        onAdd(map) {
+            container = document.createElement('div')
+            // MapLibre's own control classes, so the buttons match the zoom buttons; cspell:words maplibregl
+            container.className = 'maplibregl-ctrl maplibregl-ctrl-group campus-map__pan'
+            for (const [label, glyph, offset] of [
+                ['Move map north', '\u2191', [0, -PAN_STEP]],
+                ['Move map west', '\u2190', [-PAN_STEP, 0]],
+                ['Move map east', '\u2192', [PAN_STEP, 0]],
+                ['Move map south', '\u2193', [0, PAN_STEP]],
+            ]) {
+                const button = document.createElement('button')
+                button.type = 'button'
+                button.setAttribute('aria-label', label)
+                button.title = label
+                button.innerHTML = `<span aria-hidden="true">${glyph}</span>`
+                button.addEventListener('click', () => map.panBy(offset))
+                container.append(button)
+            }
+
+            return container
+        },
+        onRemove() {
+            container?.remove()
+        },
+    }
+}
+
 /**
  * Draw the map over one block's list.
  *
@@ -135,6 +175,7 @@ export function enhance(root) {
         }
         map.getCanvas().setAttribute('aria-label', `Map: ${root.querySelector('h2')?.textContent ?? ''}`)
         map.addControl(new NavigationControl({ showCompass: false }), 'top-right')
+        map.addControl(panControl(), 'top-right')
 
         // A style that fails before the map loads takes the map away; a tile that fails later is only reported
         map.on('load', () => {
