@@ -7,10 +7,13 @@ use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\View;
 use Statamic\Entries\Collection as StatamicCollection;
 use Statamic\Entries\Entry as StatamicEntry;
+use Statamic\Assets\AssetContainer as AssetContainerObject;
 use Statamic\Facades\AssetContainer;
 use Statamic\Facades\Collection;
 use Statamic\Facades\Entry;
 use Statamic\Fields\Blueprint as BlueprintObject;
+use Statamic\Fields\Field;
+use Statamic\Fields\Fields;
 use UAMSWeb\Aether\CampusWayfinding\Tags\CampusFloorPlans;
 
 /*
@@ -50,7 +53,12 @@ function floorPlanContainer(): string
     File::ensureDirectoryExists($directory);
     config()->set('filesystems.disks.floor-plans-test', ['driver' => 'local', 'root' => $directory]);
 
-    AssetContainer::make('floor_plan_files')->disk('floor-plans-test')->save();
+    $container = AssetContainer::make('floor_plan_files');
+    if (! $container instanceof AssetContainerObject) {
+        throw new LogicException('Statamic made an asset container of another class.');
+    }
+    $container->disk('floor-plans-test');
+    $container->save();
     config()->set('aether-campus-wayfinding.floor_plans.container', 'floor_plan_files');
 
     return $directory;
@@ -189,7 +197,11 @@ function floorPlanErrors(array $values): array
     }
 
     try {
-        $blueprint->fields()->addValues($values)->validator()->validate();
+        $fields = $blueprint->fields()->addValues($values);
+        if (! $fields instanceof Fields) {
+            throw new LogicException('Statamic filled the fields as another class.');
+        }
+        $fields->validator()->validate();
     } catch (ValidationException $validationException) {
         /** @var array<string, list<string>> $errors */
         $errors = $validationException->errors();
@@ -198,4 +210,34 @@ function floorPlanErrors(array $values): array
     }
 
     return [];
+}
+
+/**
+ * A blueprint with one assets field, `plan`, for the container listener.
+ *
+ * @param  string  $handle  The blueprint's handle.
+ * @param  string  $namespace  The blueprint's namespace.
+ * @return BlueprintObject The blueprint.
+ */
+function planFieldBlueprint(string $handle, string $namespace): BlueprintObject
+{
+    $blueprint = new BlueprintObject;
+    $blueprint->setHandle($handle);
+    $blueprint->setNamespace($namespace);
+    $blueprint->setContents(['fields' => [['handle' => 'plan', 'field' => ['type' => 'assets']]]]);
+
+    return $blueprint;
+}
+
+/**
+ * The container a blueprint's `plan` field names.
+ *
+ * @param  mixed  $blueprint  The blueprint, or anything else for none.
+ * @return mixed The field's `container` setting.
+ */
+function planFieldContainer(mixed $blueprint): mixed
+{
+    $field = $blueprint instanceof BlueprintObject ? $blueprint->field('plan') : null;
+
+    return $field instanceof Field ? $field->get('container') : null;
 }

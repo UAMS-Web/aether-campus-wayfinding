@@ -37,11 +37,11 @@ it('opens the floor a deep link names, in the site\'s layout', function (): void
 it('opens a building\'s page on its first floor', function (): void {
     seedFloors();
 
-    $this->get('/campus/buildings/building-1')
-        ->assertOk()
-        ->assertSee('<title>Basement, Central Building floor plans</title>', false)
-        ->assertSee('Loading dock and storage.')
-        ->assertDontSee('data-floor-plans-fallback', false);
+    $html = $this->get('/campus/buildings/building-1')->assertOk()->getContent();
+
+    expect($html)->toContain('<title>Basement, Central Building floor plans</title>')
+        ->toContain('Loading dock and storage.')
+        ->not->toContain('data-floor-plans-fallback');
 });
 
 it('falls back to the first floor for a floor the building does not have, and says so', function (): void {

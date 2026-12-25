@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
 use Statamic\Events\EntryBlueprintFound;
 use Statamic\Facades\Blueprint;
+use Statamic\Fields\Blueprint as BlueprintObject;
 use Statamic\Providers\AddonServiceProvider;
 use UAMSWeb\Aether\CampusWayfinding\FloorPlans\FloorPlanDirectory;
 use UAMSWeb\Aether\CampusWayfinding\Http\Controllers\RouteController;
@@ -111,12 +112,13 @@ class ServiceProvider extends AddonServiceProvider
     public static function useFloorPlanContainer(EntryBlueprintFound $event): void
     {
         // Leave every other blueprint, and a host that names no container, as they are
+        $blueprint = $event->blueprint;
         $container = config('aether-campus-wayfinding.floor_plans.container');
-        if ($event->blueprint->namespace() !== 'collections.'.FloorPlanDirectory::COLLECTION || ! is_string($container) || trim($container) === '') {
+        if (! $blueprint instanceof BlueprintObject || $blueprint->namespace() !== 'collections.'.FloorPlanDirectory::COLLECTION || ! is_string($container) || trim($container) === '') {
             return;
         }
 
-        $event->blueprint->ensureFieldHasConfig('plan', ['container' => trim($container)]);
+        $blueprint->ensureFieldHasConfig('plan', ['container' => trim($container)]);
     }
 
     /**

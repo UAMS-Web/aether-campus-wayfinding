@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace UAMSWeb\Aether\CampusWayfinding\FloorPlans;
 
-use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
-use Statamic\Contracts\Assets\Asset as AssetContract;
+use Statamic\Assets\Asset;
 use Statamic\Entries\Entry;
 use Statamic\Exceptions\AssetContainerNotFoundException;
 use Statamic\Facades\Blink;
@@ -16,6 +15,7 @@ use Statamic\Facades\Collection;
 use Statamic\Facades\Entry as Entries;
 use Statamic\Facades\Site;
 use Statamic\Fields\Blueprint;
+use Statamic\Fields\Value;
 use Statamic\Fieldtypes\Assets\UndefinedContainerException;
 use Statamic\Sites\Site as SiteObject;
 use UAMSWeb\Aether\CampusWayfinding\Places\Place;
@@ -58,7 +58,9 @@ final readonly class FloorPlanDirectory
     public function building(string $building, ?string $floor = null): ?BuildingFloors
     {
         // Read each building and floor once a request: the page's title and its view both ask
-        return Blink::once('aether-campus-wayfinding:floors:'.$building.'|'.($floor ?? ''), fn (): ?BuildingFloors => $this->read($building, $floor));
+        $floors = Blink::once('aether-campus-wayfinding:floors:'.$building.'|'.($floor ?? ''), fn (): ?BuildingFloors => $this->read($building, $floor));
+
+        return $floors instanceof BuildingFloors ? $floors : null;
     }
 
     /**
@@ -74,7 +76,7 @@ final readonly class FloorPlanDirectory
         if (! $entry instanceof Entry) {
             return null;
         }
-        $id = (string) $entry->id();
+        $id = self::id($entry);
 
         // Read the building's points of interest and its floors
         $places = array_values(array_filter(
@@ -127,10 +129,12 @@ final readonly class FloorPlanDirectory
             return null;
         }
 
-        // Look the key up as an id, then as a slug in this site
+        // Look the key up as an id, then as a slug in the facilities collection
         $candidates = [Entries::find($key)];
-        foreach (Entries::query()->where('collection', PlaceDirectory::COLLECTION)->where('slug', $key)->get() as $entry) {
-            $candidates[] = $entry;
+        foreach (Entries::whereCollection(PlaceDirectory::COLLECTION) as $entry) {
+            if ($entry instanceof Entry && $entry->slug() === $key) {
+                $candidates[] = $entry;
+            }
         }
         foreach ($candidates as $entry) {
             if ($entry instanceof Entry && $entry->collectionHandle() === PlaceDirectory::COLLECTION && self::live($entry) && self::blueprint($entry) === self::BUILDING) {
@@ -166,13 +170,13 @@ final readonly class FloorPlanDirectory
         // Sort by order, then by label as a person reads it, then by id so the order is stable
         usort($entries, static fn (Entry $a, Entry $b): int => self::order($a) <=> self::order($b)
             ?: strnatcasecmp(self::text($a->get('title')) ?? '', self::text($b->get('title')) ?? '')
-            ?: strcmp((string) $a->id(), (string) $b->id()));
+            ?: strcmp(self::id($a), self::id($b)));
 
         // Build each floor, giving each its own slug
         $floors = [];
         $slugs = [];
         foreach ($entries as $entry) {
-            $id = (string) $entry->id();
+            $id = self::id($entry);
             $label = self::text($entry->get('title')) ?? $id;
             $base = Str::slug($label) !== '' ? Str::slug($label) : Str::slug($id);
             $slug = $base;
@@ -207,12 +211,13 @@ final readonly class FloorPlanDirectory
         // Read the asset the field holds, and draw it
         try {
             try {
-                $value = $entry->augmentedValue('plan')->value();
+                $augmented = $entry->augmentedValue('plan');
+                $value = $augmented instanceof Value ? $augmented->value() : null;
             } catch (AssetContainerNotFoundException|UndefinedContainerException $containerException) {
                 throw new InvalidPlanData('The plan\'s asset container cannot be found: set aether-campus-wayfinding.floor_plans.container to an existing container. '.$containerException->getMessage(), 0, $containerException);
             }
-            $asset = $value instanceof AssetContract ? $value : (is_object($value) && method_exists($value, 'first') ? $value->first() : null);
-            if (! $asset instanceof AssetContract) {
+            $asset = $value instanceof Asset ? $value : (is_object($value) && method_exists($value, 'first') ? $value->first() : null);
+            if (! $asset instanceof Asset) {
                 throw new InvalidPlanData('The plan file cannot be found.');
             }
 
@@ -231,20 +236,20 @@ final readonly class FloorPlanDirectory
      * A plan file's drawing, from the cache while the file keeps its
      * modification time and size, so a page view does not parse it again.
      *
-     * @param  AssetContract  $asset  The plan file.
+     * @param  Asset  $asset  The plan file.
      *
      * @throws InvalidPlanData When the file cannot be read or drawn.
      */
-    private static function cachedDrawing(AssetContract $asset): PlanDrawing
+    private static function cachedDrawing(Asset $asset): PlanDrawing
     {
         // Name the file's current version; one that cannot be measured is drawn each time
-        $modified = $asset->lastModified();
-        $modified = $modified instanceof CarbonInterface ? $modified->getTimestamp() : 0;
-        $size = $asset->size();
-        if ($modified <= 0 || ! is_int($size)) {
+        $modified = $asset->lastModified()->getTimestamp();
+        $size = $asset->meta('size');
+        $id = $asset->id();
+        if ($modified <= 0 || ! is_int($size) || ! is_string($id)) {
             return PlanDrawing::fromGeoJson(GeoJsonPlan::contents($asset));
         }
-        $key = 'aether-campus-wayfinding:floor-plan:v'.PlanDrawing::FORMAT.':'.sha1($asset->id().'|'.$modified.'|'.$size);
+        $key = 'aether-campus-wayfinding:floor-plan:v'.PlanDrawing::FORMAT.':'.sha1($id.'|'.$modified.'|'.$size);
 
         // Draw the file unless the cache holds this version
         $drawing = PlanDrawing::fromCache(Cache::get($key));
@@ -319,6 +324,18 @@ final readonly class FloorPlanDirectory
         $order = $entry->get('order');
 
         return is_numeric($order) ? (int) $order : 0;
+    }
+
+    /**
+     * An entry's id as text.
+     *
+     * @param  Entry  $entry  The entry.
+     */
+    private static function id(Entry $entry): string
+    {
+        $id = $entry->id();
+
+        return is_string($id) || is_int($id) ? (string) $id : '';
     }
 
     /**

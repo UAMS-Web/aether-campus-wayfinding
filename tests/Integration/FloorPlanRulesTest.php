@@ -3,10 +3,9 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\File;
+use Statamic\Entries\Entry as StatamicEntry;
 use Statamic\Events\EntryBlueprintFound;
-use Statamic\Facades\Blueprint;
 use Statamic\Facades\Entry;
-use Statamic\Fields\Blueprint as BlueprintObject;
 use Statamic\Testing\Concerns\PreventsSavingStacheItemsToDisk;
 use UAMSWeb\Aether\CampusWayfinding\ServiceProvider;
 
@@ -54,24 +53,25 @@ it('points the plan field at the container the host names, and no other blueprin
     seedFloors();
 
     // Another collection's blueprint with a field of the same handle
-    $other = Blueprint::make('page')->setNamespace('collections.pages')->setContents(['fields' => [['handle' => 'plan', 'field' => ['type' => 'assets']]]]);
+    $other = planFieldBlueprint('page', 'collections.pages');
     ServiceProvider::useFloorPlanContainer(new EntryBlueprintFound($other));
 
-    expect(Entry::find('floor-central-1')?->blueprint()?->field('plan')?->get('container'))->toBe('floor_plan_files')
-        ->and($other->field('plan')?->get('container'))->toBeNull();
+    $entry = Entry::find('floor-central-1');
+
+    expect(planFieldContainer($entry instanceof StatamicEntry ? $entry->blueprint() : null))->toBe('floor_plan_files')
+        ->and(planFieldContainer($other))->toBeNull();
 });
 
 it('leaves the plan field\'s container to Statamic when the host names none', function (): void {
     // Two blueprints of their own handles, since Statamic keeps one set of fields per handle in a request
-    $blueprint = fn (string $handle): BlueprintObject => Blueprint::make($handle)->setNamespace('collections.floor_plans')->setContents(['fields' => [['handle' => 'plan', 'field' => ['type' => 'assets']]]]);
-    $named = $blueprint('floor_plan_named');
-    $unnamed = $blueprint('floor_plan_unnamed');
+    $named = planFieldBlueprint('floor_plan_named', 'collections.floor_plans');
+    $unnamed = planFieldBlueprint('floor_plan_unnamed', 'collections.floor_plans');
 
     config()->set('aether-campus-wayfinding.floor_plans.container', 'floor_plan_files');
     ServiceProvider::useFloorPlanContainer(new EntryBlueprintFound($named));
     config()->set('aether-campus-wayfinding.floor_plans.container', ' ');
     ServiceProvider::useFloorPlanContainer(new EntryBlueprintFound($unnamed));
 
-    expect($named->field('plan')?->get('container'))->toBe('floor_plan_files')
-        ->and($unnamed->field('plan')?->get('container'))->toBeNull();
+    expect(planFieldContainer($named))->toBe('floor_plan_files')
+        ->and(planFieldContainer($unnamed))->toBeNull();
 });

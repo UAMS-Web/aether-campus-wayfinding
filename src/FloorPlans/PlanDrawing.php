@@ -17,7 +17,7 @@ use JsonException;
  * any other kind, or a coordinate that is not a longitude and latitude, is an
  * error, so a plan is never drawn with part of it silently missing.
  *
- * The drawing is a plain equirectangular projection, with longitude scaled by
+ * The drawing maps longitude and latitude straight to x and y, with longitude scaled by
  * the cosine of the plan's middle latitude, which is exact enough across one
  * building. North is up.
  */
@@ -240,17 +240,20 @@ final readonly class PlanDrawing
     private static function project(array $features): self
     {
         // Find the plan's extent
-        $lngs = [];
-        $lats = [];
+        $longitudes = [];
+        $latitudes = [];
         foreach ($features as $feature) {
             foreach ($feature['parts'] as $part) {
                 foreach ($part as [$lng, $lat]) {
-                    $lngs[] = $lng;
-                    $lats[] = $lat;
+                    $longitudes[] = $lng;
+                    $latitudes[] = $lat;
                 }
             }
         }
-        $bounds = ['west' => min($lngs), 'south' => min($lats), 'east' => max($lngs), 'north' => max($lats)];
+        if ($longitudes === [] || $latitudes === []) {
+            throw new InvalidPlanData('The plan file has no points to draw.');
+        }
+        $bounds = ['west' => min($longitudes), 'south' => min($latitudes), 'east' => max($longitudes), 'north' => max($latitudes)];
 
         // Refuse a plan with no width or no height, which has no shape to draw
         if ($bounds['east'] <= $bounds['west'] || $bounds['north'] <= $bounds['south']) {

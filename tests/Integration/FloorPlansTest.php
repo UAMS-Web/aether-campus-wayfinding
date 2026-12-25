@@ -44,7 +44,7 @@ it('lists on each floor the building\'s places whose floor label matches, and th
     seedFloors();
 
     $floors = app(FloorPlanDirectory::class)->building('building-1');
-    $titles = fn (array $places): array => array_map(fn (Place $place): string => $place->title, $places);
+    $titles = fn (array $places): array => array_map(fn (mixed $place): string => $place instanceof Place ? $place->title : '', $places);
 
     expect($floors)->not->toBeNull()
         ->and($titles($floors->floors[0]->places ?? ['missing']))->toBe([])
@@ -90,7 +90,7 @@ it('shows a floor as text, and logs why, when its plan file cannot be drawn', fu
         ->and(floorSection($html, 'level-2'))->toContain('<svg')
         ->and(floorPlaces($html, 'level-1'))->toBe(['Admissions desk', 'Clinic']);
     $log->shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context): bool => $context['floor_plan'] === 'floor-central-1'
-        && str_contains($context['reason'], 'Feature 0 of the plan file is a Circle'));
+        && is_string($context['reason']) && str_contains($context['reason'], 'Feature 0 of the plan file is a Circle'));
 });
 
 it('shows a floor as text, and logs why, when the plan\'s container does not exist', function (): void {
@@ -102,7 +102,7 @@ it('shows a floor as text, and logs why, when the plan\'s container does not exi
 
     expect(floorSection(is_string($html) ? $html : '', 'level-1'))->toContain('The plan of this floor cannot be shown.')->not->toContain('<svg');
     $log->shouldHaveReceived('warning')->withArgs(fn (string $message, array $context): bool => $context['floor_plan'] === 'floor-central-1'
-        && str_contains($context['reason'], 'asset container cannot be found'));
+        && is_string($context['reason']) && str_contains($context['reason'], 'asset container cannot be found'));
 });
 
 it('gives floors with the same label slugs of their own', function (): void {

@@ -65,7 +65,7 @@ it('places a point inside the plan, and none outside it', function (): void {
     $drawing = PlanDrawing::fromGeoJson(planJson([['type' => 'LineString', 'coordinates' => [[0, 0], [0.001, 0.001]]]]));
 
     // Round away the cosine of a latitude a hair north of the equator
-    $at = fn (float $lat, float $lng): ?array => array_map(fn (float $value): float => round($value, 3), $drawing->locate($lat, $lng) ?? []);
+    $at = fn (float $lat, float $lng): array => array_map(fn (float $value): float => round($value, 3), $drawing->locate($lat, $lng) ?? []);
 
     expect($at(0.00025, 0.00075))->toBe(['x' => 750.0, 'y' => 750.0])
         ->and($at(0.001, 0.0))->toBe(['x' => 0.0, 'y' => 0.0])
@@ -88,7 +88,7 @@ it('refuses a plan it cannot draw, naming the fault', function (string $json, st
     'a line of one point' => [planJson([['type' => 'LineString', 'coordinates' => [[0, 0]]]]), 'Feature 0 of the plan file has a line or ring with fewer than two points.'],
     'a position in text' => [planJson([['type' => 'LineString', 'coordinates' => [[0, 0], ['1', 1]]]]), 'Feature 0 of the plan file has a position that is not a longitude and latitude.'],
     'a latitude past the pole' => [planJson([['type' => 'LineString', 'coordinates' => [[0, 0], [1, 91]]]]), 'Feature 0 of the plan file has a position that is not a longitude and latitude.'],
-    'a longitude past the antimeridian' => [planJson([['type' => 'LineString', 'coordinates' => [[0, 0], [181, 1]]]]), 'Feature 0 of the plan file has a position that is not a longitude and latitude.'],
+    'a longitude past 180 degrees' => [planJson([['type' => 'LineString', 'coordinates' => [[0, 0], [181, 1]]]]), 'Feature 0 of the plan file has a position that is not a longitude and latitude.'],
     'a polygon in a multi-polygon that is not a list' => [planJson([['type' => 'MultiPolygon', 'coordinates' => [5]]]), 'Feature 0 of the plan file has a line or ring with fewer than two points.'],
     'a plan with no width' => [planJson([['type' => 'LineString', 'coordinates' => [[0, 0], [0, 1]]]]), 'The plan file has no extent: every point lies on one line.'],
     'a plan with no height' => [planJson([['type' => 'LineString', 'coordinates' => [[0, 0], [1, 0]]]]), 'The plan file has no extent: every point lies on one line.'],

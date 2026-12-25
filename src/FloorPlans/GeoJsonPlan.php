@@ -6,7 +6,7 @@ namespace UAMSWeb\Aether\CampusWayfinding\FloorPlans;
 
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
-use Statamic\Contracts\Assets\Asset as AssetContract;
+use Statamic\Assets\Asset as AssetObject;
 use League\Flysystem\FilesystemException;
 use Statamic\Facades\Asset;
 
@@ -40,7 +40,7 @@ final class GeoJsonPlan implements ValidationRule
 
             // Find the asset and refuse anything that is not a .geojson file
             $asset = is_string($id) ? Asset::find($id) : null;
-            if (! $asset instanceof AssetContract) {
+            if (! $asset instanceof AssetObject) {
                 $fail('The floor plan file cannot be found.');
 
                 return;
@@ -65,26 +65,30 @@ final class GeoJsonPlan implements ValidationRule
     /**
      * The text of an asset's file, refusing one too large to read.
      *
-     * @param  AssetContract  $asset  The asset.
+     * @param  AssetObject  $asset  The asset.
      *
      * @throws InvalidPlanData When the file is too large or cannot be read.
      */
-    public static function contents(AssetContract $asset): string
+    public static function contents(AssetObject $asset): string
     {
+        // Name the file in what is reported
+        $path = $asset->path();
+        $name = is_string($path) ? $path : 'of this floor';
+
         // Read the size first, so a large file is not loaded to be refused
         try {
-            $size = $asset->size();
+            $size = $asset->meta('size');
             if (is_int($size) && $size > PlanDrawing::MAX_BYTES) {
-                throw new InvalidPlanData("The plan file {$asset->path()} is larger than ".PlanDrawing::MAX_BYTES.' bytes.');
+                throw new InvalidPlanData("The plan file {$name} is larger than ".PlanDrawing::MAX_BYTES.' bytes.');
             }
             $contents = $asset->contents();
         } catch (FilesystemException $filesystemException) {
-            throw new InvalidPlanData("The plan file {$asset->path()} cannot be read: {$filesystemException->getMessage()}", 0, $filesystemException);
+            throw new InvalidPlanData("The plan file {$name} cannot be read: {$filesystemException->getMessage()}", 0, $filesystemException);
         }
 
         // A disk set not to throw answers a failed read with null
         if (! is_string($contents)) {
-            throw new InvalidPlanData("The plan file {$asset->path()} cannot be read.");
+            throw new InvalidPlanData("The plan file {$name} cannot be read.");
         }
 
         return $contents;
