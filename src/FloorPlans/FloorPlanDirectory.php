@@ -204,7 +204,7 @@ final readonly class FloorPlanDirectory
     {
         // A floor without a plan file is shown as text
         $stored = $entry->get('plan');
-        if ($stored === null || $stored === '' || $stored === []) {
+        if (in_array($stored, [null, '', []], true)) {
             return [null, false];
         }
 
@@ -214,7 +214,7 @@ final readonly class FloorPlanDirectory
                 $augmented = $entry->augmentedValue('plan');
                 $value = $augmented instanceof Value ? $augmented->value() : null;
             } catch (AssetContainerNotFoundException|UndefinedContainerException $containerException) {
-                throw new InvalidPlanData('The plan\'s asset container cannot be found: set aether-campus-wayfinding.floor_plans.container to an existing container. '.$containerException->getMessage(), 0, $containerException);
+                throw new InvalidPlanData("The plan's asset container cannot be found: set aether-campus-wayfinding.floor_plans.container to an existing container. ".$containerException->getMessage(), 0, $containerException);
             }
             $asset = $value instanceof Asset ? $value : (is_object($value) && method_exists($value, 'first') ? $value->first() : null);
             if (! $asset instanceof Asset) {

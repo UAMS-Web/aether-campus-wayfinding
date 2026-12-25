@@ -48,7 +48,7 @@ it('refuses a plan file that is not there', function (): void {
         ->toBe('The floor plan file cannot be found.');
 });
 
-it('points the plan field at the container the host names, and no other blueprint\'s', function (): void {
+it("points the plan field at the container the host names, and no other blueprint's", function (): void {
     seedFloors();
 
     // Another collection's blueprint with a field of the same handle
@@ -61,7 +61,7 @@ it('points the plan field at the container the host names, and no other blueprin
         ->and(planFieldContainer($other))->toBeNull();
 });
 
-it('leaves the plan field\'s container to Statamic when the host names none', function (): void {
+it("leaves the plan field's container to Statamic when the host names none", function (): void {
     // Two blueprints of their own handles, since Statamic keeps one set of fields per handle in a request
     $named = planFieldBlueprint('floor_plan_named', 'collections.floor_plans');
     $unnamed = planFieldBlueprint('floor_plan_unnamed', 'collections.floor_plans');

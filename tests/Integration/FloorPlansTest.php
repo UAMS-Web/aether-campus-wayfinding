@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Log;
 use Statamic\Facades\AssetContainer;
 use Statamic\Facades\Blink;
 use Statamic\Testing\Concerns\PreventsSavingStacheItemsToDisk;
+use UAMSWeb\Aether\CampusWayfinding\FloorPlans\FloorPlan;
 use UAMSWeb\Aether\CampusWayfinding\FloorPlans\FloorPlanDirectory;
 use UAMSWeb\Aether\CampusWayfinding\Places\Place;
 
@@ -20,13 +21,13 @@ uses(PreventsSavingStacheItemsToDisk::class);
  *
  * @command  vendor/bin/pest tests/Integration/FloorPlansTest.php
  */
-it('orders a building\'s floors by their order, leaving out drafts and other buildings\' floors', function (): void {
+it("orders a building's floors by their order, leaving out drafts and other buildings' floors", function (): void {
     seedFloors();
 
     $floors = app(FloorPlanDirectory::class)->building('building-1');
 
     expect($floors)->not->toBeNull()
-        ->and(array_map(fn ($floor): string => $floor->label.' '.$floor->slug, $floors->floors ?? []))->toBe(['Basement basement', 'Level 1 level-1', 'Level 2 level-2'])
+        ->and(array_map(fn (FloorPlan $floor): string => $floor->label.' '.$floor->slug, $floors->floors ?? []))->toBe(['Basement basement', 'Level 1 level-1', 'Level 2 level-2'])
         ->and($floors?->current)->toBe(0)
         ->and($floors?->fellBack)->toBeFalse();
 });
@@ -39,7 +40,7 @@ it('orders floors with the same order by label, as a person reads it', function 
     expect(switcherFloors(renderFloorPlans(['building' => 'building-1'])))->toBe(['Basement', 'Level 1', 'Level 1a', 'Level 10', 'Level 2']);
 });
 
-it('lists on each floor the building\'s places whose floor label matches, and the rest apart', function (): void {
+it("lists on each floor the building's places whose floor label matches, and the rest apart", function (): void {
     seedFloors();
 
     $floors = app(FloorPlanDirectory::class)->building('building-1');
@@ -63,7 +64,7 @@ it('numbers on the plan only the places whose own point lies on it', function ()
         ->and($floors?->floors[0]->markers())->toBe([]);
 });
 
-it('draws a floor\'s plan with its rooms, corridors and numbered places', function (): void {
+it("draws a floor's plan with its rooms, corridors and numbered places", function (): void {
     seedFloors();
 
     $html = renderFloorPlans(['building' => 'building-1', 'floor' => 'level-1']);
@@ -92,7 +93,7 @@ it('shows a floor as text, and logs why, when its plan file cannot be drawn', fu
         && is_string($context['reason']) && str_contains($context['reason'], 'Feature 0 of the plan file is a Circle'));
 });
 
-it('shows a floor as text, and logs why, when the plan\'s container does not exist', function (): void {
+it("shows a floor as text, and logs why, when the plan's container does not exist", function (): void {
     seedFloors();
     AssetContainer::find('floor_plan_files')?->delete();
     $log = Log::spy();
@@ -112,7 +113,7 @@ it('gives floors with the same label slugs of their own', function (): void {
 
     $floors = app(FloorPlanDirectory::class)->building('building-1', 'annex-3');
 
-    expect(array_map(fn ($floor): string => $floor->slug, $floors->floors ?? []))->toBe(['basement', 'level-1', 'level-2', 'annex', 'annex-2', 'annex-3'])
+    expect(array_map(fn (FloorPlan $floor): string => $floor->slug, $floors->floors ?? []))->toBe(['basement', 'level-1', 'level-2', 'annex', 'annex-2', 'annex-3'])
         ->and($floors?->currentFloor()?->description)->toBe('Third annex.');
 });
 

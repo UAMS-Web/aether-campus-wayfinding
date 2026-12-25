@@ -100,7 +100,7 @@ class ServiceProvider extends AddonServiceProvider
      */
     public static function floorPlanBlueprintPath(): string
     {
-        return \dirname(__DIR__).'/resources/collection-blueprints/'.FloorPlanDirectory::COLLECTION;
+        return __DIR__.'/../resources/collection-blueprints/'.FloorPlanDirectory::COLLECTION;
     }
 
     /**

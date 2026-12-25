@@ -60,6 +60,7 @@ function floorPlanContainer(): string
     }
     $container->disk('floor-plans-test');
     $container->save();
+
     config()->set('aether-campus-wayfinding.floor_plans.container', 'floor_plan_files');
 
     return $directory;
@@ -124,7 +125,7 @@ function seedFloors(): string
     saveFacility('poi-outpatient', 'point_of_interest', ['title' => 'Outpatient lobby', 'category' => 'services', 'building' => ['building-3'], 'floor_label' => 'Level 1', 'short_description' => 'Check in here.']);
 
     // A layout for the floor plan pages, as a host's site has
-    View::addLocation(dirname(__DIR__).'/Fixtures/views');
+    View::addLocation(__DIR__.'/../Fixtures/views');
 
     return $directory;
 }

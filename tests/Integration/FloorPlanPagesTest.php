@@ -16,7 +16,7 @@ uses(PreventsSavingStacheItemsToDisk::class);
  *
  * @command  vendor/bin/pest tests/Integration/FloorPlanPagesTest.php
  */
-it('opens the floor a deep link names, in the site\'s layout', function (): void {
+it("opens the floor a deep link names, in the site's layout", function (): void {
     seedFloors();
 
     $html = $this->get('/campus/buildings/building-1/floors/level-2')->assertOk()->getContent();
@@ -33,7 +33,7 @@ it('opens the floor a deep link names, in the site\'s layout', function (): void
         ->and(switcherFloors($html))->toBe(['Basement', 'Level 1', 'Level 2']);
 });
 
-it('opens a building\'s page on its first floor', function (): void {
+it("opens a building's page on its first floor", function (): void {
     seedFloors();
 
     $html = $this->get('/campus/buildings/building-1')->assertOk()->getContent();
