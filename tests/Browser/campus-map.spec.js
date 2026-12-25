@@ -147,6 +147,42 @@ test.describe('from the keyboard', () => {
         await tabTo(page, page.locator('#after'))
     })
 
+    test('keeps Tab off markers outside the map after it is panned and zoomed', async ({ page }) => {
+        await page.goto('/map.html')
+        await expect(block(page).locator('.campus-map__marker')).toHaveCount(MARKERS.length)
+
+        // Once the map has loaded, both markers are in view and reachable
+        await expect(block(page).locator('.campus-map__marker[tabindex="0"]')).toHaveCount(MARKERS.length)
+
+        // Zoom in and move the map from the keyboard until neither marker is inside the visible map
+        const outside = () =>
+            page.evaluate(() => {
+                const view = document.querySelector('[data-campus-map-canvas]').getBoundingClientRect()
+                return [...document.querySelectorAll('.campus-map__marker')].every((marker) => {
+                    const box = marker.getBoundingClientRect()
+                    return box.right <= view.left || box.left >= view.right || box.bottom <= view.top || box.top >= view.bottom
+                })
+            })
+        await page.getByRole('region', { name: 'Map: Campus map' }).focus()
+        for (let press = 0; press < 60 && !(await outside()); press++) {
+            await page.keyboard.press(press % 3 === 0 ? 'Equal' : 'ArrowLeft')
+            await page.waitForTimeout(250)
+        }
+        expect(await outside()).toBe(true)
+        await expect(block(page).locator('.campus-map__marker[tabindex="0"]')).toHaveCount(0)
+
+        // Every stop on the way out of the block is inside the visible map, or outside the map altogether
+        const stops = await tabTo(page, page.locator('#after'))
+        expect(stops.filter((stop) => MARKERS.some((name) => stop.includes(name)))).toEqual([])
+
+        // A place's button still brings its marker into view, with focus on it
+        await page.getByRole('button', { name: 'Show Pharmacy on the map' }).click()
+        const marker = page.getByRole('button', { name: 'Pharmacy, Patient services', exact: true })
+        await expect(marker).toBeFocused()
+        await expect(marker).toBeInViewport()
+        await expect(marker).toHaveAttribute('tabindex', '0')
+    })
+
     test('closes and reopens the map from its toggle', async ({ page }) => {
         await page.goto('/map.html')
 
