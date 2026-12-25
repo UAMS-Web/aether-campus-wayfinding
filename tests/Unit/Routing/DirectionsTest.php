@@ -112,7 +112,7 @@ it('heads off, then turns at each change of walkway with a heading, and arrives 
     ]);
 });
 
-it('starts a new step where a junction asks for a choice, even on the same walkway, and not at a bend', function (float $lat, float $lng, ?string $step, float ...$branches): void {
+it('starts a new step where a junction asks for a choice, even on the same walkway', function (float $lat, float $lng, ?string $step, float ...$branches): void {
     $legs = [
         leg([10.0, 20.0], [10.001, 20.0], ['name' => 'Trail']),
         leg([10.001, 20.0], [$lat, $lng], ['name' => 'Trail', 'branches' => array_values($branches)]),
@@ -124,11 +124,63 @@ it('starts a new step where a junction asks for a choice, even on the same walkw
         ->and($step === null ? null : $steps[2])->toBe($step);
 })->with([
     'a turn at a junction' => [10.001, 20.001, 'Turn right along Trail, heading east, for 110 m.', 0.0],
-    'a turn with no other way, a bend' => [10.001, 20.001, null],
+    'a turn with no other way, a bend' => [10.001, 20.001, 'Follow Trail as it bends right, heading east, for 110 m.'],
     'straight on past a side way' => [10.002, 20.0001, null, 270.0],
     'straight on at a fork' => [10.002, 20.00005, 'Continue straight along Trail, heading north, for 112 m.', 335.0],
     'the right branch of a fork' => [10.0018, 20.0005, 'Turn slightly right along Trail, heading north-east, for 105 m.', 330.0],
 ]);
+
+/**
+ * Legs walked from a point, each a given length and heading.
+ *
+ * @param  list<float>  $headings  Each leg's heading, in degrees clockwise from north.
+ * @param  float  $meters  Each leg's length.
+ * @param  array{name?: ?string}  $properties  The walkway's properties.
+ * @return list<array{from: array{lat: float, lng: float}, to: array{lat: float, lng: float}, meters: float, name: ?string, steps: bool, surface: ?string, slope: ?string, branches: list<float>}> The legs.
+ */
+function walk(array $headings, float $meters, array $properties = []): array
+{
+    $legs = [];
+    $at = [10.0, 20.0];
+    foreach ($headings as $heading) {
+        $to = [$at[0] + $meters * cos(deg2rad($heading)) / 110_574.0, $at[1] + $meters * sin(deg2rad($heading)) / (111_320.0 * cos(deg2rad($at[0])))];
+        $legs[] = leg($at, $to, $properties);
+        $at = $to;
+    }
+
+    return $legs;
+}
+
+it('says the new heading where a walkway bends far from the way it set off, junction or not', function (array $headings, array $properties, array $said): void {
+    // The dataset's legs and walkway, as the rows below give them
+    /** @var list<float> $headings */
+    /** @var array{name?: ?string} $properties */
+    $steps = directions(walk($headings, 20.0, $properties));
+
+    expect(array_slice($steps, 1, -1))->toBe($said);
+})->with([
+    'a right-angle bend to the right' => [[0.0, 0.0, 90.0, 90.0], ['name' => 'Riverside Path'], ['Head north along Riverside Path for 40 m.', 'Follow Riverside Path as it bends right, heading east, for 40 m.']],
+    'a bend to the left on an unnamed path' => [[0.0, 0.0, 290.0, 290.0], [], ['Head north for 40 m.', 'Follow the path as it bends left, heading west, for 40 m.']],
+    'a hairpin' => [[0.0, 0.0, 170.0, 170.0], [], ['Head north for 40 m.', 'Follow the path as it bends sharply right, heading south, for 40 m.']],
+    'a bend just short of the threshold' => [[0.0, 0.0, 55.0, 55.0], ['name' => 'Riverside Path'], ['Head north along Riverside Path for 80 m.']],
+]);
+
+it('keeps a gentle curve drawn with many short legs as one step', function (): void {
+    // Ten legs of 10 m, each 5 degrees right of the last, curving 45 degrees in all
+    $steps = directions(walk(array_map(static fn (int $leg): float => $leg * 5.0, range(0, 9)), 10.0, ['name' => 'Riverside Path']));
+
+    expect(array_slice($steps, 1, -1))->toBe(['Head north along Riverside Path for 100 m.']);
+});
+
+it('says a long curve once, at the leg where it has bent far enough', function (): void {
+    // Fourteen legs of 10 m, each 7 degrees right of the last: the tenth sets off 63 degrees from north
+    $steps = directions(walk(array_map(static fn (int $leg): float => $leg * 7.0, range(0, 13)), 10.0, ['name' => 'Riverside Path']));
+
+    expect(array_slice($steps, 1, -1))->toBe([
+        'Head north along Riverside Path for 90 m.',
+        'Follow Riverside Path as it bends right, heading north-east, for 50 m.',
+    ]);
+});
 
 it('gives the walks to and from the walkways their own steps, with a heading, when they are long enough', function (): void {
     $start = new RouteEnd('a', 'Library', 9.9995, 20.0);

@@ -36,7 +36,7 @@ it('avoids every walkway with steps when the route must be step-free', function 
     expect($response->json('route.step_free'))->toBeTrue()
         ->and($response->json('route.summary'))->toEndWith(', step-free')
         ->and($response->json('route.distance'))->toBeGreaterThan(300)
-        ->and(instructions($response))->toBe(['Start at Cafe 10.', 'Head south along Ramp for 349 m.', 'Arrive at Pharmacy.']);
+        ->and(instructions($response))->toBe(['Start at Cafe 10.', 'Head south along Ramp for 176 m.', 'Follow Ramp as it bends left, heading east, for 173 m.', 'Arrive at Pharmacy.']);
 });
 
 it('ends at the step-free entrance of a building on a step-free route, and at the main one otherwise', function (string $stepFree, string $entrance, array $last, ?string $arrival): void {
