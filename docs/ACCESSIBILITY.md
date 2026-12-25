@@ -85,7 +85,7 @@ Turn on the operating system's reduce-motion setting.
 
 ### 4. Target size
 
-With a pointer, and on a phone, expect every control to be at least 24 by 24 CSS pixels, or spaced so that a 24-pixel circle centered on it touches no other target. The browser pages were measured for this on 2026-12-25 (#82 records the two that fail). A host's theme can change the result, so measure there too.
+With a pointer, and on a phone, expect every control to be at least 24 by 24 CSS pixels, or spaced so that a 24-pixel circle centered on it touches no other target. The browser pages were measured for this on 2026-12-25, and the two that failed were fixed (#82). A host's theme can change the result, so measure there too.
 
 ### 5. Text spacing
 
@@ -97,6 +97,6 @@ Apply the spacing in the table above with a bookmarklet or a user stylesheet, on
   - Expect each of these to stand out against what is next to it at 3 to 1 or more: control borders, the focus outline, the markers, the selected marker, the route line, and the floor plan's lines.
   - The host's map style draws the map itself, so measure it with the host's style.
 - **Focus not obscured (2.4.11).**
-  - Pan and zoom the map, then Tab through the block. Expect focus never to rest on something out of sight.
-  - #81 records where this fails today.
+  - On the host, with its header and any sticky bars, Tab through every view. Expect focus never to rest on something out of sight.
+  - The browser tests cover markers outside the map's view (#81).
 - **Map style contrast.** Expect the host's map style to give its labels 4.5 to 1 against what is behind them.
