@@ -42,6 +42,7 @@ final class CampusAnchor extends Tags
             'anchor' => $anchor,
             'placeUrl' => $anchor === null ? null : DirectoryPage::url($anchor->place->id),
             'directoryUrl' => DirectoryPage::url(),
+            'stylesheet' => CampusMap::asset('campus-map.css'),
         ])->render();
     }
 }

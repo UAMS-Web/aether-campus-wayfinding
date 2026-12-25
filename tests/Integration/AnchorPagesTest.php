@@ -24,6 +24,7 @@ it("opens a code's page with the route starting at its place", function (): void
 
     expect($html)->toContain('<title>You are at Clinic</title>')
         ->toContain('<h1>You are at Clinic</h1>')
+        ->toMatch('/<section class="campus-anchor" data-campus-anchor>\s*<link rel="stylesheet" href="[^"]*campus-map\.css\?v=/')
         ->toContain('<p class="campus-anchor__floor">Floor: level  1</p>')
         ->toContain('<a href="/campus/buildings/building-1/floors/level-1">See the floor plan</a>')
         ->toContain('<a href="/campus/directory/poi-clinic">Clinic in the campus directory</a>')
