@@ -18,7 +18,6 @@ uses(PreventsSavingStacheItemsToDisk::class);
  *
  * @command  vendor/bin/pest tests/Integration/DirectoryPagesTest.php
  */
-
 it('lists every published place A to Z, with no draft, and says how many', function (): void {
     seedDirectory();
 
