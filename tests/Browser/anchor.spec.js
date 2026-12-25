@@ -21,6 +21,28 @@ test('asks the way from the code\'s place from the keyboard alone', async ({ pag
     expect(asked).toEqual(['/!/aether-campus-wayfinding/route?from=poi-clinic&to=building-1'])
 })
 
+for (const width of [320, 1280]) {
+    test(`gives each link a 24-pixel target at ${width} pixels wide (2.5.8)`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 800 })
+        await page.goto('/campus/at/k7m2p9qx/')
+        // The attribution is MapLibre's own link, drawn once the map is
+        // cspell:words maplibregl
+        const attribution = page.locator('.maplibregl-ctrl-attrib a').first()
+        await expect(attribution).toBeVisible()
+
+        const targets = [
+            page.getByRole('link', { name: 'See the floor plan' }),
+            page.getByRole('link', { name: 'Clinic in the campus directory' }),
+            attribution,
+        ]
+        for (const target of targets) {
+            const box = await target.boundingBox()
+            expect(box.width).toBeGreaterThanOrEqual(24)
+            expect(box.height).toBeGreaterThanOrEqual(24)
+        }
+    })
+}
+
 test('reaches the floor plan and the directory entry from the keyboard alone', async ({ page }) => {
     await page.goto('/campus/at/k7m2p9qx/')
 

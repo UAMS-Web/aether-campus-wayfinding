@@ -51,7 +51,7 @@ Last reviewed 2026-12-25, against the browser pages `tests/Browser/CampusMapPage
 | 2.5.3 Label in Name | A | Supported | Each control's accessible name is its visible text. Markers, the zoom buttons and the map canvas have no visible text. |
 | 2.5.4 Motion Actuation | A | Not applicable | Nothing responds to device motion. |
 | 2.5.7 Dragging Movements | AA | Gap | The map is panned freely only by dragging or by the keyboard. Places can be brought into view without dragging: #83. |
-| 2.5.8 Target Size (Minimum) | AA | Gap | Every other undersized control meets the spacing exception at 320 and 1280 pixels wide. Two do not: the start point page's two links, and the map's attribution link: #82. |
+| 2.5.8 Target Size (Minimum) | AA | Supported | The start point page's links and the map's attribution links are at least 24 by 24 pixels, checked at 320 and 1280 pixels wide (`anchor.spec.js`). Every other undersized control meets the spacing exception at those widths, as measured on 2026-12-25. |
 | 3.1.1 Language of Page | A | Not applicable | The host's layout sets the page's language. |
 | 3.1.2 Language of Parts | AA | Not applicable | The add-on's own text is English. Place names are the host's content. |
 | 3.2.1 On Focus | A | Supported | Focus never changes context. A marker or place is selected only by activating it. |

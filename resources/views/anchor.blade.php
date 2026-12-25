@@ -4,6 +4,7 @@
     plain notice and the way to the directory, never an error page.
 --}}
 <section class="campus-anchor" data-campus-anchor>
+    <link rel="stylesheet" href="{{ $stylesheet }}">
     @if ($anchor !== null)
         <h1>You are at {{ $anchor->place->title }}</h1>
         @if ($anchor->place->floor !== null)

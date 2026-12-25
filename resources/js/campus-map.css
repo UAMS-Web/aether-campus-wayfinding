@@ -17,6 +17,15 @@
     margin-block-end: 0.5rem;
 }
 
+/* The start point page's links, and the map's attribution links, meet the 24-pixel target size (WCAG 2.5.8). */
+.campus-anchor__links a,
+.campus-map .maplibregl-ctrl-attrib a {
+    display: inline-block;
+    min-block-size: 24px;
+    min-inline-size: 24px;
+    line-height: 24px;
+}
+
 .campus-map__marker {
     block-size: 1.75rem;
     inline-size: 1.75rem;
