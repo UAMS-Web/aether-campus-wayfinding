@@ -11,6 +11,7 @@ import { Map as MapLibreMap, Marker, NavigationControl, Popup, addProtocol } fro
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { Protocol } from 'pmtiles'
 import './campus-map.css'
+import { lockBearing, NO_ROTATE_OR_TILT } from './campus-map/gestures.js'
 import { initialView, markerLabel, readNumber, readPlace } from './campus-map/places.js'
 import { nearestPlace, readRouteAnswer, routeBounds, routeRequestUrl, routeText } from './campus-map/route.js'
 
@@ -165,9 +166,11 @@ export function enhance(root) {
             map = new MapLibreMap({
                 container: canvas,
                 style: styleUrl,
+                ...NO_ROTATE_OR_TILT,
                 ...('center' in view ? { center: view.center, zoom: POINT_ZOOM } : {}),
                 ...('bounds' in view ? { bounds: view.bounds, fitBoundsOptions: { padding: 48 } } : {}),
             })
+            lockBearing(map)
         } catch {
             fail()
 
