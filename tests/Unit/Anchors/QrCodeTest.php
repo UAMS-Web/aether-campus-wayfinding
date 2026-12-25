@@ -54,7 +54,12 @@ it('draws a PNG a band taller than the code, with the name drawn in the band', f
 it('keeps the size within its limits', function (int $asked, int $drawn): void {
     expect(QrCode::size($asked))->toBe($drawn);
 })->with([
-    'too small' => [10, QrCode::MIN_SIZE],
+    // Literal sizes, not the class's constants: a dataset that names the class cannot load where the class is missing
+    'too small' => [10, 128],
     'in range' => [600, 600],
-    'too large' => [10_000, QrCode::MAX_SIZE],
+    'too large' => [10_000, 2400],
 ]);
+
+it('names the limits the sizes are kept within', function (): void {
+    expect([QrCode::MIN_SIZE, QrCode::MAX_SIZE, QrCode::DEFAULT_SIZE])->toBe([128, 2400, 600]);
+});
