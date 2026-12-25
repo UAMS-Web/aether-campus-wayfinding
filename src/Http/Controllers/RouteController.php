@@ -6,8 +6,7 @@ namespace UAMSWeb\Aether\CampusWayfinding\Http\Controllers;
 
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Statamic\Facades\Site;
-use Statamic\Sites\Site as SiteObject;
+use UAMSWeb\Aether\CampusWayfinding\Http\RequestedSite;
 use UAMSWeb\Aether\CampusWayfinding\Routing\Route;
 use UAMSWeb\Aether\CampusWayfinding\Routing\RouteFailure;
 use UAMSWeb\Aether\CampusWayfinding\Routing\RoutePlanner;
@@ -60,7 +59,7 @@ final class RouteController
     {
         // Refuse a site this installation does not have
         $site = $request->query('site');
-        if ($site !== null && (! is_string($site) || ! Site::get($site) instanceof SiteObject)) {
+        if (! RequestedSite::accepts($site)) {
             return self::failed(new RouteFailure(RouteFailure::INVALID_REQUEST, "This page's site is not one the route service knows."));
         }
 
@@ -71,18 +70,9 @@ final class RouteController
             return self::failed(new RouteFailure(RouteFailure::INVALID_REQUEST, 'Choose a start and a destination from the list of places.'));
         }
 
-        // Plan within the named site, and leave the request's own site as it was
-        $previous = Site::current();
-        if (is_string($site)) {
-            Site::setCurrent($site);
-        }
-        try {
-            $result = $planner->plan(trim($from), trim($to), filter_var($request->query('step_free'), FILTER_VALIDATE_BOOLEAN));
-        } finally {
-            if (is_string($site) && $previous instanceof SiteObject) {
-                Site::setCurrent($previous->handle());
-            }
-        }
+        // Plan within the named site
+        $stepFree = filter_var($request->query('step_free'), FILTER_VALIDATE_BOOLEAN);
+        $result = RequestedSite::within($site, static fn (): Route|RouteFailure => $planner->plan(trim($from), trim($to), $stepFree));
 
         return $result instanceof Route
             ? new JsonResponse(['version' => self::VERSION, 'status' => 'ok', 'route' => $result->toArray()])
