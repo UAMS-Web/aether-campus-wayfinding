@@ -169,7 +169,25 @@ export function enhance(root) {
             new Marker({ element: button }).setLngLat([place.lng, place.lat]).addTo(map)
         }
 
+        // Keep Tab off markers outside the map's view, where focus could not be seen (WCAG 2.4.11)
+        // cspell:words moveend
+        map.on('load', reachInView)
+        map.on('moveend', reachInView)
+
         return true
+    }
+
+    /**
+     * Let Tab reach only the markers inside the map's view. A marker outside it can still take
+     * focus from its place's "Show on the map" button, which brings it into view.
+     */
+    function reachInView() {
+        const bounds = map.getBounds()
+        for (const place of places) {
+            if (place.marker) {
+                place.marker.tabIndex = bounds.contains([place.lng, place.lat]) ? 0 : -1
+            }
+        }
     }
 
     /**
