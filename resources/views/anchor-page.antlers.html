@@ -1,0 +1,9 @@
+{{#
+    A QR code start point's page (UAMSWeb\Aether\CampusWayfinding\Anchors\AnchorPage),
+    rendered in the site's layout: where the code says the person is, then the
+    campus map with the walking route starting from that place.
+#}}
+{{ campus_anchor :code="code" }}
+{{ if from }}
+{{ campus_map :from="from" heading="Find your way from here" }}
+{{ /if }}

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Route;
+use UAMSWeb\Aether\CampusWayfinding\Anchors\AnchorPage;
 use UAMSWeb\Aether\CampusWayfinding\Directory\DirectoryPage;
 use UAMSWeb\Aether\CampusWayfinding\FloorPlans\FloorPlanPage;
 
@@ -27,4 +28,11 @@ if ($prefix !== null) {
         ->name(FloorPlanPage::BUILDING_ROUTE);
     Route::statamic($prefix.'/{building}/floors/{floor}', FloorPlanPage::VIEW, static fn (string $building, string $floor): array => FloorPlanPage::data($building, $floor))
         ->name(FloorPlanPage::FLOOR_ROUTE);
+}
+
+// A QR code start point's page, unless the host turned the pages off
+$prefix = AnchorPage::prefix();
+if ($prefix !== null) {
+    Route::statamic($prefix.'/{code}', AnchorPage::VIEW, static fn (string $code): array => AnchorPage::data($code))
+        ->name(AnchorPage::ROUTE);
 }

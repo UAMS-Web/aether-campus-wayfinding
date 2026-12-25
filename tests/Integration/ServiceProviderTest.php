@@ -47,6 +47,9 @@ it('merges its config with the map block on, no map style, floor plan pages unde
         'directory' => [
             'url' => 'campus/directory',
         ],
+        'anchors' => [
+            'url' => 'campus/at',
+        ],
     ]);
 });
 

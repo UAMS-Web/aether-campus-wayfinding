@@ -94,6 +94,9 @@ class ServiceProvider extends AddonServiceProvider
         // Serve the block's page builder view under the name the page builder calls, after the host's views
         View::addLocation(__DIR__.'/../resources/views');
 
+        // Serve the QR code start point blueprint as the campus_anchors collection's own
+        Blueprint::addNamespace('collections.campus_anchors', __DIR__.'/../resources/collection-blueprints/campus_anchors');
+
         // Limit route and place requests from one address to the configured number a minute, each counted apart
         foreach ([self::ROUTE_LIMITER => 'route', self::PLACES_LIMITER => 'place'] as $limiter => $noun) {
             RateLimiter::for($limiter, static function (Request $request) use ($noun): Limit {

@@ -1,0 +1,47 @@
+tabs:
+  main:
+    display: Main
+    sections:
+      -
+        fields:
+          -
+            handle: title
+            field:
+              type: text
+              required: true
+              validate:
+                - required
+              display: Name
+              instructions: 'Where the code is posted, for editors, such as "Central Building main lobby, by the elevators". It is not printed.'
+              localizable: false
+          -
+            handle: place
+            field:
+              type: entries
+              collections:
+                - facilities
+              max_items: 1
+              create: false
+              required: true
+              validate:
+                - required
+              display: Place
+              instructions: 'The place the code is posted at. Scanning the code starts the route from here, and its name is printed under the code.'
+              localizable: false
+          -
+            handle: code
+            field:
+              type: text
+              visibility: read_only
+              display: Code
+              instructions: 'Set when the entry is first saved, and never changed, so printed codes keep working. It is random, so one code does not reveal another.'
+              localizable: false
+          -
+            handle: retired
+            field:
+              type: toggle
+              default: false
+              display: Retired
+              instructions: 'Turn on when the printed code is taken down. Scanning it then shows a page saying the code is not in use, with a link to the directory.'
+              localizable: false
+title: 'QR Code Start Point'
