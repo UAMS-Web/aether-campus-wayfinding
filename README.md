@@ -200,7 +200,7 @@ On the page:
 
 The switcher's script and stylesheet are published with the campus map's, by the same `vendor:publish` command.
 
-On a multisite host, localize the facilities and floor plan entries to each site. A localization holds only what differs, and every other field, including which building a floor or place is in, comes from its origin. The pages are served from the root, not under a site's path prefix, so a site that differs from the default only by a prefix has no floor plan page of its own; the `{{ campus_floor_plans }}` tag shows its floors in its own pages.
+On a multisite host, localize the facilities and floor plan entries to each site. A localization holds only what differs, and every other field, including which building a floor or place is in, comes from its origin. The add-on's directory, floor plan and QR code pages are served at the root and, for a site whose address has a path prefix such as `/fr/`, under that prefix too, and the links on a site's pages stay on that site. A downloaded QR code holds the address of the anchor's own site. After changing the sites, clear a cached route list.
 
 ## License
 
