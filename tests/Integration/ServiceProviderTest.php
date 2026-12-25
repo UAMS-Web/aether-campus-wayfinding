@@ -26,8 +26,8 @@ it('publishes its config file under the tag the README names', function (): void
         ->and(array_values($paths))->toBe([config_path('aether-campus-wayfinding.php')]);
 });
 
-it('merges its config with the map block on, no map style, and an empty group for each feature still to come', function (): void {
-    // Expect the map group's defaults, the two groups later slices fill in, each empty, and nothing else
+it('merges its config with the map block on, no map style, and the directory pages under campus/directory', function (): void {
+    // Expect each group's defaults, and nothing else
     expect(config('aether-campus-wayfinding'))->toBe([
         'map' => [
             'block' => true,
@@ -40,7 +40,9 @@ it('merges its config with the map block on, no map style, and an empty group fo
             'rate_limit' => 30,
             'directory_url' => null,
         ],
-        'directory' => [],
+        'directory' => [
+            'url' => 'campus/directory',
+        ],
     ]);
 });
 

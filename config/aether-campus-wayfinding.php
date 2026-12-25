@@ -64,8 +64,13 @@ return [
     ],
 
     /*
-    | The searchable place directory. Filled in by the slice that adds it.
+    | The searchable place directory. `url` is the path its pages are served
+    | under: the list at `/campus/directory` and each place at
+    | `/campus/directory/{id}` by default. Set it empty to turn the pages off;
+    | the `{{ campus_directory }}` tag still works.
     */
-    'directory' => [],
+    'directory' => [
+        'url' => env('AETHER_CAMPUS_WAYFINDING_DIRECTORY_PAGES_URL', 'campus/directory'),
+    ],
 
 ];
