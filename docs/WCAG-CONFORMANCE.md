@@ -46,7 +46,7 @@ Last reviewed 2026-12-25, against the browser pages `tests/Browser/CampusMapPage
 | 2.4.6 Headings and Labels | AA | Supported | Fields are labeled "Name or keyword", "From" and "To". Headings name the place, the floor or the route. |
 | 2.4.7 Focus Visible | AA | Supported | Each view has a keyboard test, using `tabTo()`, that checks every Tab stop on its way for a focus outline, or a ring it does not have without focus. |
 | 2.4.11 Focus Not Obscured (Minimum) | AA | Supported | After every move of the map, markers outside its view leave the Tab order, and a place's button brings its marker into view before focusing it (`campus-map.spec.js`, #81). The host's layout owns sticky headers that could cover focus: manual check 6. |
-| 2.5.1 Pointer Gestures | A | Gap | Pinch zoom has the zoom buttons as a single-pointer alternative. Two-finger rotate and tilt are on, with no single-pointer way to do or undo either: #84. |
+| 2.5.1 Pointer Gestures | A | Supported | Pinch zoom has the zoom buttons as a single-pointer alternative. The map is kept north-up and flat: two-finger rotate and tilt, right-drag rotation and Shift-arrow rotation are off (`gestures.test.mjs`, and `campus-map.spec.js` for right-drag and Shift-arrow, #84). |
 | 2.5.2 Pointer Cancellation | A | Supported | Every control is a native button or link, or a marker that acts on click, so nothing acts on the down event. |
 | 2.5.3 Label in Name | A | Supported | Each control's accessible name is its visible text. Markers, the zoom and move buttons (arrow icons) and the map canvas have no visible text. |
 | 2.5.4 Motion Actuation | A | Not applicable | Nothing responds to device motion. |
