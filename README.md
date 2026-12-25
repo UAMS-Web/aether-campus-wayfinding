@@ -85,6 +85,7 @@ The steps never depend on the map or on color. The first says where to start; ea
 | `invalid_request` | 422 | `from` or `to` is missing. |
 | `unknown_place` | 422 | An id is not a listed place. |
 | `same_place` | 422 | `from` and `to` are one place. |
+| `same_point` | 422 | `from` and `to` are different places at the same point on the map, such as a building's entrance and a place inside it with no point of its own. |
 | `no_coordinate` | 422 | A place has no point on the map. |
 | `no_route` | 404 | No walkway connects the two places. |
 | `no_step_free_route` | 404 | Walkways connect them, but every way has steps. |
