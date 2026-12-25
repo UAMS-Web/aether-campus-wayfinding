@@ -121,6 +121,34 @@ test('moves the map in each direction with single clicks, without dragging', asy
     }
 })
 
+test('keeps the map north-up and flat under a right-drag and the Shift-arrow keys', async ({ page }) => {
+    await page.goto('/map.html')
+    await expect(block(page).locator('.campus-map__marker[tabindex="0"]')).toHaveCount(MARKERS.length)
+
+    // The angle from one marker to the other, which a rotation would change
+    const angle = async () => {
+        const [a, b] = await Promise.all(MARKERS.map((name) => page.getByRole('button', { name, exact: true }).boundingBox()))
+        return Math.round((Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI)
+    }
+    const before = await angle()
+
+    // A right-drag across the map, which MapLibre's defaults read as a rotation
+    const canvas = await page.getByRole('region', { name: 'Map: Campus map' }).boundingBox()
+    await page.mouse.move(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2)
+    await page.mouse.down({ button: 'right' })
+    await page.mouse.move(canvas.x + canvas.width / 2 + 200, canvas.y + canvas.height / 2 + 120, { steps: 10 })
+    await page.mouse.up({ button: 'right' })
+
+    // And Shift with the arrow keys, the keyboard's rotation
+    await page.getByRole('region', { name: 'Map: Campus map' }).focus()
+    for (let press = 0; press < 4; press++) {
+        await page.keyboard.press('Shift+ArrowLeft')
+    }
+    await page.waitForTimeout(1000)
+
+    expect(await angle()).toBe(before)
+})
+
 test.describe('from the keyboard', () => {
     test('reaches every control in order, and leaves the block both ways', async ({ page }) => {
         await page.goto('/map.html')
