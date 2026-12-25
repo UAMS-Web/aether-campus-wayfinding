@@ -44,6 +44,6 @@ Coding agents follow the same path. Their instructions are in [`AGENTS.md`](AGEN
 
 The add-on's views target WCAG 2.2 AA:
 
-- The browser tests scan every public view and walk each one from the keyboard. `npm run test:browser` runs them.
+- The browser tests scan every public view and walk each one from the keyboard. `npm run test:browser` runs them. Each working copy serves its pages on its own port, recorded in `storage/browser-port`, so two copies can run at once; set `BROWSER_TEST_PORT` to choose it, or delete the file if the port is taken.
 - A change to a view's markup, styles or scripts also needs the manual pass in [`docs/ACCESSIBILITY.md`](docs/ACCESSIBILITY.md), recorded on its pull request.
 - A change that meets or opens a criterion updates [`docs/WCAG-CONFORMANCE.md`](docs/WCAG-CONFORMANCE.md).
