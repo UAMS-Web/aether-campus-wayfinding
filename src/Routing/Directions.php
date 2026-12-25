@@ -20,10 +20,17 @@ namespace UAMSWeb\Aether\CampusWayfinding\Routing;
  * says the new heading; a gentle curve drawn with many short legs bends less
  * than that and stays one step.
  *
+ * Each step says where it begins as `coordinate`, an index into the route's
+ * line drawn point by point: 0 is the start, 1 + n is the start of leg n (the
+ * last walkway point is 1 + the number of legs), and the destination follows
+ * it. The planner maps it onto the line it returns, which drops a point
+ * repeated straight after itself.
+ *
  * @phpstan-type Point array{lat: float, lng: float}
  * @phpstan-type Leg array{from: Point, to: Point, meters: float, name: ?string, steps: bool, surface: ?string, slope: ?string, branches: list<float>}
  * @phpstan-type Landmark array{title: string, lat: float, lng: float}
  * @phpstan-type Stretch array{name: ?string, steps: bool, surface: ?string, slope: ?string, meters: float, bend: bool, legs: non-empty-list<Leg>}
+ * @phpstan-type Step array{instruction: string, meters: int, coordinate: int}
  */
 final class Directions
 {
@@ -71,7 +78,7 @@ final class Directions
      * @param  float  $toPath  The meters from the start to the walkways.
      * @param  float  $fromPath  The meters from the walkways to the destination.
      * @param  list<Landmark>  $landmarks  The places of interest that may be named as passed.
-     * @return list<array{instruction: string, meters: int}> The steps.
+     * @return list<Step> The steps.
      */
     public static function steps(RouteEnd $start, RouteEnd $destination, array $legs, float $toPath, float $fromPath, array $landmarks): array
     {
@@ -82,7 +89,7 @@ final class Directions
         if ($first === null || $last === null) {
             // With no walkway to follow, walk straight to the destination
             $heading = self::bearingBetween($start->lat, $start->lng, $destination->lat, $destination->lng);
-            $walks[] = [static fn (int $meters): string => $heading === null ? "Walk {$meters} m." : "Walk {$meters} m ".self::compass($heading).'.', $toPath + $fromPath];
+            $walks[] = [static fn (int $meters): string => $heading === null ? "Walk {$meters} m." : "Walk {$meters} m ".self::compass($heading).'.', $toPath + $fromPath, 0];
         } else {
             $stretches = self::stretches($legs);
             $lastIndex = count($stretches) - 1;
@@ -92,41 +99,44 @@ final class Directions
             if ($leadIn) {
                 $onto = $stretches[0]['name'] ?? 'the path';
                 $heading = self::compass(Geo::bearing($start->lat, $start->lng, $first['from']['lat'], $first['from']['lng']));
-                $walks[] = [static fn (int $meters): string => "Walk {$meters} m {$heading} to {$onto}.", $toPath];
+                $walks[] = [static fn (int $meters): string => "Walk {$meters} m {$heading} to {$onto}.", $toPath, 0];
             }
             $leadOut = $fromPath >= self::CONNECTOR;
 
             // Name each landmark on the stretch it is nearest
             $passed = self::passed($stretches, $landmarks);
 
+            // Each stretch begins at its first leg's start, or at the start of the route when it takes in the walk to the walkways
+            $leg = 0;
             foreach ($stretches as $index => $stretch) {
                 $meters = $stretch['meters'] + ($index === 0 && ! $leadIn ? $toPath : 0.0) + ($index === $lastIndex && ! $leadOut ? $fromPath : 0.0);
                 $previous = $index > 0 ? $stretches[$index - 1] : null;
-                $walks[] = [static fn (int $said): string => self::describe($stretch, $previous, $said, $passed[$index] ?? null), $meters];
+                $walks[] = [static fn (int $said): string => self::describe($stretch, $previous, $said, $passed[$index] ?? null), $meters, $index === 0 && ! $leadIn ? 0 : 1 + $leg];
+                $leg += count($stretch['legs']);
             }
 
             // Walk from the walkways to the destination
             if ($leadOut) {
                 $heading = self::compass(Geo::bearing($last['to']['lat'], $last['to']['lng'], $destination->lat, $destination->lng));
                 $label = $destination->label();
-                $walks[] = [static fn (int $meters): string => "Walk {$meters} m {$heading} to {$label}.", $fromPath];
+                $walks[] = [static fn (int $meters): string => "Walk {$meters} m {$heading} to {$label}.", $fromPath, count($legs) + 1];
             }
         }
 
         // Round the distance walked so far, so the steps add up to the route's distance
-        $steps = [['instruction' => "Start at {$start->label()}.", 'meters' => 0]];
+        $steps = [['instruction' => "Start at {$start->label()}.", 'meters' => 0, 'coordinate' => 0]];
         $walked = 0.0;
         $said = 0;
-        foreach ($walks as [$text, $meters]) {
+        foreach ($walks as [$text, $meters, $coordinate]) {
             $walked += $meters;
             $step = (int) round($walked) - $said;
             $said += $step;
-            $steps[] = ['instruction' => $text($step), 'meters' => $step];
+            $steps[] = ['instruction' => $text($step), 'meters' => $step, 'coordinate' => $coordinate];
         }
 
         // Arrive, with what the entrance is like when it is described
         $arrive = "Arrive at {$destination->label()}.";
-        $steps[] = ['instruction' => $destination->arrival === null ? $arrive : "{$arrive} {$destination->arrival}", 'meters' => 0];
+        $steps[] = ['instruction' => $destination->arrival === null ? $arrive : "{$arrive} {$destination->arrival}", 'meters' => 0, 'coordinate' => count($legs) + 2];
 
         return $steps;
     }
