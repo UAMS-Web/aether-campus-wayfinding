@@ -205,6 +205,7 @@ final readonly class PlaceDirectory
             categorySlug: $term['slug'] ?? null,
             building: self::reference($entry->get('building')),
             ownCoordinate: $own,
+            keywords: self::words($entry->get('search_keywords')),
         );
     }
 
@@ -326,6 +327,26 @@ final readonly class PlaceDirectory
     public static function reference(mixed $value): ?string
     {
         return self::text(is_array($value) ? ($value[0] ?? null) : $value);
+    }
+
+    /**
+     * Narrow a list field's value to its words, without blanks.
+     *
+     * @param  mixed  $value  A list of strings, or one string.
+     * @return list<string> The words.
+     */
+    private static function words(mixed $value): array
+    {
+        // Keep each item that is text with something in it
+        $words = [];
+        foreach (is_array($value) ? $value : [$value] as $word) {
+            $word = self::text($word);
+            if ($word !== null) {
+                $words[] = $word;
+            }
+        }
+
+        return $words;
     }
 
     /**

@@ -74,7 +74,7 @@ it('limits how many routes one address may ask for a minute', function (): void 
     requestRoute($this, ['from' => 'poi-cafe', 'to' => 'poi-pharmacy'])
         ->assertStatus(429)
         ->assertHeader('Retry-After')
-        ->assertJson(['status' => 'failed', 'reason' => 'rate_limited', 'message' => 'Too many route requests. Wait a minute, then try again.']);
+        ->assertExactJson(['version' => 1, 'status' => 'failed', 'reason' => 'rate_limited', 'message' => 'Too many route requests. Wait a minute, then try again.', 'directory_url' => null]);
 
     // Expect another address to keep its own limit
     test()->withServerVariables(['REMOTE_ADDR' => '192.0.2.7']);

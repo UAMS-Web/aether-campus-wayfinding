@@ -16,5 +16,6 @@ use UAMSWeb\Aether\CampusWayfinding\Tests\TestCase;
 require_once __DIR__.'/Support/campus.php';
 require_once __DIR__.'/Support/floors.php';
 require_once __DIR__.'/Support/routing.php';
+require_once __DIR__.'/Support/directory.php';
 
 pest()->extend(TestCase::class)->in('Integration', 'Browser');

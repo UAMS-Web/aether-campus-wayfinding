@@ -7,12 +7,13 @@
     },
     "scripts": {
         "dev": "vite",
-        "build": "vite build && vite build --config vite.frontend.config.js && vite build --config vite.floor-plans.config.js",
+        "build": "vite build && vite build --config vite.frontend.config.js && vite build --config vite.floor-plans.config.js && vite build --config vite.directory.config.js",
         "spell": "node scripts/spell.mjs",
         "test:scripts": "vitest run",
         "test:browser": "php vendor/bin/pest --testsuite=Browser && playwright test"
     },
     "devDependencies": {
+        "@axe-core/playwright": "^4.14.1",
         "@playwright/test": "^1.66.1",
         "@statamic/cms": "file:vendor/statamic/cms/resources/dist-package",
         "cspell": "^10.7.0",
