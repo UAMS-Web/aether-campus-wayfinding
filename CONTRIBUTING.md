@@ -39,3 +39,11 @@ The [`tests` skill](.claude/skills/tests/SKILL.md#pinning-legacy-behavior-before
 
 Coding agents follow the same path. Their instructions are in [`AGENTS.md`](AGENTS.md) and the shared skills and rules under `.claude/`, which are synced from `UAMS-Web/uams-claude-skills`.
 <!-- uams-claude-skills:end -->
+
+## Accessibility
+
+The add-on's views target WCAG 2.2 AA:
+
+- The browser tests scan every public view and walk each one from the keyboard. `npm run test:browser` runs them.
+- A change to a view's markup, styles or scripts also needs the manual pass in [`docs/ACCESSIBILITY.md`](docs/ACCESSIBILITY.md), recorded on its pull request.
+- A change that meets or opens a criterion updates [`docs/WCAG-CONFORMANCE.md`](docs/WCAG-CONFORMANCE.md).

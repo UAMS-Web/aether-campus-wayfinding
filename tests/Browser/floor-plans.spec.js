@@ -3,6 +3,7 @@
 // the floor before, and the switcher's links working without JavaScript. The pages are the real
 // route's output, written by tests/Browser/CampusMapPagesTest.php; `npm run test:browser` runs both.
 import { expect, test } from '@playwright/test'
+import { tabTo } from './support/accessibility.js'
 
 const LEVEL_1 = '/campus/buildings/building-1/floors/level-1/'
 
@@ -54,6 +55,16 @@ test('switches floors by keyboard, and announces the change', async ({ page }) =
     await expect(floor(page, 'level-1')).toBeHidden()
     await expect(floorLink(page, 'Level 2')).toBeFocused()
     await expect(page).toHaveURL(/\/campus\/buildings\/building-1\/floors\/level-2$/)
+})
+
+test('reaches another floor from the page start, showing focus at every stop', async ({ page }) => {
+    await page.goto(LEVEL_1)
+
+    await tabTo(page, floorLink(page, 'Level 2'))
+    await page.keyboard.press('Enter')
+
+    await expect(page.getByRole('status')).toHaveText('Showing Level 2, Central Building.')
+    await expect(floor(page, 'level-2')).toBeVisible()
 })
 
 test('returns to the floor before with the back button', async ({ page }) => {
