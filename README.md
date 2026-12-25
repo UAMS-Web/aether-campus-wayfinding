@@ -111,7 +111,9 @@ When the site has walkways (`routing.paths`, see the [route endpoint](#route-end
 
 ## Route endpoint
 
-`GET /!/aether-campus-wayfinding/route?from=<id>&to=<id>&step_free=1` plans a walking route between two places the directory lists, named by their entry ids. It never takes a free coordinate. A building is reached at an entrance from `uams-web/aether-campus`: a step-free one when `step_free` is on and the building has one, and its main one otherwise, with a note saying so when a step-free one was wanted.
+`GET /!/aether-campus-wayfinding/route?from=<id>&to=<id>&step_free=1&site=<handle>` plans a walking route between two places the directory lists, named by their entry ids. It never takes a free coordinate. A building is reached at an entrance from `uams-web/aether-campus`: a step-free one when `step_free` is on and the building has one, and its main one otherwise, with a note saying so when a step-free one was wanted.
+
+`site` names the Statamic site whose places the ids are. The endpoint's address carries no site prefix, so without `site` a multisite host whose sites differ by a path prefix looks places up in its default site; the Campus Map block names its page's site when there is more than one.
 
 A route answers `200` with `status: ok` and the route: its two ends, its line as GeoJSON, its distance in meters, its estimated time in seconds, a one-line summary, its steps and any notes. A step-free route never follows a walkway marked as having steps.
 
@@ -121,7 +123,7 @@ The steps never depend on the map or on color. The first says where to start; ea
 
 | Reason | Status | When |
 | --- | --- | --- |
-| `invalid_request` | 422 | `from` or `to` is missing. |
+| `invalid_request` | 422 | `from` or `to` is missing, or `site` is not a configured site. |
 | `unknown_place` | 422 | An id is not a listed place. |
 | `same_place` | 422 | `from` and `to` are one place. |
 | `same_point` | 422 | `from` and `to` are different places at the same point on the map, such as a building's entrance and a place inside it with no point of its own. |
