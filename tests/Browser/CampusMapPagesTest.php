@@ -126,3 +126,25 @@ it('writes the campus map pages the browser tests open', function (): void {
         ->and(json_decode(File::get($pages.'/routes/unavailable.json'), true))->toMatchArray(['status' => 503])
         ->and(File::get($pages.'/route-list.html'))->toContain('data-campus-map-route')->not->toContain('data-style-url');
 });
+
+it('writes the place directory pages the browser tests open', function (): void {
+    $pages = dirname(__DIR__, 2).'/storage/browser-pages';
+    URL::forceRootUrl(BROWSER_ORIGIN);
+    seedDirectory();
+
+    // The list, which the static server serves for every query, and each search's answer, which the tests serve in its place
+    $written = ['campus/directory/index.html' => '/campus/directory'];
+    foreach (['q=drugstore', 'category=food', 'q=xylophone'] as $query) {
+        $written['directory-searches/'.$query.'.html'] = '/campus/directory?'.$query;
+    }
+    foreach ($written as $file => $address) {
+        File::ensureDirectoryExists(dirname($pages.'/'.$file));
+        File::put($pages.'/'.$file, (string) $this->get($address)->assertOk()->getContent());
+    }
+
+    // Expect each page to hold the directory and load its built script
+    foreach (array_keys($written) as $file) {
+        expect(File::get($pages.'/'.$file))->toContain('data-campus-directory-form')->toContain(BROWSER_ORIGIN.'/vendor/aether-campus-wayfinding/frontend/campus-directory.js?v=');
+    }
+    expect($pages.'/vendor/aether-campus-wayfinding/frontend/campus-directory.js')->toBeFile();
+});

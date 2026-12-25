@@ -30,6 +30,19 @@ Statamic discovers the service provider through `extra.laravel.providers` in `co
 php artisan vendor:publish --tag=aether-campus-wayfinding-config
 ```
 
+## Place directory
+
+The add-on serves a searchable list of every place the directory holds at `/campus/directory`, A to Z, and a page for each place at `/campus/directory/{id}`. Both render in the site's layout, through `Route::statamic()`.
+
+- Search finds places whose name or search keywords hold every word typed, in any order, ignoring case and accents. The category filter offers each point of interest category and each kind of facility. Both are one plain GET form (`?q=…&category=…`), so they work without JavaScript, and a search's address can be shared.
+- With JavaScript, a search replaces the results in place, keeps the address in step for the back button, and announces the new count ("2 places found.") in a status region. A search that cannot be fetched loads the page as it would without JavaScript.
+- A place's page gives its description, category, building (linked to the building's own page), floor, address and parking where they apply, its accessibility notes, and each step-free entrance of its building with the entrance's arrival description. A place with no coordinate is listed and has a page, which says it is not yet on the campus map. A draft or unknown place is a 404.
+- `{{ campus_directory }}` renders the same list on any page. `categories` limits it to those category slugs (a list, or `|`-separated), `heading` sets its heading (default "Campus directory"), and `heading_level` (1 to 4, default 2) sets the level it starts at. `{{ campus_directory:place :id="…" }}` renders one place.
+
+| Key | Environment variable | Default | What it does |
+| --- | --- | --- | --- |
+| `directory.url` | `AETHER_CAMPUS_WAYFINDING_DIRECTORY_PAGES_URL` | `campus/directory` | The path the directory's pages are served under. Set it empty to turn the pages off; the tag still lists places, without links. |
+
 ## Campus map block
 
 The **Campus Map** block appears in the page builder's Interactive group. Its fields:
