@@ -6,16 +6,20 @@ namespace UAMSWeb\Aether\CampusWayfinding\Http\Controllers;
 
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Statamic\Facades\Site;
+use Statamic\Sites\Site as SiteObject;
 use UAMSWeb\Aether\CampusWayfinding\Routing\Route;
 use UAMSWeb\Aether\CampusWayfinding\Routing\RouteFailure;
 use UAMSWeb\Aether\CampusWayfinding\Routing\RoutePlanner;
 
 /**
- * The route endpoint: `GET /!/aether-campus-wayfinding/route?from=<id>&to=<id>&step_free=1`.
+ * The route endpoint: `GET /!/aether-campus-wayfinding/route?from=<id>&to=<id>&step_free=1&site=<handle>`.
  *
  * `from` and `to` are entry ids of places the directory lists, and `step_free`
- * turns on step-free routing; nothing else is read, so the endpoint never
- * routes to a free coordinate. A route answers
+ * turns on step-free routing. `site` names the site whose places those are,
+ * because the endpoint's address carries no site prefix; without it the site is
+ * the one Statamic reads from the address. Nothing else is read, so the
+ * endpoint never routes to a free coordinate. A route answers
  * `200` with `status: ok`; a failure answers with `status: failed`, a reason,
  * a message a person can read and the directory link, if one is configured.
  * Every answer, the rate limit's included, carries the contract `version`.
@@ -54,12 +58,31 @@ final class RouteController
      */
     public function __invoke(Request $request, RoutePlanner $planner): JsonResponse
     {
+        // Refuse a site this installation does not have
+        $site = $request->query('site');
+        if ($site !== null && (! is_string($site) || ! Site::get($site) instanceof SiteObject)) {
+            return self::failed(new RouteFailure(RouteFailure::INVALID_REQUEST, "This page's site is not one the route service knows."));
+        }
+
         // Read the two places, which must both be named
         $from = $request->query('from');
         $to = $request->query('to');
-        $result = is_string($from) && trim($from) !== '' && is_string($to) && trim($to) !== ''
-            ? $planner->plan(trim($from), trim($to), filter_var($request->query('step_free'), FILTER_VALIDATE_BOOLEAN))
-            : new RouteFailure(RouteFailure::INVALID_REQUEST, 'Choose a start and a destination from the list of places.');
+        if (! is_string($from) || trim($from) === '' || ! is_string($to) || trim($to) === '') {
+            return self::failed(new RouteFailure(RouteFailure::INVALID_REQUEST, 'Choose a start and a destination from the list of places.'));
+        }
+
+        // Plan within the named site, and leave the request's own site as it was
+        $previous = Site::current();
+        if (is_string($site)) {
+            Site::setCurrent($site);
+        }
+        try {
+            $result = $planner->plan(trim($from), trim($to), filter_var($request->query('step_free'), FILTER_VALIDATE_BOOLEAN));
+        } finally {
+            if (is_string($site) && $previous instanceof SiteObject) {
+                Site::setCurrent($previous->handle());
+            }
+        }
 
         return $result instanceof Route
             ? new JsonResponse(['version' => self::VERSION, 'status' => 'ok', 'route' => $result->toArray()])

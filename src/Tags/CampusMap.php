@@ -6,11 +6,13 @@ namespace UAMSWeb\Aether\CampusWayfinding\Tags;
 
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Route;
+use Statamic\Facades\Site;
 use Statamic\Fields\Value;
 use Statamic\Query\Builder;
 use Statamic\Query\EloquentQueryBuilder;
 use Statamic\Query\OrderedQueryBuilder;
 use Statamic\Query\StatusQueryBuilder;
+use Statamic\Sites\Site as SiteObject;
 use Statamic\Tags\Tags;
 use UAMSWeb\Aether\CampusWayfinding\Places\PlaceDirectory;
 
@@ -94,10 +96,14 @@ final class CampusMap extends Tags
     public static function routeUrl(): ?string
     {
         $name = 'statamic.aether-campus-wayfinding.route';
+        if (self::text(config('aether-campus-wayfinding.routing.paths')) === null || ! Route::has($name)) {
+            return null;
+        }
 
-        return self::text(config('aether-campus-wayfinding.routing.paths')) !== null && Route::has($name)
-            ? route($name, [], false)
-            : null;
+        // On a multisite host, name the page's site: the endpoint's address carries no site prefix
+        $current = Site::current();
+
+        return route($name, Site::hasMultiple() && $current instanceof SiteObject ? ['site' => $current->handle()] : [], false);
     }
 
     /**
