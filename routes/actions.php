@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Route;
+use UAMSWeb\Aether\CampusWayfinding\Http\Controllers\PlacesController;
 use UAMSWeb\Aether\CampusWayfinding\Http\Controllers\RouteController;
 use UAMSWeb\Aether\CampusWayfinding\ServiceProvider;
 
@@ -15,3 +16,8 @@ use UAMSWeb\Aether\CampusWayfinding\ServiceProvider;
 Route::get('route', RouteController::class)
     ->middleware('throttle:'.ServiceProvider::ROUTE_LIMITER)
     ->name('aether-campus-wayfinding.route');
+
+// List the places a route may start or end at, under a limit of its own of the same size
+Route::get('places', PlacesController::class)
+    ->middleware('throttle:'.ServiceProvider::PLACES_LIMITER)
+    ->name('aether-campus-wayfinding.places');
