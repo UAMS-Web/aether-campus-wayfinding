@@ -18,9 +18,18 @@ use UAMSWeb\Aether\CampusWayfinding\Routing\RoutePlanner;
  * routes to a free coordinate. A route answers
  * `200` with `status: ok`; a failure answers with `status: failed`, a reason,
  * a message a person can read and the directory link, if one is configured.
+ * Every answer, the rate limit's included, carries the contract `version`.
  */
 final class RouteController
 {
+    /**
+     * The version of the answers' shape. Raise it only for a change an
+     * installed client could misread: a field or reason removed or renamed, a
+     * field's type or meaning changed, or a reason's HTTP status changed. A new
+     * field or reason, and new wording, leave it as it is; the README says so.
+     */
+    public const int VERSION = 1;
+
     /**
      * The HTTP status for each failure.
      *
@@ -52,7 +61,7 @@ final class RouteController
             : new RouteFailure(RouteFailure::INVALID_REQUEST, 'Choose a start and a destination from the list of places.');
 
         return $result instanceof Route
-            ? new JsonResponse(['status' => 'ok', 'route' => $result->toArray()])
+            ? new JsonResponse(['version' => self::VERSION, 'status' => 'ok', 'route' => $result->toArray()])
             : self::failed($result);
     }
 
@@ -67,6 +76,7 @@ final class RouteController
         $directory = config('aether-campus-wayfinding.routing.directory_url');
 
         return new JsonResponse([
+            'version' => self::VERSION,
             'status' => 'failed',
             'reason' => $failure->reason,
             'message' => $failure->message,

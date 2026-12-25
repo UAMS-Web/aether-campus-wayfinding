@@ -41,6 +41,7 @@ it('explains each failure with a message and the directory link', function (arra
     config()->set('aether-campus-wayfinding.routing.directory_url', ' /places ');
 
     requestRoute($this, $query)->assertStatus($status)->assertExactJson([
+        'version' => 1,
         'status' => 'failed',
         'reason' => $reason,
         'message' => $message,
