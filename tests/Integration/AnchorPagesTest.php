@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Statamic\Fields\Blueprint;
 use Statamic\Testing\Concerns\PreventsSavingStacheItemsToDisk;
 use UAMSWeb\Aether\CampusWayfinding\Anchors\AnchorCodes;
 use UAMSWeb\Aether\CampusWayfinding\Anchors\AnchorPage;
@@ -108,6 +109,6 @@ it("serves the QR code start point blueprint as the anchors collection's own", f
 
     $blueprint = anchorEntry('anchor-clinic')->blueprint();
 
-    expect($blueprint instanceof Statamic\Fields\Blueprint ? $blueprint->title() : null)->toBe('QR Code Start Point')
-        ->and($blueprint instanceof Statamic\Fields\Blueprint ? $blueprint->fields()->all()->keys()->all() : null)->toBe(['title', 'place', 'code', 'retired', 'slug']);
+    expect($blueprint instanceof Blueprint ? $blueprint->title() : null)->toBe('QR Code Start Point')
+        ->and($blueprint instanceof Blueprint ? $blueprint->fields()->all()->keys()->all() : null)->toBe(['title', 'place', 'code', 'retired', 'slug']);
 });
