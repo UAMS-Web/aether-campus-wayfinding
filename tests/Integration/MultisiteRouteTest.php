@@ -88,3 +88,18 @@ it("leaves a single site's route address as it was", function (): void {
 
     expect(renderCampusMap())->toContain('action="/!/aether-campus-wayfinding/route"');
 });
+
+it("lists the named site's places from the places endpoint", function (): void {
+    $french = $this->getJson('/!/aether-campus-wayfinding/places?site=fr')->assertOk();
+    $default = $this->getJson('/!/aether-campus-wayfinding/places')->assertOk();
+
+    expect($french->json('places.*.id'))->toBe(['poi-fr-cafe', 'poi-fr-pharmacie'])
+        ->and($default->json('places.*.id'))->toContain('building-1')->not->toContain('poi-fr-cafe')
+        ->and(Site::current())->toBe(Site::get('default'));
+});
+
+it('refuses a site the places endpoint does not know', function (string $query): void {
+    $this->getJson('/!/aether-campus-wayfinding/places?'.$query)
+        ->assertStatus(422)
+        ->assertJson(['status' => 'failed', 'reason' => 'invalid_request', 'message' => "This page's site is not one the places list knows."]);
+})->with(['an unknown handle' => ['site=de'], 'a list' => ['site[]=fr']]);
