@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace UAMSWeb\Aether\CampusWayfinding\FloorPlans;
 
 use Illuminate\Support\Facades\Route;
+use UAMSWeb\Aether\CampusWayfinding\Http\SitePath;
 
 /**
  * The add-on's floor plan pages: one per building, at
@@ -82,6 +83,6 @@ final class FloorPlanPage
             return null;
         }
 
-        return route($name, $floor === null ? ['building' => $building] : ['building' => $building, 'floor' => $floor], false);
+        return SitePath::prefixed(route($name, $floor === null ? ['building' => $building] : ['building' => $building, 'floor' => $floor], false));
     }
 }
