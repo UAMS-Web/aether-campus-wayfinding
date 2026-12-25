@@ -101,6 +101,8 @@ When the site has walkways (`routing.paths`, see the [route endpoint](#route-end
 
 A route answers `200` with `status: ok` and the route: its two ends, its line as GeoJSON, its distance in meters, its estimated time in seconds, a one-line summary, its steps and any notes. A step-free route never follows a walkway marked as having steps.
 
+Each step has an `instruction`, the `meters` it covers and a `coordinate`: the index in `geometry.coordinates` of the point where the step begins. The first step begins at the line's first point and the last (the arrival) at its last, so a client that knows where a person is on the line can tell which step they are on.
+
 The steps never depend on the map or on color. The first says where to start; each next one gives the turn in words with a compass heading ("Turn left onto Garden Path, heading west, for 120 m."), says when the stretch has steps and what its `surface` and `slope` are, and names the nearest listed point of interest within 30 m of the stretch with the side it is on ("Pass Cafe 10 on your right."). A new step begins where the walkway changes, and at a junction where the way turns by 20 degrees or more or another way leaves within 45 degrees of straight ahead, so every choice is said. A walkway that bends 60 degrees or more from the heading its step set off on starts a new step with the new heading ("Follow Riverside Path as it bends right, heading east, for 380 m."), while a gentle curve drawn with many short legs stays one step. A walk of 5 m or more between a place and the walkways is a step of its own, with its heading ("Walk 40 m north to Main Walk."). The last step names the destination and adds its entrance's arrival description. When a route has steps, a note says so. Anything else answers with `status: failed`, a `reason`, a `message` a person can read, and the `directory_url`:
 
 | Reason | Status | When |
@@ -114,6 +116,8 @@ The steps never depend on the map or on color. The first says where to start; ea
 | `no_step_free_route` | 404 | Walkways connect them, but every way has steps. |
 | `unavailable` | 503 | No path file is set, or it cannot be read; a file that cannot be read is logged as an error naming the fault. |
 | `rate_limited` | 429 | One address asked for too many routes in a minute. |
+
+Every answer, success or failure and the `429` included, carries `version`, the version of this contract (now `1`), so an installed app can tell which shape a site serves. The version is raised only by a change an existing client could misread: a field or a reason removed or renamed, a field's type or meaning changed, or a reason's status changed. It is not raised by a new field, a new reason, or new wording in `message`, `summary`, `notes` or the steps, so a client ignores fields it does not know and shows the `message` of a reason it does not know.
 
 The walkways come from a GeoJSON file the site provides: a `FeatureCollection` of `LineString` or `MultiLineString` features, one per walkway, drawn so that walkways meet at shared points. Each may have a `name`, which the steps use, `steps: true` for a walkway with steps, a `surface` and a `slope` in words (such as `brick` or `steep`), which the steps mention, and `closed: true` to leave it out of every route. A place joins the walkways at a point of a walkway (a vertex), never partway along a straight stretch, so draw a point within `routing.snap_distance` of every place and entrance a walkway serves. The file is parsed once per change and kept in the application cache.
 

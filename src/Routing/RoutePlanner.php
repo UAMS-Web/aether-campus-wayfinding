@@ -24,6 +24,7 @@ use UAMSWeb\Aether\CampusWayfinding\Places\PlaceDirectory;
  * @phpstan-import-type Entrance from BuildingEntranceService
  * @phpstan-import-type Leg from Directions
  * @phpstan-import-type Landmark from Directions
+ * @phpstan-import-type Step from Directions
  */
 final readonly class RoutePlanner
 {
@@ -275,14 +276,19 @@ final readonly class RoutePlanner
         $meters = $way['meters'];
         $speed = self::number(config('aether-campus-wayfinding.routing.walking_speed'), 1.2);
 
+        // Point each step at the line's point where it begins, once repeated points are dropped
+        [$line, $at] = self::distinct($coordinates);
+        $steps = $describe ? Directions::steps($start, $destination, self::legs($graph, $way['nodes'], $way['edges']), $toPath, $fromPath, $this->landmarks($start, $destination)) : [];
+        $steps = array_map(static fn (array $step): array => ['instruction' => $step['instruction'], 'meters' => $step['meters'], 'coordinate' => $at[$step['coordinate']]], $steps);
+
         return new Route(
             from: $start,
             to: $destination,
             stepFree: $stepFree,
-            coordinates: self::distinct($coordinates),
+            coordinates: $line,
             meters: (int) round($meters),
             seconds: (int) ceil($meters / $speed),
-            steps: $describe ? Directions::steps($start, $destination, self::legs($graph, $way['nodes'], $way['edges']), $toPath, $fromPath, $this->landmarks($start, $destination)) : [],
+            steps: $steps,
             notes: $describe ? self::notes($start, $destination, $way['edges']) : [],
         );
     }
@@ -429,21 +435,24 @@ final readonly class RoutePlanner
 
     /**
      * The line without a point repeated straight after itself, as when an end
-     * lies exactly on a walkway point.
+     * lies exactly on a walkway point, and where each point of the given line
+     * falls on it.
      *
      * @param  list<array{0: float, 1: float}>  $coordinates  The line.
-     * @return list<array{0: float, 1: float}> The line.
+     * @return array{0: list<array{0: float, 1: float}>, 1: list<int>} The line, and the index on it of each given point.
      */
     private static function distinct(array $coordinates): array
     {
         $line = [];
+        $at = [];
         foreach ($coordinates as $position) {
             if ($line === [] || $line[array_key_last($line)] !== $position) {
                 $line[] = $position;
             }
+            $at[] = count($line) - 1;
         }
 
-        return $line;
+        return [$line, $at];
     }
 
     /**
