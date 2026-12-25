@@ -90,4 +90,14 @@ return [
         'url' => env('AETHER_CAMPUS_WAYFINDING_DIRECTORY_PAGES_URL', 'campus/directory'),
     ],
 
+    /*
+    | QR code start points, from the `campus_anchors` collection the host
+    | creates; the add-on serves its blueprint. `url` is the path each code's
+    | page is served under: `/campus/at/{code}` by default. Set it empty to
+    | serve no pages.
+    */
+    'anchors' => [
+        'url' => env('AETHER_CAMPUS_WAYFINDING_ANCHORS_URL', 'campus/at'),
+    ],
+
 ];

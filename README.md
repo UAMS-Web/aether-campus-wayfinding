@@ -6,7 +6,7 @@ The add-on is being built a feature at a time. So far it has the [campus map blo
 
 ## Requirements
 
-- PHP 8.4 or later
+- PHP 8.4 or later, with the GD extension (for the PNG QR codes)
 - Statamic 6.43.2 or later
 - [`uams-web/aether-page-builder`](https://github.com/UAMS-Web/aether-page-builder) `0.9.1` or later (below `1.0`), installed with the add-on: the add-on's blocks register through its `BlockRegistry`
 - [`uams-web/aether-campus`](https://github.com/UAMS-Web/aether-campus) `0.4` or later (below `1.0`), installed with the add-on: it owns the buildings and points of interest this add-on points to, and the campus map block lists those points of interest. It asks the host for the `statamic-blueprint-namespace-slash` patch from [`UAMS-Web/patches-statamic-cms`](https://github.com/UAMS-Web/patches-statamic-cms); its README says why
@@ -54,7 +54,7 @@ The **Campus Map** block appears in the page builder's Interactive group. Its fi
 | Starting Building | The building the map opens on. Empty fits every place shown. |
 | Default View | Whether the map is open when the page loads (`map`) or starts closed (`list`). The list shows either way. |
 
-The block lists every published point of interest in the `facilities` collection, sorted by title, with its category, floor and short description. The list is the content and always renders, so a page without JavaScript, or a site with no map, still shows every place. A template can render the same thing with the `{{ campus_map }}` tag, which takes `heading`, `categories`, `start_building` and `default_view`.
+The block lists every published point of interest in the `facilities` collection, sorted by title, with its category, floor and short description. The list is the content and always renders, so a page without JavaScript, or a site with no map, still shows every place. A template can render the same thing with the `{{ campus_map }}` tag, which takes `heading`, `categories`, `start_building`, `default_view` and `from`.
 
 The map is drawn over the list only when the site names a map style:
 
@@ -144,6 +144,27 @@ The rate limit counts requests by the visitor's address as Laravel reads it. Beh
 | `routing.walking_speed` | `AETHER_CAMPUS_WAYFINDING_ROUTING_WALKING_SPEED` | `1.2` | The walking speed, in meters a second, behind the estimated time. |
 | `routing.rate_limit` | `AETHER_CAMPUS_WAYFINDING_ROUTING_RATE_LIMIT` | `30` | Route requests one address may make a minute, and, counted apart, requests to the places endpoint. |
 | `routing.directory_url` | `AETHER_CAMPUS_WAYFINDING_DIRECTORY_URL` | unset | The place directory's page, which a failed route links to. |
+
+## QR code start points
+
+A printed QR code at a known spot, such as a building lobby, tells the site where someone is standing, on any phone and with no location permission. Scanning one opens a page that says where the person is, links to the floor plan and to the place in the directory, and shows the campus map with the walking route already starting from that place.
+
+Create a collection with the handle `campus_anchors`; the add-on serves its blueprint, as it does for floor plans. Each entry is one posted code:
+
+- **Name**: where the code is posted, for editors. It is not printed.
+- **Place**: the place in the `facilities` collection the code is posted at.
+- **Code**: eight characters, given when the entry is first saved and never changed, so a printed code keeps working. Codes are random, so one tells nothing about another.
+- **Retired**: turn it on when the printed code is taken down.
+
+To print a code, open the entry's actions in the Control Panel and choose **Download QR code**, then SVG or PNG and a width from 128 to 2400 pixels. The image holds the page's full address and nothing else, with the place's name printed under the code; the SVG carries a title naming the place and the address for assistive technology.
+
+A code that was never issued, is retired, is a draft, or names a place the directory does not list opens a plain page that says the code is not in use and links to the directory. The page answers the same way for each, so it never tells whether a code existed.
+
+| Key | Environment variable | Default | What it does |
+| --- | --- | --- | --- |
+| `anchors.url` | `AETHER_CAMPUS_WAYFINDING_ANCHORS_URL` | `campus/at` | The path each code's page is served under, as `/campus/at/{code}`. Empty serves no pages, and the download action is not offered. |
+
+The `{{ campus_map }}` tag also takes `from`, a place's entry id, to choose the walking route's start, which is how the code's page sets it.
 
 ## Floor plans
 

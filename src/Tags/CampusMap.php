@@ -24,8 +24,9 @@ use UAMSWeb\Aether\CampusWayfinding\Places\PlaceDirectory;
  * sets `aether-campus-wayfinding.map.style_url`.
  *
  * Parameters: `heading`, `categories` (category slugs, as a list, terms or a
- * `|`-separated string), `start_building` (a building entry or its id) and
- * `default_view` (`map` or `list`).
+ * `|`-separated string), `start_building` (a building entry or its id),
+ * `default_view` (`map` or `list`) and `from` (a place's entry id, chosen as
+ * the walking route's start).
  */
 final class CampusMap extends Tags
 {
@@ -79,6 +80,7 @@ final class CampusMap extends Tags
             'defaultView' => $view,
             'routeUrl' => $routeUrl,
             'routePlaces' => $routeUrl === null ? [] : $directory->places(),
+            'from' => self::text($this->params->get('from')),
             'directoryUrl' => self::text(config('aether-campus-wayfinding.routing.directory_url')),
             'script' => $loads ? self::asset('campus-map.js') : null,
             'stylesheet' => $loads ? self::asset('campus-map.css') : null,

@@ -1,0 +1,68 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Http\Response;
+use Statamic\Facades\Entry;
+use Statamic\Testing\Concerns\PreventsSavingStacheItemsToDisk;
+use UAMSWeb\Aether\CampusWayfinding\Actions\DownloadAnchorQrCode;
+
+uses(PreventsSavingStacheItemsToDisk::class);
+
+/**
+ * The Control Panel action that downloads a QR code start point's image.
+ * Seeded by `seedAnchors()` (tests/Support/anchors.php).
+ *
+ * @command  vendor/bin/pest tests/Integration/DownloadAnchorQrCodeTest.php
+ */
+it('is offered on one anchor with a code, and nowhere else', function (): void {
+    seedAnchors();
+    $action = new DownloadAnchorQrCode;
+    $codeless = anchorEntry('anchor-clinic');
+    $codeless->set('code', null);
+
+    expect($action->visibleTo(Entry::find('anchor-building')))->toBeTrue()
+        ->and($action->visibleTo($codeless))->toBeFalse()
+        ->and($action->visibleTo(Entry::find('poi-clinic')))->toBeFalse()
+        ->and($action->visibleTo('anchor-building'))->toBeFalse()
+        ->and($action->visibleToBulk(collect([Entry::find('anchor-building')])))->toBeFalse();
+});
+
+it('is not offered when the code pages are turned off', function (): void {
+    seedAnchors();
+    config()->set('aether-campus-wayfinding.anchors.url', '');
+
+    expect((new DownloadAnchorQrCode)->visibleTo(Entry::find('anchor-building')))->toBeFalse();
+});
+
+it('downloads the SVG by default, named by the code, with the place under it', function (): void {
+    seedAnchors();
+
+    $response = (new DownloadAnchorQrCode)->download(collect([Entry::find('anchor-clinic')]), []);
+
+    expect($response)->toBeInstanceOf(Response::class);
+    $body = $response instanceof Response ? (string) $response->getContent() : '';
+    expect($response instanceof Response ? $response->headers->get('Content-Type') : null)->toBe('image/svg+xml')
+        ->and($response instanceof Response ? $response->headers->get('Content-Disposition') : null)->toBe('attachment; filename="qr-k7m2p9qx.svg"')
+        ->and($body)->toContain('<title id="qr-title">QR code for Clinic: '.url('/campus/at/k7m2p9qx').'</title>')
+        ->toContain('>Clinic</text>')
+        ->toContain('width="600" height="700"');
+});
+
+it('downloads a PNG at the size chosen', function (): void {
+    seedAnchors();
+
+    $response = (new DownloadAnchorQrCode)->download(collect([Entry::find('anchor-building')]), ['format' => 'png', 'size' => '240']);
+    $info = $response instanceof Response ? getimagesizefromstring((string) $response->getContent()) : false;
+
+    expect($response instanceof Response ? $response->headers->get('Content-Disposition') : null)->toBe('attachment; filename="qr-h4t8w3za.png"')
+        ->and($info === false ? null : [$info[0], $info[1], $info['mime']])->toBe([240, 280, 'image/png']);
+});
+
+it('downloads nothing for an anchor without a code', function (): void {
+    seedAnchors();
+    $entry = anchorEntry('anchor-clinic');
+    $entry->set('code', '');
+
+    expect((new DownloadAnchorQrCode)->download(collect([$entry]), []))->toBeFalse();
+});
