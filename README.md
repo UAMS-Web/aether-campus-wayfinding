@@ -198,6 +198,8 @@ On the page:
 
 The switcher's script and stylesheet are published with the campus map's, by the same `vendor:publish` command.
 
+On a multisite host, localize the facilities and floor plan entries to each site. A localization holds only what differs, and every other field, including which building a floor or place is in, comes from its origin. The pages are served from the root, not under a site's path prefix, so a site that differs from the default only by a prefix has no floor plan page of its own; the `{{ campus_floor_plans }}` tag shows its floors in its own pages.
+
 ## License
 
 MIT. See [`LICENSE`](LICENSE).

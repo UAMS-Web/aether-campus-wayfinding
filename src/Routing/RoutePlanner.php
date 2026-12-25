@@ -121,7 +121,7 @@ final readonly class RoutePlanner
             return new RouteFailure(RouteFailure::NO_COORDINATE, "{$place->title} has no location on the map yet, so no route can {$this->verb($role)} there.");
         }
         $note = $stepFree && $place->kind === self::BUILDING
-            ? self::noStepFreeEntrance($place->title, $role, $this->entrances->resolveEntrances($found['entry']) ?? [])
+            ? self::noStepFreeEntrance($place->title, $role, $this->entrances->resolveEntrances(PlaceDirectory::entrancesSource($found['entry'])) ?? [])
             : null;
 
         return new RouteEnd($place->id, $place->title, $place->lat, $place->lng, null, $note);
@@ -140,7 +140,7 @@ final readonly class RoutePlanner
     private function entrance(Entry $building, string $title, string $role, bool $stepFree): ?array
     {
         // Read the entrances, step-free first, then main ones, and keep those that have a point
-        $all = $this->entrances->resolveEntrances($building) ?? [];
+        $all = $this->entrances->resolveEntrances(PlaceDirectory::entrancesSource($building)) ?? [];
         $entrances = array_values(array_filter($all, static fn (array $entrance): bool => $entrance['map'] !== null));
 
         // A step-free route takes the first step-free entrance

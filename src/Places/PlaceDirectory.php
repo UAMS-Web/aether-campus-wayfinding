@@ -132,12 +132,58 @@ final readonly class PlaceDirectory
     public function buildingPoint(?string $id): ?array
     {
         // Load the building, if one is named
-        $building = $id === null || $id === '' ? null : Entries::find($id);
+        $building = $id === null || $id === '' ? null : Entries::find(self::onThisSite($id));
         if (! $building instanceof Entry) {
             return null;
         }
 
-        return self::point($building->get('map'));
+        return self::point($building->value('map'));
+    }
+
+    /**
+     * The id of the entry every localization of an entry comes from, which is
+     * how a building is named across sites.
+     *
+     * @param  ?string  $id  Any localization's id.
+     * @return ?string The origin's id, or the id given when it names no entry.
+     */
+    public static function originId(?string $id): ?string
+    {
+        $entry = $id === null ? null : Entries::find($id);
+        $root = $entry instanceof Entry ? $entry->root() : null;
+        $origin = $root instanceof Entry ? $root->id() : null;
+
+        return is_string($origin) || is_int($origin) ? (string) $origin : $id;
+    }
+
+    /**
+     * The id of the current site's localization of an entry.
+     *
+     * @param  string  $id  Any localization's id.
+     * @return string The current site's id, or the id given when the entry is not on this site.
+     */
+    public static function onThisSite(string $id): string
+    {
+        $entry = Entries::find($id);
+        $current = Site::current();
+        $root = $entry instanceof Entry ? $entry->root() : null;
+        $here = $root instanceof Entry && $current instanceof SiteObject ? $root->in($current->handle()) : null;
+        $found = $here instanceof Entry ? $here->id() : null;
+
+        return is_string($found) || is_int($found) ? (string) $found : $id;
+    }
+
+    /**
+     * The entry to read a building's entrances from: a localization that holds
+     * none of its own takes its origin's, which the campus add-on does not do.
+     *
+     * @param  Entry  $building  The building.
+     */
+    public static function entrancesSource(Entry $building): Entry
+    {
+        $origin = $building->has('entrances') || ! $building->hasOrigin() ? $building : $building->root();
+
+        return $origin instanceof Entry ? $origin : $building;
     }
 
     /**
@@ -187,25 +233,28 @@ final readonly class PlaceDirectory
     private function pointOfInterest(Entry $entry, ?array $term): Place
     {
         // Read the coordinate the campus add-on resolves, and whether it is the place's own
-        $point = self::point($entry->getComputed('resolved_coordinate'));
-        $own = $point !== null && self::point($entry->get('map')) === $point;
+        // A localization holds only what differs, so the campus add-on may find no point on it
+        $root = $entry->hasOrigin() ? $entry->root() : null;
+        $point = self::point($entry->getComputed('resolved_coordinate'))
+            ?? ($root instanceof Entry ? self::point($root->getComputed('resolved_coordinate')) : null);
+        $own = $point !== null && self::point($entry->value('map')) === $point;
 
         // Read the id, which keys the list item and the marker, and is the title of last resort
         $id = self::text($entry->id()) ?? '';
 
         return new Place(
             id: $id,
-            title: self::text($entry->get('title')) ?? $id,
-            description: self::text($entry->get('short_description')),
+            title: self::text($entry->value('title')) ?? $id,
+            description: self::text($entry->value('short_description')),
             category: $term['title'] ?? null,
-            floor: self::text($entry->get('floor_label')),
+            floor: self::text($entry->value('floor_label')),
             lat: $point['lat'] ?? null,
             lng: $point['lng'] ?? null,
             kind: self::BLUEPRINT,
             categorySlug: $term['slug'] ?? null,
-            building: self::reference($entry->get('building')),
+            building: self::originId(self::reference($entry->value('building'))),
             ownCoordinate: $own,
-            keywords: self::words($entry->get('search_keywords')),
+            keywords: self::words($entry->value('search_keywords')),
         );
     }
 
@@ -220,14 +269,14 @@ final readonly class PlaceDirectory
     private function facility(Entry $entry, string $kind, ?array $category): Place
     {
         // Read the main entrance point the facility stores
-        $point = self::point($entry->get('map'));
+        $point = self::point($entry->value('map'));
 
         // Read the id, which keys the list item and the marker, and is the title of last resort
         $id = self::text($entry->id()) ?? '';
 
         return new Place(
             id: $id,
-            title: self::text($entry->get('title')) ?? $id,
+            title: self::text($entry->value('title')) ?? $id,
             description: null,
             category: $category['title'] ?? null,
             floor: null,
@@ -279,7 +328,7 @@ final readonly class PlaceDirectory
         }
 
         // Read the stored slug: the field holds one term, stored as a string or a one-item list
-        $stored = $entry->get('category');
+        $stored = $entry->value('category');
         $slug = is_array($stored) ? ($stored[0] ?? null) : $stored;
         if (! is_string($slug) || $slug === '') {
             return null;
