@@ -27,13 +27,14 @@ use UAMSWeb\Aether\PageBuilder\BlockRegistry;
  * Service provider for the add-on.
  *
  * The host application discovers it through `extra.laravel.providers` in
- * `composer.json`. Statamic finds the `Tags` classes under this namespace by
- * itself, serves `resources/fieldsets/` as `aether-campus-wayfinding::<handle>`
- * and `resources/views/` under the same namespace, and `routes/actions.php`
- * under `/!/aether-campus-wayfinding/`, and `routes/web.php` from the site's
- * root. `register()` adds the floor plans disk, and `bootAddon()` serves the
- * block's page builder view, limits route requests, serves the floor plans
- * collection's blueprint, creates the floor plans container after
+ * `composer.json`. Statamic finds the `Tags`, `Actions` and `Listeners` classes
+ * under this namespace by itself, serves `resources/fieldsets/` as
+ * `aether-campus-wayfinding::<handle>` and `resources/views/` under the same
+ * namespace, and `routes/actions.php` under `/!/aether-campus-wayfinding/`, and
+ * `routes/web.php` from the site's root. `register()` adds the floor plans
+ * disk, and `bootAddon()` serves the block's page builder view and the QR code
+ * start points collection's blueprint, limits route requests, serves the floor
+ * plans collection's blueprint, creates the floor plans container after
  * `statamic:install`, and registers the Campus Map block, unless the host's
  * config turns it off.
  */
