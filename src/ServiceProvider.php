@@ -38,6 +38,11 @@ class ServiceProvider extends AddonServiceProvider
     public const string ROUTE_LIMITER = 'aether-campus-wayfinding-routes';
 
     /**
+     * The rate limiter the places endpoint uses, counted apart from the route endpoint's.
+     */
+    public const string PLACES_LIMITER = 'aether-campus-wayfinding-places';
+
+    /**
      * The Vite build of the Control Panel assets. `input` and `publicDirectory`
      * must match `vite.config.js`; the built files are committed under
      * `resources/dist`.
@@ -66,17 +71,19 @@ class ServiceProvider extends AddonServiceProvider
         // Serve the block's page builder view under the name the page builder calls, after the host's views
         View::addLocation(__DIR__.'/../resources/views');
 
-        // Limit route requests from one address to the configured number a minute
-        RateLimiter::for(self::ROUTE_LIMITER, static function (Request $request): Limit {
-            $perMinute = config('aether-campus-wayfinding.routing.rate_limit');
+        // Limit route and place requests from one address to the configured number a minute, each counted apart
+        foreach ([self::ROUTE_LIMITER => 'route', self::PLACES_LIMITER => 'place'] as $limiter => $noun) {
+            RateLimiter::for($limiter, static function (Request $request) use ($noun): Limit {
+                $perMinute = config('aether-campus-wayfinding.routing.rate_limit');
 
-            return Limit::perMinute(is_numeric($perMinute) && (int) $perMinute > 0 ? (int) $perMinute : 30)
-                ->by((string) $request->ip())
-                ->response(static fn (Request $request, array $headers): JsonResponse => RouteController::failed(
-                    new RouteFailure('rate_limited', 'Too many route requests. Wait a minute, then try again.'),
-                    429,
-                )->withHeaders($headers));
-        });
+                return Limit::perMinute(is_numeric($perMinute) && (int) $perMinute > 0 ? (int) $perMinute : 30)
+                    ->by((string) $request->ip())
+                    ->response(static fn (Request $request, array $headers): JsonResponse => RouteController::failed(
+                        new RouteFailure('rate_limited', "Too many {$noun} requests. Wait a minute, then try again."),
+                        429,
+                    )->withHeaders($headers));
+            });
+        }
 
         // Offer the block in the page builder, unless the host turned it off
         if (filter_var(config('aether-campus-wayfinding.map.block'), FILTER_VALIDATE_BOOLEAN)) {
