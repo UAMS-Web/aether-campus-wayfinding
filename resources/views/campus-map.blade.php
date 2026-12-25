@@ -28,7 +28,7 @@
                     <select id="{{ $id }}-route-{{ $field }}" name="{{ $field }}" data-campus-map-route-{{ $field }}>
                         <option value="">Choose a place</option>
                         @foreach ($routePlaces as $place)
-                            <option value="{{ $place->id }}" @if ($place->hasCoordinate()) data-lat="{{ $place->lat }}" data-lng="{{ $place->lng }}" @endif>{{ $place->title }}</option>
+                            <option value="{{ $place->id }}"@if ($field === 'from' && $place->id === $from) selected @endif @if ($place->hasCoordinate()) data-lat="{{ $place->lat }}" data-lng="{{ $place->lng }}" @endif>{{ $place->title }}</option>
                         @endforeach
                     </select>
                 </p>
