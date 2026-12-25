@@ -3,6 +3,7 @@
 // list left whole when the map cannot be drawn. The pages are the real tag's output, written by
 // tests/Browser/CampusMapPagesTest.php; `npm run test:browser` runs both.
 import { expect, test } from '@playwright/test'
+import { tabTo } from './support/accessibility.js'
 
 // The seeded places in list order, and the two with a point of their own
 const TITLES = ['Cafe 2', 'Cafe 10', 'Pharmacy']
@@ -133,6 +134,17 @@ test.describe('from the keyboard', () => {
         await page.keyboard.press('Enter')
         await expect(item(page, 'poi-cafe')).toBeFocused()
         await expect(item(page, 'poi-cafe')).toHaveAttribute('aria-current', 'true')
+    })
+
+    test('finds a place on the map from the page start, showing focus at every stop', async ({ page }) => {
+        await page.goto('/map.html')
+        await expect(block(page).locator('.campus-map__marker')).toHaveCount(MARKERS.length)
+
+        // Through the map's controls, canvas and markers to the place, then to its marker
+        await tabTo(page, page.getByRole('button', { name: 'Show Pharmacy on the map' }))
+        await page.keyboard.press('Enter')
+        await expect(page.getByRole('button', { name: 'Pharmacy, Patient services', exact: true })).toBeFocused()
+        await tabTo(page, page.locator('#after'))
     })
 
     test('closes and reopens the map from its toggle', async ({ page }) => {

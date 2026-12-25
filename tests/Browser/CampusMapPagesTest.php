@@ -175,3 +175,26 @@ it('writes the place directory pages the browser tests open', function (): void 
     File::put($pages.'/campus/directory/poi-pharmacy/index.html', (string) $this->get('/campus/directory/poi-pharmacy')->assertOk()->getContent());
     expect(File::get($pages.'/campus/directory/poi-pharmacy/index.html'))->toContain('Pharmacy');
 });
+
+it('writes the QR code start point pages the browser tests open', function (): void {
+    $pages = dirname(__DIR__, 2).'/storage/browser-pages';
+    URL::forceRootUrl(BROWSER_ORIGIN);
+    config(['aether-campus-wayfinding.map.style_url' => BROWSER_ORIGIN.'/style.json']);
+    seedAnchors();
+
+    // A code in use, with the route form starting at its place, and a code not in use
+    $written = ['campus/at/k7m2p9qx/index.html' => '/campus/at/k7m2p9qx', 'campus/at/zzzzzzzz/index.html' => '/campus/at/zzzzzzzz'];
+    foreach ($written as $file => $address) {
+        File::ensureDirectoryExists(dirname($pages.'/'.$file));
+        File::put($pages.'/'.$file, (string) $this->get($address)->assertOk()->getContent());
+    }
+
+    // The endpoint's answer for the route the keyboard test asks, from the code's place
+    $response = $this->getJson('/!/aether-campus-wayfinding/route?'.http_build_query(['from' => 'poi-clinic', 'to' => 'building-1', 'step_free' => '0']));
+    File::put($pages.'/routes/poi-clinic.building-1.0.json', json_encode(['status' => $response->status(), 'body' => $response->json()], JSON_THROW_ON_ERROR));
+
+    // Expect the code's page to hold the block starting at its place, and the other page none
+    expect(File::get($pages.'/campus/at/k7m2p9qx/index.html'))->toContain('<h1>You are at Clinic</h1>')->toContain('data-campus-map')
+        ->and(File::get($pages.'/campus/at/zzzzzzzz/index.html'))->toContain('<h1>This code is not in use</h1>')->not->toContain('data-campus-map')
+        ->and($response->status())->toBe(200);
+});
