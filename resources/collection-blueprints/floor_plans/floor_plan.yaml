@@ -1,0 +1,62 @@
+tabs:
+  main:
+    display: Main
+    sections:
+      -
+        fields:
+          -
+            handle: title
+            field:
+              type: text
+              required: true
+              validate:
+                - required
+              display: 'Floor Label'
+              instructions: 'How the floor is named on signs, such as "Level 2" or "Ground Floor". Write it exactly as the places on this floor write their Floor Label, so they are listed here.'
+              localizable: false
+          -
+            handle: building
+            field:
+              type: entries
+              collections:
+                - facilities
+              query_scopes:
+                - entries_by_blueprint_building
+              max_items: 1
+              create: false
+              required: true
+              validate:
+                - required
+              display: Building
+              instructions: 'The building this floor is in.'
+              localizable: false
+          -
+            handle: order
+            field:
+              type: integer
+              default: 0
+              display: Order
+              instructions: 'Where this floor comes in the floor switcher: lower numbers first, such as -1 for a basement, 1 for the ground floor and 2 for the floor above it.'
+              localizable: false
+          -
+            handle: description
+            field:
+              type: textarea
+              required: true
+              validate:
+                - required
+              display: 'Text Description'
+              instructions: 'What is on this floor and how to find your way around it, for anyone who cannot see the plan: the main corridors, where the entrances, elevators, stairs and restrooms are, and the landmarks people pass.'
+              localizable: true
+          -
+            handle: plan
+            field:
+              type: assets
+              max_files: 1
+              mode: list
+              display: 'Floor Plan (GeoJSON)'
+              instructions: 'Optional. A .geojson file of the rooms and corridors on this floor, drawn as Polygon and LineString features in longitude and latitude. Without one, the floor is shown as its text description and its list of places.'
+              validate:
+                - 'new \UAMSWeb\Aether\CampusWayfinding\FloorPlans\GeoJsonPlan'
+              localizable: false
+title: 'Floor Plan'

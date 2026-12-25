@@ -1,0 +1,264 @@
+<?php
+
+declare(strict_types=1);
+
+namespace UAMSWeb\Aether\CampusWayfinding\FloorPlans;
+
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+use Statamic\Contracts\Assets\Asset as AssetContract;
+use Statamic\Entries\Entry;
+use Statamic\Facades\Collection;
+use Statamic\Facades\Entry as Entries;
+use Statamic\Facades\Site;
+use Statamic\Fields\Blueprint;
+use Statamic\Sites\Site as SiteObject;
+use UAMSWeb\Aether\CampusWayfinding\Places\Place;
+use UAMSWeb\Aether\CampusWayfinding\Places\PlaceDirectory;
+
+/**
+ * Reads a building's floor plans from the add-on's `floor_plans` collection,
+ * and the places on each floor from the place directory.
+ *
+ * The places on a floor are the points of interest whose `building` is the
+ * floor's building and whose `floor_label` is the floor's label, compared
+ * without regard to case or repeated spaces. A building's points of interest
+ * on no floor with a plan are listed apart, so no place in the building is
+ * left out. Resolve it from the container, as `PlaceDirectory` needs.
+ */
+final readonly class FloorPlanDirectory
+{
+    /**
+     * The collection that holds the floor plans.
+     */
+    public const string COLLECTION = 'floor_plans';
+
+    /**
+     * The blueprint of a building in the facilities collection.
+     */
+    public const string BUILDING = 'building';
+
+    /**
+     * @param  PlaceDirectory  $places  The place directory.
+     */
+    public function __construct(private PlaceDirectory $places) {}
+
+    /**
+     * A building's floors, with one chosen.
+     *
+     * @param  string  $building  The building's slug or entry id.
+     * @param  ?string  $floor  The floor's slug; null, or one the building does not have, chooses the first floor.
+     * @return ?BuildingFloors The building's floors, or null when no listed building matches.
+     */
+    public function building(string $building, ?string $floor = null): ?BuildingFloors
+    {
+        // Find the building, as the place directory would list it
+        $entry = $this->findBuilding($building);
+        if (! $entry instanceof Entry) {
+            return null;
+        }
+        $id = (string) $entry->id();
+
+        // Read the building's points of interest and its floors
+        $places = array_values(array_filter(
+            $this->places->places([], [PlaceDirectory::BLUEPRINT]),
+            static fn (Place $place): bool => $place->building === $id,
+        ));
+        $floors = $this->floors($id);
+
+        // Give each floor the places whose floor label matches its own, and keep the rest apart
+        $placed = [];
+        foreach ($floors as $index => $plan) {
+            $on = array_values(array_filter($places, static fn (Place $place): bool => self::sameFloor($place->floor, $plan->label)));
+            $floors[$index] = $plan->withPlaces($on);
+            foreach ($on as $place) {
+                $placed[$place->id] = true;
+            }
+        }
+        $elsewhere = array_values(array_filter($places, static fn (Place $place): bool => ! isset($placed[$place->id])));
+
+        // Choose the floor asked for, or the first when there is no such floor
+        $current = 0;
+        foreach ($floors as $index => $plan) {
+            if ($floor !== null && $plan->slug === $floor) {
+                $current = $index;
+            }
+        }
+        $fellBack = $floor !== null && $floors !== [] && $floors[$current]->slug !== $floor;
+
+        return new BuildingFloors(
+            id: $id,
+            title: self::text($entry->get('title')) ?? $id,
+            slug: self::text($entry->slug()) ?? $id,
+            floors: $floors,
+            current: $current,
+            fellBack: $fellBack,
+            elsewhere: $elsewhere,
+        );
+    }
+
+    /**
+     * The building a slug or id names: a published building of this site in the
+     * facilities collection.
+     *
+     * @param  string  $key  The building's slug or entry id.
+     */
+    private function findBuilding(string $key): ?Entry
+    {
+        // Nothing is found without a key or the facilities collection
+        if (trim($key) === '' || Collection::find(PlaceDirectory::COLLECTION) === null) {
+            return null;
+        }
+
+        // Look the key up as an id, then as a slug in this site
+        $candidates = [Entries::find($key)];
+        foreach (Entries::query()->where('collection', PlaceDirectory::COLLECTION)->where('slug', $key)->get() as $entry) {
+            $candidates[] = $entry;
+        }
+        foreach ($candidates as $entry) {
+            if ($entry instanceof Entry && $entry->collectionHandle() === PlaceDirectory::COLLECTION && self::live($entry) && self::blueprint($entry) === self::BUILDING) {
+                return $entry;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * A building's floors from the floor plans collection, in switcher order:
+     * by `order`, then by label, then by id.
+     *
+     * @param  string  $building  The building's entry id.
+     * @return list<FloorPlan> The floors, without their places.
+     */
+    private function floors(string $building): array
+    {
+        // A site without the floor plans collection has no floors
+        if (Collection::find(self::COLLECTION) === null) {
+            return [];
+        }
+
+        // Keep this site's live floor plans of the building
+        $entries = [];
+        foreach (Entries::whereCollection(self::COLLECTION) as $entry) {
+            if ($entry instanceof Entry && self::live($entry) && PlaceDirectory::reference($entry->get('building')) === $building) {
+                $entries[] = $entry;
+            }
+        }
+
+        // Sort by order, then by label as a person reads it, then by id so the order is stable
+        usort($entries, static fn (Entry $a, Entry $b): int => self::order($a) <=> self::order($b)
+            ?: strnatcasecmp(self::text($a->get('title')) ?? '', self::text($b->get('title')) ?? '')
+            ?: strcmp((string) $a->id(), (string) $b->id()));
+
+        // Build each floor, giving each its own slug
+        $floors = [];
+        $slugs = [];
+        foreach ($entries as $entry) {
+            $id = (string) $entry->id();
+            $label = self::text($entry->get('title')) ?? $id;
+            $slug = Str::slug($label) !== '' ? Str::slug($label) : $id;
+            $slug = isset($slugs[$slug]) ? $slug.'-'.(count($floors) + 1) : $slug;
+            $slugs[$slug] = true;
+            [$drawing, $failed] = $this->drawing($entry);
+            $floors[] = new FloorPlan($id, $label, $slug, self::text($entry->get('description')) ?? '', $drawing, $failed);
+        }
+
+        return $floors;
+    }
+
+    /**
+     * Draw a floor's plan file, if it names one.
+     *
+     * A plan that cannot be drawn is logged, and the floor is shown as its
+     * description and places, with a note that the plan is not available.
+     *
+     * @param  Entry  $entry  The floor plan entry.
+     * @return array{0: ?PlanDrawing, 1: bool} The drawing, and whether a named plan could not be drawn.
+     */
+    private function drawing(Entry $entry): array
+    {
+        // A floor without a plan file is shown as text
+        $stored = $entry->get('plan');
+        if ($stored === null || $stored === '' || $stored === []) {
+            return [null, false];
+        }
+
+        // Read the asset the field holds, and draw it
+        try {
+            $value = $entry->augmentedValue('plan')->value();
+            $asset = $value instanceof AssetContract ? $value : (is_object($value) && method_exists($value, 'first') ? $value->first() : null);
+            if (! $asset instanceof AssetContract) {
+                throw new InvalidPlanData('The plan file cannot be found.');
+            }
+
+            return [PlanDrawing::fromGeoJson(GeoJsonPlan::contents($asset)), false];
+        } catch (InvalidPlanData $invalidPlanData) {
+            Log::warning('Campus wayfinding: a floor plan cannot be drawn, so its floor is shown as text.', [
+                'floor_plan' => $entry->id(),
+                'reason' => $invalidPlanData->getMessage(),
+            ]);
+
+            return [null, true];
+        }
+    }
+
+    /**
+     * Whether a place's floor label names a floor, without regard to case or repeated spaces.
+     *
+     * @param  ?string  $place  The place's floor label.
+     * @param  string  $floor  The floor's label.
+     */
+    private static function sameFloor(?string $place, string $floor): bool
+    {
+        $normal = static fn (string $label): string => mb_strtolower((string) preg_replace('/\s+/u', ' ', trim($label)));
+
+        return $place !== null && $normal($place) === $normal($floor);
+    }
+
+    /**
+     * Whether an entry is this site's, and live now.
+     *
+     * @param  Entry  $entry  The entry.
+     */
+    private static function live(Entry $entry): bool
+    {
+        $current = Site::current();
+
+        return $current instanceof SiteObject && $entry->locale() === $current->handle() && $entry->status() === 'published';
+    }
+
+    /**
+     * An entry's blueprint handle.
+     *
+     * @param  Entry  $entry  The entry.
+     */
+    private static function blueprint(Entry $entry): ?string
+    {
+        $blueprint = $entry->blueprint();
+
+        return $blueprint instanceof Blueprint ? self::text($blueprint->handle()) : null;
+    }
+
+    /**
+     * A floor plan's order, 0 when it has none.
+     *
+     * @param  Entry  $entry  The floor plan entry.
+     */
+    private static function order(Entry $entry): int
+    {
+        $order = $entry->get('order');
+
+        return is_numeric($order) ? (int) $order : 0;
+    }
+
+    /**
+     * Narrow a value to text that is not blank.
+     *
+     * @param  mixed  $value  The value to read.
+     */
+    private static function text(mixed $value): ?string
+    {
+        return is_string($value) && trim($value) !== '' ? trim($value) : null;
+    }
+}

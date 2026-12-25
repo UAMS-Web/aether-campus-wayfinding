@@ -2,7 +2,7 @@
 
 A Statamic add-on for accessible campus wayfinding: a searchable, keyboard-friendly place directory, outdoor routes between places with a text description of each route, static floor plans with floor switching, and QR code anchors for indoor start points.
 
-The add-on is being built a feature at a time. So far it has the [campus map block](#campus-map-block), a list of places on campus with a map drawn over it, and the [route endpoint](#route-endpoint), which plans a walking route between two places. Drawing a route on the map, the text description of a route, floor plans and QR code anchors do not exist yet. Each has its own issue in this repository, and this README lists a feature only once it exists.
+The add-on is being built a feature at a time. So far it has the [campus map block](#campus-map-block), a list of places on campus with a map drawn over it and walking routes described in text; the [route endpoint](#route-endpoint), which plans a walking route between two places; and [floor plans](#floor-plans), a page per building with its floors one at a time. QR code anchors do not exist yet. Each has its own issue in this repository, and this README lists a feature only once it exists.
 
 ## Requirements
 
@@ -102,6 +102,36 @@ The rate limit counts requests by the visitor's address as Laravel reads it. Beh
 | `routing.walking_speed` | `AETHER_CAMPUS_WAYFINDING_ROUTING_WALKING_SPEED` | `1.2` | The walking speed, in meters a second, behind the estimated time. |
 | `routing.rate_limit` | `AETHER_CAMPUS_WAYFINDING_ROUTING_RATE_LIMIT` | `30` | Route requests one address may make a minute. |
 | `routing.directory_url` | `AETHER_CAMPUS_WAYFINDING_DIRECTORY_URL` | unset | The place directory's page, which a failed route links to. |
+
+## Floor plans
+
+Each building has a page of its floor plans, one floor at a time, with a floor switcher, each floor's text description and the places on it:
+
+- `/campus/buildings/{building}` opens on the building's first floor, by the building's slug.
+- `/campus/buildings/{building}/floors/{floor}` opens one floor, by its label's slug (`Level 2` is `level-2`). An unknown floor opens the first floor and says so; an unknown building is a 404.
+
+The pages render in the site's layout with the `{{ campus_floor_plans }}` tag, which a template can also use: it takes `building` (an entry, its id or its slug), `floor` (a slug) and `heading_level` (1 to 4, default 2). Floor plans come from a `floor_plans` collection that the site creates; the add-on serves its **Floor Plan** blueprint, as `aether-campus` serves the `facilities` blueprints, so the host needs the same `statamic-blueprint-namespace-slash` patch. A floor plan has:
+
+| Field | What it does |
+| --- | --- |
+| Floor Label | How the floor is named on signs, such as `Level 2`. A point of interest is listed on this floor when its own Floor Label matches, ignoring case and extra spaces, and its Building is this floor's building. |
+| Building | The building the floor is in. |
+| Order | Where the floor comes in the switcher, lowest first; floors with the same order follow their labels. |
+| Text Description | Required. What is on the floor and how to find your way around it, for anyone who cannot see the plan. |
+| Floor Plan (GeoJSON) | Optional. A `.geojson` file of the floor's rooms and corridors (`Polygon`, `MultiPolygon`, `LineString` and `MultiLineString` features, each with an optional `name`), at most 5 MB. A file that cannot be drawn is refused when the entry is saved. |
+
+On the page:
+
+- The switcher is a list of links, one per floor, named by the floor label, with the floor shown marked as the current page. With JavaScript, a link switches floors in place, keeps the floor's address in the browser's history so the back button and a copied address both work, and a status message says which floor is now shown. Without it, each link opens that floor's page.
+- Each floor's text description and its list of places, with each place's category and short description, are always on the page; the plan is drawn above the list as an image of the rooms and corridors, north up, when the floor has one. Places with their own map point on the plan are numbered on it and in the list. A plan that cannot be drawn is logged as a warning, and the floor is shown as its text.
+- The building's places on no floor with a plan are listed after the floors. A building with no floor plans says plans are not available and lists its places.
+
+| Key | Environment variable | Default | What it does |
+| --- | --- | --- | --- |
+| `floor_plans.url` | `AETHER_CAMPUS_WAYFINDING_FLOOR_PLANS_URL` | `campus/buildings` | The path the floor plan pages are served under. Empty serves no pages; the tag still renders, with every floor shown and the switcher linking to each floor's section. |
+| `floor_plans.container` | `AETHER_CAMPUS_WAYFINDING_FLOOR_PLANS_CONTAINER` | unset | The asset container plan files are uploaded to. The files are the site's own; the add-on ships none. |
+
+The switcher's script and stylesheet are published with the campus map's, by the same `vendor:publish` command.
 
 ## License
 

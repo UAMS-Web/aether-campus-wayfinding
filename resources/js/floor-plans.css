@@ -1,0 +1,84 @@
+/* The floor plan view (resources/views/floor-plans.blade.php). Plain, so the site's own styles lead. */
+
+.floor-plans__floors {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.floor-plans__floor-link {
+    display: inline-block;
+    padding: 0.5rem 0.75rem;
+    border: 2px solid currentcolor;
+    border-radius: 0.25rem;
+}
+
+.floor-plans__floor-link[aria-current='page'] {
+    font-weight: 700;
+    text-decoration: none;
+    background: #1d1d1d;
+    color: #fff;
+}
+
+.floor-plans__floor-link:focus-visible {
+    outline: 3px solid #1d1d1d;
+    outline-offset: 3px;
+}
+
+.floor-plans__drawing {
+    display: block;
+    width: 100%;
+    max-height: 70vh;
+    background: #fff;
+}
+
+.floor-plans__area {
+    fill: #eef1f4;
+    stroke: #4a4f55;
+    stroke-width: 2;
+}
+
+.floor-plans__line {
+    fill: none;
+    stroke: #4a4f55;
+    stroke-width: 3;
+}
+
+.floor-plans__marker circle {
+    fill: #1d1d1d;
+    stroke: #fff;
+    stroke-width: 3;
+}
+
+.floor-plans__marker text {
+    fill: #fff;
+    font: 700 16px sans-serif;
+}
+
+.floor-plans__place-number {
+    display: inline-block;
+    min-width: 1.75em;
+    margin-right: 0.5em;
+    border-radius: 999px;
+    background: #1d1d1d;
+    color: #fff;
+    text-align: center;
+}
+
+.floor-plans__visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+@media print {
+    .floor-plans__switcher {
+        display: none;
+    }
+}

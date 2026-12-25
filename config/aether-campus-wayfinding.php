@@ -64,6 +64,23 @@ return [
     ],
 
     /*
+    | Floor plans, one floor at a time, from the `floor_plans` collection the
+    | host creates; the add-on serves its blueprint.
+    |
+    | `url` is the path the floor plan pages are served under: a building's at
+    | `/<url>/{building}` and a floor's at `/<url>/{building}/floors/{floor}`,
+    | by the building's slug and the floor label's slug. Set it empty to serve
+    | no pages; the `{{ campus_floor_plans }}` tag still renders.
+    |
+    | `container` is the handle of the asset container the floor plan files are
+    | uploaded to. The files are the host's own and never ship with the add-on.
+    */
+    'floor_plans' => [
+        'url' => env('AETHER_CAMPUS_WAYFINDING_FLOOR_PLANS_URL', 'campus/buildings'),
+        'container' => env('AETHER_CAMPUS_WAYFINDING_FLOOR_PLANS_CONTAINER'),
+    ],
+
+    /*
     | The searchable place directory. Filled in by the slice that adds it.
     */
     'directory' => [],
