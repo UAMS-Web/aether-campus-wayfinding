@@ -106,7 +106,17 @@ A native app with beacon ranging is a multi-month project with continuing costs 
 
 ## Follow-up tickets
 
-The go decision for Phase 2 is a person's to make. One decision ticket records it, and each Phase 2 slice is filed blocked by that decision. Phase 3 gets no tickets, because its recommendation is no-go. Slice 2.7 is filed blocked as well, since it waits on 2.1 to 2.5 being in use.
+The go decision for Phase 2 is a person's to make: #54 records it. Each Phase 2 slice is filed blocked by #54 and by the slices and Phase 1 tickets it depends on. Phase 3 gets no tickets, because its recommendation is no-go.
+
+| Slice | Ticket |
+| --- | --- |
+| 2.1 Floors and connectors in the walkways file | #55 |
+| 2.2 Routing across floors | #56 |
+| 2.3 Indoor ends | #57 |
+| 2.4 Floor-aware directions | #58 |
+| 2.5 The route on the floor plans | #59 |
+| 2.6 Authoring guide and checks | #60 |
+| 2.7 Dead-reckoning spike | #61 |
 
 ## Sources
 
