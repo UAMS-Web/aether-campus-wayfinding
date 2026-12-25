@@ -90,14 +90,14 @@ final class CampusDirectory extends Tags
         ['place' => $place, 'entry' => $entry] = $found;
 
         // Find the building a point of interest is in, as the directory lists it
-        $buildingId = $place->kind === PlaceDirectory::BLUEPRINT ? CampusMap::id($entry->get('building')) : null;
-        $building = $buildingId === null ? null : $directory->find($buildingId);
+        $buildingId = $place->kind === PlaceDirectory::BLUEPRINT ? CampusMap::id($entry->value('building')) : null;
+        $building = $buildingId === null ? null : $directory->find(PlaceDirectory::onThisSite($buildingId));
 
         return view()->file(__DIR__.'/../../resources/views/directory-place.blade.php', [
             'place' => $place,
             'level' => $this->level(),
             'building' => $building === null ? null : ['title' => $building['place']->title, 'url' => DirectoryPage::url($building['place']->id)],
-            'accessibility' => self::text($entry->get('accessibility_notes')),
+            'accessibility' => self::text($entry->value('accessibility_notes')),
             'entrances' => $this->stepFreeEntrances($place, $entry, $building['entry'] ?? null),
             'directoryUrl' => DirectoryPage::url(),
             'stylesheet' => CampusMap::asset('campus-directory.css'),
@@ -123,7 +123,7 @@ final class CampusDirectory extends Tags
 
         // Keep the entrances recorded as step-free
         $entrances = [];
-        foreach (app(BuildingEntranceService::class)->resolveEntrances($source) ?? [] as $entrance) {
+        foreach (app(BuildingEntranceService::class)->resolveEntrances(PlaceDirectory::entrancesSource($source)) ?? [] as $entrance) {
             if ($entrance['step_free'] === BuildingEntranceService::YES) {
                 $entrances[] = ['label' => trim($entrance['label']) === '' ? 'Step-free entrance' : trim($entrance['label']), 'arrival' => self::text($entrance['arrival_description'])];
             }
