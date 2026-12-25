@@ -24,7 +24,7 @@ tabs:
                 - 'regex:/^[0-9a-z][0-9a-z.:_-]*$/'
                 - 'new \Statamic\Rules\UniqueEntryValue({collection}, {id}, {site})'
               display: 'Beacon identifier'
-              instructions: 'The identifier the beacon broadcasts, as the wayfinding app reads it: lower-case letters and digits, joined by hyphens, colons, dots or underscores, with no spaces. No two beacons can share one.'
+              instructions: 'The identifier the beacon broadcasts, as the wayfinding app reads it: lower-case letters and digits, joined by hyphens, colons, dots or underscores, with no spaces. No two beacons of one site can share one.'
               localizable: false
           -
             handle: place

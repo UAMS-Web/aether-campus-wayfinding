@@ -49,6 +49,18 @@ it('returns the same body whatever a request carries, a beacon identifier includ
     'filters a client might try' => [['identifier' => '0f0e0d0c', 'q' => 'pharmacy', 'limit' => '1', 'beacons' => ['0f0e0d0c']]],
 ]);
 
+it('gives no caller a cookie or a session that records the request', function (): void {
+    seedBeacons();
+
+    $response = $this->get('/!/aether-campus-wayfinding/beacons?beacon=0f0e0d0c-0b0a-4908-8706-050403020100-1-2')->assertOk();
+
+    expect($response->headers->all('set-cookie'))->toBe([])
+        ->and(session()->all())->not->toHaveKey('_previous');
+
+    // The places endpoint, which keeps the host's session, as the control
+    expect($this->get('/!/aether-campus-wayfinding/places')->headers->all('set-cookie'))->not->toBe([]);
+});
+
 it('logs nothing about a request', function (): void {
     seedBeacons();
     $log = Log::spy();
@@ -136,5 +148,34 @@ it("refuses another beacon's identifier, and lets a beacon keep its own", functi
 
     expect(array_keys(beaconErrors($taken)))->toBe(['identifier'])
         ->and(array_keys(beaconErrors($taken, 'beacon-lobby')))->toBe(['identifier'])
-        ->and(beaconErrors($taken, 'beacon-pharmacy'))->toBe([]);
+        ->and(beaconErrors($taken, 'beacon-pharmacy'))->toBe([])
+        ->and(beaconErrors($taken, site: 'fr'))->toBe([]);
+});
+
+it("gives a localized beacon the id of its place's localization on that site", function (): void {
+    Site::setSites([
+        'default' => ['name' => 'English', 'url' => '/', 'locale' => 'en_US'],
+        'fr' => ['name' => 'French', 'url' => '/fr/', 'locale' => 'fr_FR'],
+    ]);
+    seedBeacons();
+    foreach (['facilities', BeaconTable::COLLECTION] as $handle) {
+        /** @var StatamicCollection $collection */
+        $collection = Collection::findByHandle($handle);
+        $collection->sites(['default', 'fr']);
+        $collection->save();
+    }
+
+    // The pharmacy and its beacon localized to the French site, the beacon keeping its origin's place
+    foreach (['poi-pharmacy' => 'poi-pharmacy-fr', 'beacon-pharmacy' => 'beacon-pharmacy-fr'] as $origin => $id) {
+        /** @var StatamicEntry $entry */
+        $entry = Entry::find($origin);
+        /** @var StatamicEntry $localization */
+        $localization = $entry->makeLocalization('fr');
+        $localization->id($id);
+        $localization->save();
+    }
+
+    expect($this->getJson('/!/aether-campus-wayfinding/beacons?site=fr')->assertOk()->json('beacons'))
+        ->toBe([['beacon' => '0f0e0d0c-0b0a-4908-8706-050403020100-1-2', 'place' => 'poi-pharmacy-fr']])
+        ->and(array_column((array) $this->getJson('/!/aether-campus-wayfinding/places?site=fr')->json('places'), 'id'))->toContain('poi-pharmacy-fr');
 });

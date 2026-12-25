@@ -15,9 +15,10 @@ use UAMSWeb\Aether\CampusWayfinding\Routing\RouteFailure;
  *
  * It returns the whole beacon table, so a phone that hears a beacon matches it
  * on the phone and never sends which beacon it heard. It reads only `site`, as
- * the places endpoint does, takes no parameter that names a beacon, writes
- * nothing and logs nothing about the caller, so every caller of one site gets
- * the same body. It carries the route endpoint's contract `version`.
+ * the places endpoint does, takes no parameter that names a beacon and logs
+ * nothing, so every caller of one site gets the same body. Its route runs
+ * without the session and cookies (`routes/actions.php`), so no session records
+ * the request. It carries the route endpoint's contract `version`.
  */
 final class BeaconsController
 {

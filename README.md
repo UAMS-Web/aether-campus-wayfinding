@@ -119,7 +119,7 @@ Create a collection with the handle `campus_beacons`; the add-on serves its blue
 - **Beacon identifier**: the identifier the beacon broadcasts, as the wayfinding app reads it, in lower-case letters and digits joined by hyphens, colons, dots or underscores. No two beacons of one site can share one.
 - **Place**: the place in the `facilities` collection the beacon marks.
 
-`GET /!/aether-campus-wayfinding/beacons?site=<handle>` returns every beacon in use, in identifier order. Its one parameter is `site`, as for the [places endpoint](#places-endpoint); it takes no parameter that names a beacon, ignores any other parameter, and logs nothing about the request, so every caller of one site gets the same answer.
+`GET /!/aether-campus-wayfinding/beacons?site=<handle>` returns every beacon in use, in identifier order. Its one parameter is `site`, as for the [places endpoint](#places-endpoint); it takes no parameter that names a beacon and ignores any other, so every caller of one site gets the same answer. It runs without the host's session and cookies, so no session records the request, and the add-on logs nothing about it. The rate limit below counts requests by address, so the cache holds each caller's address for a minute; the web server's own access log is the host's to configure.
 
 ```json
 {
@@ -131,7 +131,7 @@ Create a collection with the handle `campus_beacons`; the add-on serves its blue
 }
 ```
 
-`place` is the id the places endpoint gives the place, so the phone reads the place's name, floor and point from that list. A beacon is left out when it is a draft, or when the place it marks is one the directory does not list. A host with no `campus_beacons` collection answers an empty list. The answer carries the route endpoint's `version`, and the endpoint has a rate limit of its own of `routing.rate_limit` requests a minute from one address, like the places endpoint.
+`place` is the id the places endpoint gives the place, so the phone reads the place's name, floor and point from that list. A beacon is left out when its entry is a draft, scheduled or expired, or another site's, or when the place it marks is one the directory does not list. On a multisite host, localize a beacon to each site it should be listed on; `place` is then the id of that site's localization of the place. A host with no `campus_beacons` collection answers an empty list. The answer carries the route endpoint's `version`, and the endpoint has a rate limit of its own of `routing.rate_limit` requests a minute from one address, like the places endpoint.
 
 ## Route endpoint
 

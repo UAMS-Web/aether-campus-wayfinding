@@ -69,9 +69,10 @@ function seedBeacons(): void
  *
  * @param  array<array-key, mixed>  $values  The values, by field.
  * @param  ?string  $id  The id of the entry being edited, or null for a new one.
+ * @param  string  $site  The site the entry is in.
  * @return array<string, list<string>> The errors, by field.
  */
-function beaconErrors(array $values, ?string $id = null): array
+function beaconErrors(array $values, ?string $id = null, string $site = 'default'): array
 {
     $blueprint = Collection::find(BeaconTable::COLLECTION)?->entryBlueprint('beacon');
     expect($blueprint)->toBeInstanceOf(BlueprintObject::class);
@@ -89,7 +90,7 @@ function beaconErrors(array $values, ?string $id = null): array
             throw new LogicException('Statamic made a validator of another class.');
         }
         // Fill the rules' placeholders as the Control Panel does for an entry
-        $validator->withReplacements(['collection' => BeaconTable::COLLECTION, 'id' => $id, 'site' => 'default']);
+        $validator->withReplacements(['collection' => BeaconTable::COLLECTION, 'id' => $id, 'site' => $site]);
         $validator->validate();
     } catch (ValidationException $validationException) {
         /** @var array<string, list<string>> $errors */
