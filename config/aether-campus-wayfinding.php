@@ -73,11 +73,16 @@ return [
     | no pages; the `{{ campus_floor_plans }}` tag still renders.
     |
     | `container` is the handle of the asset container the floor plan files are
-    | uploaded to. The files are the host's own and never ship with the add-on.
+    | uploaded to. By default it is the add-on's own `floor_plans` container,
+    | which the add-on creates after `statamic:install` on a disk of its own
+    | (files under `storage/app/public/floor-plans`, public once the host has
+    | run `php artisan storage:link`). Name another container to use it
+    | instead; the add-on then creates none. The files are the host's own and
+    | never ship with the add-on.
     */
     'floor_plans' => [
         'url' => env('AETHER_CAMPUS_WAYFINDING_FLOOR_PLANS_URL', 'campus/buildings'),
-        'container' => env('AETHER_CAMPUS_WAYFINDING_FLOOR_PLANS_CONTAINER'),
+        'container' => env('AETHER_CAMPUS_WAYFINDING_FLOOR_PLANS_CONTAINER', 'floor_plans'),
     ],
 
     /*

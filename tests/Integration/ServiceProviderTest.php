@@ -42,7 +42,7 @@ it('merges its config with the map block on, no map style, floor plan pages unde
         ],
         'floor_plans' => [
             'url' => 'campus/buildings',
-            'container' => null,
+            'container' => 'floor_plans',
         ],
         'directory' => [
             'url' => 'campus/directory',
