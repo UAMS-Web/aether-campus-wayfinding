@@ -151,7 +151,11 @@ function walk(array $headings, float $meters, array $properties = []): array
     return $legs;
 }
 
-it('says the new heading where a walkway bends far from the way it set off, junction or not', function (array $headings, array $properties, array $said): void {
+it('says the new heading where a walkway bends far from the way it set off, junction or not', /**
+ * @param  list<float>  $headings  Each leg's heading.
+ * @param  array{name?: ?string}  $properties  The walkway's properties.
+ * @param  list<string>  $said  The steps between the start and the arrival.
+ */ function (array $headings, array $properties, array $said): void {
     $steps = directions(walk($headings, 20.0, $properties));
 
     expect(array_slice($steps, 1, -1))->toBe($said);
