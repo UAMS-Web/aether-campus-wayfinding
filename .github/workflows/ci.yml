@@ -101,6 +101,10 @@ jobs:
       # Runs the campus map block in Chromium on Linux: `npm run test:browser` writes the pages
       # from the real tag (the `Browser` Pest suite) and runs `tests/Browser/*.spec.js` against them.
       browser-tests: true
+      # Raises `statamic/cms` and its dependencies to the newest versions the constraint allows,
+      # then runs `composer stan` and `composer test`, so a release that breaks the add-on on a
+      # fresh host shows here while the locked jobs stay green (#49).
+      compatibility-highest: true
       # The browser job runs `npm ci`, which `engines` refuses under the npm that Node 22 ships;
       # the same range as this file's own Node jobs.
       npm-version: ^11.10.0
