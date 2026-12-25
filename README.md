@@ -78,6 +78,8 @@ When the site has walkways (`routing.paths`, see the [route endpoint](#route-end
 
 A route answers `200` with `status: ok` and the route: its two ends, its line as GeoJSON, its distance in meters, its estimated time in seconds, a one-line summary, its steps and any notes. A step-free route never follows a walkway marked as having steps.
 
+Each step has an `instruction`, the `meters` it covers and a `coordinate`: the index in `geometry.coordinates` of the point where the step begins. The first step begins at the line's first point and the last (the arrival) at its last, so a client that knows where a person is on the line can tell which step they are on.
+
 The steps never depend on the map or on color. The first says where to start; each next one gives the turn in words with a compass heading ("Turn left onto Garden Path, heading west, for 120 m."), says when the stretch has steps and what its `surface` and `slope` are, and names the nearest listed point of interest within 30 m of the stretch with the side it is on ("Pass Cafe 10 on your right."). A new step begins where the walkway changes, and at a junction where the way turns by 20 degrees or more or another way leaves within 45 degrees of straight ahead, so every choice is said. A walkway that bends 60 degrees or more from the heading its step set off on starts a new step with the new heading ("Follow Riverside Path as it bends right, heading east, for 380 m."), while a gentle curve drawn with many short legs stays one step. A walk of 5 m or more between a place and the walkways is a step of its own, with its heading ("Walk 40 m north to Main Walk."). The last step names the destination and adds its entrance's arrival description. When a route has steps, a note says so. Anything else answers with `status: failed`, a `reason`, a `message` a person can read, and the `directory_url`:
 
 | Reason | Status | When |
@@ -85,6 +87,7 @@ The steps never depend on the map or on color. The first says where to start; ea
 | `invalid_request` | 422 | `from` or `to` is missing. |
 | `unknown_place` | 422 | An id is not a listed place. |
 | `same_place` | 422 | `from` and `to` are one place. |
+| `same_point` | 422 | `from` and `to` are different places at the same point on the map, such as a building's entrance and a place inside it with no point of its own. |
 | `no_coordinate` | 422 | A place has no point on the map. |
 | `no_route` | 404 | No walkway connects the two places. |
 | `no_step_free_route` | 404 | Walkways connect them, but every way has steps. |

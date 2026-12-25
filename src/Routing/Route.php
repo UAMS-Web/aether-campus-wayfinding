@@ -16,7 +16,7 @@ final readonly class Route
      * @param  list<array{0: float, 1: float}>  $coordinates  The line, as GeoJSON positions (longitude, latitude).
      * @param  int  $meters  The distance, in whole meters.
      * @param  int  $seconds  The estimated walking time, in seconds.
-     * @param  list<array{instruction: string, meters: int}>  $steps  What to do, in order.
+     * @param  list<array{instruction: string, meters: int, coordinate: int}>  $steps  What to do, in order, each with the index of the point of the line where it begins.
      * @param  list<string>  $notes  What a person should know before setting out.
      */
     public function __construct(
