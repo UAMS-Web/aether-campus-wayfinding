@@ -14,7 +14,9 @@ it('returns the shortest route between two places, with its line, distance, time
 
     $response = requestRoute($this, ['from' => 'poi-cafe', 'to' => 'poi-pharmacy'])->assertOk();
 
-    expect($response->json('status'))->toBe('ok')
+    expect($response->json('version'))->toBe(1)
+        ->and($response->json('status'))->toBe('ok')
+        ->and(array_keys((array) $response->json()))->toBe(['version', 'status', 'route'])
         ->and($response->json('route.from'))->toMatchArray(['id' => 'poi-cafe', 'title' => 'Cafe 10'])
         ->and($response->json('route.geometry'))->toBe(['type' => 'LineString', 'coordinates' => [[-20.022, 10.052], [-20.021, 10.051]]])
         ->and($response->json('route.distance'))->toBe(156)
