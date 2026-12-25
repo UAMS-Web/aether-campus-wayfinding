@@ -20,25 +20,6 @@ uses(PreventsSavingStacheItemsToDisk::class);
  *
  * @command  vendor/bin/pest tests/Integration/MultisiteFloorPlansTest.php
  */
-
-/**
- * Save a localization of an entry on the French site.
- *
- * @param  string  $origin  The origin entry's id.
- * @param  array<string, mixed>  $data  What the localization changes.
- */
-function localizeFr(string $origin, array $data = []): void
-{
-    /** @var StatamicEntry $source */
-    $source = Entry::find($origin);
-    /** @var StatamicEntry $entry */
-    $entry = $source->makeLocalization('fr');
-    $entry->id($origin.'-fr');
-    $entry->data($data);
-    $entry->published(true);
-    $entry->save();
-}
-
 beforeEach(function (): void {
     Site::setSites([
         'default' => ['name' => 'English', 'url' => 'http://localhost/', 'locale' => 'en_US'],

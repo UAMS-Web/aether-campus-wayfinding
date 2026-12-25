@@ -126,9 +126,9 @@ final class DownloadAnchorQrCode extends Action
         }
 
         // Name the code by its place, then draw it in the format and size chosen
-        $placeId = PlaceDirectory::reference($entry->get('place'));
+        $placeId = PlaceDirectory::reference($entry->value('place'));
         $found = $placeId === null ? null : app(PlaceDirectory::class)->find($placeId);
-        $name = $found['place']->title ?? (is_string($entry->get('title')) ? $entry->get('title') : $code);
+        $name = $found['place']->title ?? (is_string($entry->value('title')) ? $entry->value('title') : $code);
         $format = is_array($values) && ($values['format'] ?? null) === 'png' ? 'png' : 'svg';
         $size = is_array($values) && is_numeric($values['size'] ?? null) ? (int) $values['size'] : QrCode::DEFAULT_SIZE;
         $body = $format === 'png' ? QrCode::png($url, $name, $size) : QrCode::svg($url, $name, $size);
@@ -146,7 +146,7 @@ final class DownloadAnchorQrCode extends Action
      */
     private static function code(Entry $entry): ?string
     {
-        $code = $entry->get('code');
+        $code = $entry->value('code');
 
         return is_string($code) && trim($code) !== '' ? trim($code) : null;
     }
