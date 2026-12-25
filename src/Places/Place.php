@@ -23,6 +23,8 @@ final readonly class Place
      * @param  ?string  $categorySlug  The category's slug: a point of interest's term slug, or a facility's blueprint handle.
      * @param  ?string  $address  A facility's address as `aether-campus` resolves it, if any.
      * @param  ?string  $parking  The name of a facility's parking as `aether-campus` resolves it, if any.
+     * @param  ?string  $building  A point of interest's building, as its entry id, if any.
+     * @param  bool  $ownCoordinate  Whether the coordinate is the place's own map point, not its building's main entrance.
      * @param  list<string>  $keywords  A point of interest's search keywords: other words people use for it.
      */
     public function __construct(
@@ -37,6 +39,8 @@ final readonly class Place
         public ?string $categorySlug = null,
         public ?string $address = null,
         public ?string $parking = null,
+        public ?string $building = null,
+        public bool $ownCoordinate = false,
         public array $keywords = [],
     ) {}
 

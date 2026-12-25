@@ -7,9 +7,14 @@ namespace UAMSWeb\Aether\CampusWayfinding;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
+use Statamic\Events\EntryBlueprintFound;
+use Statamic\Facades\Blueprint;
+use Statamic\Fields\Blueprint as BlueprintObject;
 use Statamic\Providers\AddonServiceProvider;
+use UAMSWeb\Aether\CampusWayfinding\FloorPlans\FloorPlanDirectory;
 use UAMSWeb\Aether\CampusWayfinding\Http\Controllers\RouteController;
 use UAMSWeb\Aether\CampusWayfinding\Routing\RouteFailure;
 use UAMSWeb\Aether\PageBuilder\BlockRegistry;
@@ -21,9 +26,10 @@ use UAMSWeb\Aether\PageBuilder\BlockRegistry;
  * `composer.json`. Statamic finds the `Tags` classes under this namespace by
  * itself, serves `resources/fieldsets/` as `aether-campus-wayfinding::<handle>`
  * and `resources/views/` under the same namespace, and `routes/actions.php`
- * under `/!/aether-campus-wayfinding/`. `bootAddon()` serves the block's page
- * builder view, limits route requests, and registers the Campus Map block,
- * unless the host's config turns it off.
+ * under `/!/aether-campus-wayfinding/`, and `routes/web.php` from the site's
+ * root. `bootAddon()` serves the block's page builder view, limits route
+ * requests, serves the floor plans collection's blueprint, and registers the
+ * Campus Map block, unless the host's config turns it off.
  */
 class ServiceProvider extends AddonServiceProvider
 {
@@ -85,10 +91,41 @@ class ServiceProvider extends AddonServiceProvider
             });
         }
 
+        // Serve the floor plan blueprint as the floor plans collection's own, and point its plan field at the host's container
+        Blueprint::addNamespace('collections.'.FloorPlanDirectory::COLLECTION, self::floorPlanBlueprintPath());
+        Event::listen(EntryBlueprintFound::class, self::useFloorPlanContainer(...));
+
         // Offer the block in the page builder, unless the host turned it off
         if (filter_var(config('aether-campus-wayfinding.map.block'), FILTER_VALIDATE_BOOLEAN)) {
             self::registerWithPageBuilder($this->app->make(BlockRegistry::class));
         }
+    }
+
+    /**
+     * The directory holding the floor plans collection's blueprint, read in
+     * place of the host's `resources/blueprints/collections/floor_plans/`.
+     */
+    public static function floorPlanBlueprintPath(): string
+    {
+        return __DIR__.'/../resources/collection-blueprints/'.FloorPlanDirectory::COLLECTION;
+    }
+
+    /**
+     * Point a floor plan's `plan` field at the asset container the host names
+     * in `aether-campus-wayfinding.floor_plans.container`, when it names one.
+     *
+     * @param  EntryBlueprintFound  $event  The blueprint an entry has found.
+     */
+    public static function useFloorPlanContainer(EntryBlueprintFound $event): void
+    {
+        // Leave every other blueprint, and a host that names no container, as they are
+        $blueprint = $event->blueprint;
+        $container = config('aether-campus-wayfinding.floor_plans.container');
+        if (! $blueprint instanceof BlueprintObject || $blueprint->namespace() !== 'collections.'.FloorPlanDirectory::COLLECTION || ! is_string($container) || trim($container) === '') {
+            return;
+        }
+
+        $blueprint->ensureFieldHasConfig('plan', ['container' => trim($container)]);
     }
 
     /**

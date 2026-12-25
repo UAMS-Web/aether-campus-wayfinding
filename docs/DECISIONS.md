@@ -125,3 +125,13 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 **Rejected.** A, a collection in this add-on with one entry per segment: the Control Panel cannot draw a line, so every coordinate would be typed by hand. C, separate node and edge collections: the most explicit, and the heaviest to keep consistent. Accepted cost of the choice: the walkways are not edited field by field in the Control Panel.
 
 **Companion.** `UAMS-Web/aether-campus-wayfinding#12`.
+
+## 2026-12-24: Floor plans are add-on pages at fixed addresses, from uploaded GeoJSON files (#14)
+
+**Decision.** A building's floor plans are a page the add-on serves through `Route::statamic()` in the site's layout, at `/campus/buildings/{building}` and `/campus/buildings/{building}/floors/{floor}` (the prefix is configurable), rendered by a `{{ campus_floor_plans }}` tag that templates can also use (option A). A floor's plan is a `.geojson` file in an `assets` field, in the asset container the host names in `floor_plans.container`, and is drawn on the page as an inline SVG (option A).
+
+**Why.** A fixed address gives every building and floor a deep link that other pages and the QR start points (#15) can build without knowing which page an editor placed a block on. An uploaded file is the format the tracers already produce (#10), keeps the site's plan data out of this repository, and can be replaced by a facilities export later without changing the add-on. Drawing the plan as SVG on the server keeps floor plans static, as Phase 1 asks, with no map library and no tiles.
+
+**Rejected.** B, a block editors place on a page: each site would choose its own address, so deep links could not be built by rule, and a building could end up with two pages or none. B, the GeoJSON pasted into a code field: editors would handle raw JSON in the Control Panel, and large plans would sit in the entry's content file.
+
+**Companion.** `UAMS-Web/aether-campus-wayfinding#14`.

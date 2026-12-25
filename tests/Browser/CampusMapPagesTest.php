@@ -127,6 +127,28 @@ it('writes the campus map pages the browser tests open', function (): void {
         ->and(File::get($pages.'/route-list.html'))->toContain('data-campus-map-route')->not->toContain('data-style-url');
 });
 
+it('writes the floor plan pages the browser tests open', function (): void {
+    $pages = dirname(__DIR__, 2).'/storage/browser-pages';
+
+    // Serve each of Central Building's floor pages as the add-on's route renders it, at its own address
+    URL::forceRootUrl(BROWSER_ORIGIN);
+    seedFloors();
+    $written = [];
+    foreach (['basement', 'level-1', 'level-2', 'level-9'] as $floor) {
+        $address = "campus/buildings/building-1/floors/{$floor}";
+        $html = $this->get('/'.$address)->assertOk()->getContent();
+        File::ensureDirectoryExists($pages.'/'.$address);
+        File::put($pages.'/'.$address.'/index.html', is_string($html) ? $html : '');
+        $written[] = $pages.'/'.$address.'/index.html';
+    }
+
+    // Expect each page to hold the view and the built switcher it loads
+    foreach ($written as $file) {
+        expect(File::get($file))->toContain('data-floor-plans-link')->toContain(BROWSER_ORIGIN.'/vendor/aether-campus-wayfinding/frontend/floor-plans.js?v=');
+    }
+    expect($pages.'/vendor/aether-campus-wayfinding/frontend/floor-plans.js')->toBeFile();
+});
+
 it('writes the place directory pages the browser tests open', function (): void {
     $pages = dirname(__DIR__, 2).'/storage/browser-pages';
     URL::forceRootUrl(BROWSER_ORIGIN);

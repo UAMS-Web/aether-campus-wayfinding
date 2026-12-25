@@ -186,8 +186,9 @@ final readonly class PlaceDirectory
      */
     private function pointOfInterest(Entry $entry, ?array $term): Place
     {
-        // Read the coordinate the campus add-on resolves
+        // Read the coordinate the campus add-on resolves, and whether it is the place's own
         $point = self::point($entry->getComputed('resolved_coordinate'));
+        $own = $point !== null && self::point($entry->get('map')) === $point;
 
         // Read the id, which keys the list item and the marker, and is the title of last resort
         $id = self::text($entry->id()) ?? '';
@@ -202,6 +203,8 @@ final readonly class PlaceDirectory
             lng: $point['lng'] ?? null,
             kind: self::BLUEPRINT,
             categorySlug: $term['slug'] ?? null,
+            building: self::reference($entry->get('building')),
+            ownCoordinate: $own,
             keywords: self::words($entry->get('search_keywords')),
         );
     }
@@ -313,6 +316,17 @@ final readonly class PlaceDirectory
         }
 
         return ['lat' => (float) $value['lat'], 'lng' => (float) $value['lng']];
+    }
+
+    /**
+     * The entry id an `entries` field with one item holds, stored as an id or a
+     * one-item list.
+     *
+     * @param  mixed  $value  The stored value.
+     */
+    public static function reference(mixed $value): ?string
+    {
+        return self::text(is_array($value) ? ($value[0] ?? null) : $value);
     }
 
     /**
