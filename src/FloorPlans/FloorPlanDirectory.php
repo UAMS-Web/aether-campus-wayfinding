@@ -77,13 +77,14 @@ final readonly class FloorPlanDirectory
             return null;
         }
         $id = self::id($entry);
+        $origin = PlaceDirectory::originId($id) ?? $id;
 
         // Read the building's points of interest and its floors
         $places = array_values(array_filter(
             $this->places->places([], [PlaceDirectory::BLUEPRINT]),
-            static fn (Place $place): bool => $place->building === $id,
+            static fn (Place $place): bool => $place->building === $origin,
         ));
-        $floors = $this->floors($id);
+        $floors = $this->floors($origin);
 
         // Give each floor the places whose floor label matches its own, and keep the rest apart
         $placed = [];
@@ -107,7 +108,7 @@ final readonly class FloorPlanDirectory
 
         return new BuildingFloors(
             id: $id,
-            title: self::text($entry->get('title')) ?? $id,
+            title: self::text($entry->value('title')) ?? $id,
             slug: self::text($entry->slug()) ?? $id,
             floors: $floors,
             current: $current,
@@ -130,7 +131,7 @@ final readonly class FloorPlanDirectory
         }
 
         // Look the key up as an id, then as a slug in the facilities collection
-        $candidates = [Entries::find($key)];
+        $candidates = [Entries::find(PlaceDirectory::onThisSite($key))];
         foreach (Entries::whereCollection(PlaceDirectory::COLLECTION) as $entry) {
             if ($entry instanceof Entry && $entry->slug() === $key) {
                 $candidates[] = $entry;
@@ -149,7 +150,7 @@ final readonly class FloorPlanDirectory
      * A building's floors from the floor plans collection, in switcher order:
      * by `order`, then by label, then by id.
      *
-     * @param  string  $building  The building's entry id.
+     * @param  string  $building  The building's origin entry id.
      * @return list<FloorPlan> The floors, without their places.
      */
     private function floors(string $building): array
@@ -162,14 +163,14 @@ final readonly class FloorPlanDirectory
         // Keep this site's live floor plans of the building
         $entries = [];
         foreach (Entries::whereCollection(self::COLLECTION) as $entry) {
-            if ($entry instanceof Entry && self::live($entry) && PlaceDirectory::reference($entry->get('building')) === $building) {
+            if ($entry instanceof Entry && self::live($entry) && PlaceDirectory::originId(PlaceDirectory::reference($entry->value('building'))) === $building) {
                 $entries[] = $entry;
             }
         }
 
         // Sort by order, then by label as a person reads it, then by id so the order is stable
         usort($entries, static fn (Entry $a, Entry $b): int => self::order($a) <=> self::order($b)
-            ?: strnatcasecmp(self::text($a->get('title')) ?? '', self::text($b->get('title')) ?? '')
+            ?: strnatcasecmp(self::text($a->value('title')) ?? '', self::text($b->value('title')) ?? '')
             ?: strcmp(self::id($a), self::id($b)));
 
         // Build each floor, giving each its own slug
@@ -177,7 +178,7 @@ final readonly class FloorPlanDirectory
         $slugs = [];
         foreach ($entries as $entry) {
             $id = self::id($entry);
-            $label = self::text($entry->get('title')) ?? $id;
+            $label = self::text($entry->value('title')) ?? $id;
             $base = Str::slug($label) !== '' ? Str::slug($label) : Str::slug($id);
             $slug = $base;
             for ($n = 2; isset($slugs[$slug]); $n++) {
@@ -203,7 +204,7 @@ final readonly class FloorPlanDirectory
     private function drawing(Entry $entry): array
     {
         // A floor without a plan file is shown as text
-        $stored = $entry->get('plan');
+        $stored = $entry->value('plan');
         if (in_array($stored, [null, '', []], true)) {
             return [null, false];
         }
@@ -269,7 +270,7 @@ final readonly class FloorPlanDirectory
      */
     private function description(Entry $entry): string
     {
-        $description = self::text($entry->get('description'));
+        $description = self::text($entry->value('description'));
         if ($description === null) {
             Log::warning('Campus wayfinding: a floor plan has no text description, so its floor is shown without one.', ['floor_plan' => $entry->id()]);
         }
@@ -321,7 +322,7 @@ final readonly class FloorPlanDirectory
      */
     private static function order(Entry $entry): int
     {
-        $order = $entry->get('order');
+        $order = $entry->value('order');
 
         return is_numeric($order) ? (int) $order : 0;
     }
