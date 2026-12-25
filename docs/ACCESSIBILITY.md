@@ -85,7 +85,7 @@ Turn on the operating system's reduce-motion setting.
 
 ### 4. Target size
 
-With a pointer, and on a phone, expect every control to be at least 24 by 24 CSS pixels, or spaced so that a 24-pixel circle centered on it touches no other target. The browser pages were measured for this on 2026-12-25 (#82 records the two that fail). A host's theme can change the result, so measure there too.
+With a pointer, and on a phone, expect every control to be at least 24 by 24 CSS pixels, or spaced so that a 24-pixel circle centered on it touches no other target. The browser pages were measured for this on 2026-12-25, and the two that failed were fixed (#82). A host's theme can change the result, so measure there too.
 
 ### 5. Text spacing
 
