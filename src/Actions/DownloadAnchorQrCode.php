@@ -7,6 +7,7 @@ namespace UAMSWeb\Aether\CampusWayfinding\Actions;
 use Illuminate\Http\Response;
 use Statamic\Actions\Action;
 use Statamic\Entries\Entry;
+use Statamic\Sites\Site as SiteObject;
 use UAMSWeb\Aether\CampusWayfinding\Anchors\AnchorDirectory;
 use UAMSWeb\Aether\CampusWayfinding\Anchors\AnchorPage;
 use UAMSWeb\Aether\CampusWayfinding\Anchors\QrCode;
@@ -120,7 +121,8 @@ final class DownloadAnchorQrCode extends Action
             break;
         }
         $code = $entry instanceof Entry ? self::code($entry) : null;
-        $url = $code === null ? null : AnchorPage::url($code);
+        $site = $entry instanceof Entry ? $entry->site() : null;
+        $url = $code === null ? null : AnchorPage::url($code, $site instanceof SiteObject ? $site : null);
         if (! $entry instanceof Entry || $code === null || $url === null) {
             return false;
         }

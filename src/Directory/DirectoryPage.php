@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace UAMSWeb\Aether\CampusWayfinding\Directory;
 
 use Illuminate\Support\Facades\Route;
+use UAMSWeb\Aether\CampusWayfinding\Http\SitePath;
 use UAMSWeb\Aether\CampusWayfinding\Places\PlaceDirectory;
 
 /**
@@ -86,6 +87,6 @@ final class DirectoryPage
             return null;
         }
 
-        return route($name, $place === null ? [] : ['place' => $place], false);
+        return SitePath::prefixed(route($name, $place === null ? [] : ['place' => $place], false));
     }
 }
