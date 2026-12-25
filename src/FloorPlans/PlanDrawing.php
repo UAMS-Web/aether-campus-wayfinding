@@ -240,20 +240,19 @@ final readonly class PlanDrawing
     private static function project(array $features): self
     {
         // Find the plan's extent
-        $longitudes = [];
-        $latitudes = [];
+        $bounds = ['west' => INF, 'south' => INF, 'east' => -INF, 'north' => -INF];
         foreach ($features as $feature) {
             foreach ($feature['parts'] as $part) {
                 foreach ($part as [$lng, $lat]) {
-                    $longitudes[] = $lng;
-                    $latitudes[] = $lat;
+                    $bounds = [
+                        'west' => min($bounds['west'], $lng),
+                        'south' => min($bounds['south'], $lat),
+                        'east' => max($bounds['east'], $lng),
+                        'north' => max($bounds['north'], $lat),
+                    ];
                 }
             }
         }
-        if ($longitudes === [] || $latitudes === []) {
-            throw new InvalidPlanData('The plan file has no points to draw.');
-        }
-        $bounds = ['west' => min($longitudes), 'south' => min($latitudes), 'east' => max($longitudes), 'north' => max($latitudes)];
 
         // Refuse a plan with no width or no height, which has no shape to draw
         if ($bounds['east'] <= $bounds['west'] || $bounds['north'] <= $bounds['south']) {

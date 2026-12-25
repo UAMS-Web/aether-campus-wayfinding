@@ -14,6 +14,7 @@ use Statamic\Facades\Entry;
 use Statamic\Fields\Blueprint as BlueprintObject;
 use Statamic\Fields\Field;
 use Statamic\Fields\Fields;
+use Statamic\Fields\Validator;
 use UAMSWeb\Aether\CampusWayfinding\Tags\CampusFloorPlans;
 
 /*
@@ -201,7 +202,11 @@ function floorPlanErrors(array $values): array
         if (! $fields instanceof Fields) {
             throw new LogicException('Statamic filled the fields as another class.');
         }
-        $fields->validator()->validate();
+        $validator = $fields->validator();
+        if (! $validator instanceof Validator) {
+            throw new LogicException('Statamic made a validator of another class.');
+        }
+        $validator->validate();
     } catch (ValidationException $validationException) {
         /** @var array<string, list<string>> $errors */
         $errors = $validationException->errors();
