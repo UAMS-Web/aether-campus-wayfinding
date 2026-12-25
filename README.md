@@ -30,6 +30,19 @@ Statamic discovers the service provider through `extra.laravel.providers` in `co
 php artisan vendor:publish --tag=aether-campus-wayfinding-config
 ```
 
+## Place directory
+
+The add-on serves a searchable list of every place the directory holds at `/campus/directory`, A to Z, and a page for each place at `/campus/directory/{id}`. Both render in the site's layout, through `Route::statamic()`.
+
+- Search finds places whose name or search keywords hold every word typed, in any order, ignoring case and accents. The category filter offers each point of interest category and each kind of facility. Both are one plain GET form (`?q=…&category=…`), so they work without JavaScript, and a search's address can be shared.
+- With JavaScript, a search replaces the results in place, keeps the address in step for the back button, and announces the new count ("2 places found.") in a status region. A search that cannot be fetched loads the page as it would without JavaScript.
+- A place's page gives its description, category, building (linked to the building's own page), floor, address and parking where they apply, its accessibility notes, and each step-free entrance of its building with the entrance's arrival description. A place with no coordinate is listed and has a page, which says it is not yet on the campus map. A draft or unknown place is a 404.
+- `{{ campus_directory }}` renders the same list on any page. `categories` limits it to those category slugs (a list, or `|`-separated), `heading` sets its heading (default "Campus directory"), and `heading_level` (1 to 4, default 2) sets the level it starts at. `{{ campus_directory:place :id="…" }}` renders one place.
+
+| Key | Environment variable | Default | What it does |
+| --- | --- | --- | --- |
+| `directory.url` | `AETHER_CAMPUS_WAYFINDING_DIRECTORY_PAGES_URL` | `campus/directory` | The path the directory's pages are served under. Set it empty to turn the pages off; the tag still lists places, without links. |
+
 ## Campus map block
 
 The **Campus Map** block appears in the page builder's Interactive group. Its fields:
@@ -72,11 +85,37 @@ When the site has walkways (`routing.paths`, see the [route endpoint](#route-end
 - "Start from the place nearest me" asks the browser for the visitor's position only when pressed, and sets "From" to the nearest place with a point. The position stays in the page; only the chosen place's id is sent.
 - Without JavaScript the form is hidden, since it needs the script to ask for a route.
 
+## Places endpoint
+
+`GET /!/aether-campus-wayfinding/places` lists every place the directory lists, in its order, so a client can offer a start and a destination without reading the Campus Map block. It takes no parameters, and leaves out drafts and scheduled or expired entries, as the directory does. Each `id` is one the route endpoint takes as `from` and `to`.
+
+```json
+{
+    "version": 1,
+    "status": "ok",
+    "places": [
+        {
+            "id": "a1b2c3",
+            "title": "Pharmacy",
+            "kind": "point_of_interest",
+            "category": {"slug": "services", "title": "Patient services"},
+            "floor": "Level 1",
+            "lat": 10.051,
+            "lng": -20.021
+        }
+    ]
+}
+```
+
+`kind` is the entry's blueprint handle (`building`, `point_of_interest` and the other facility blueprints). `category` is a point of interest's category term, or a facility's blueprint, and `null` when a place has neither. `floor`, `lat` and `lng` are `null` when the place has none. A site with no places answers an empty list. The endpoint has a rate limit of its own, of `routing.rate_limit` requests a minute from one address, and answers `429` with `reason: rate_limited` past it, like the route endpoint.
+
 ## Route endpoint
 
 `GET /!/aether-campus-wayfinding/route?from=<id>&to=<id>&step_free=1` plans a walking route between two places the directory lists, named by their entry ids. It never takes a free coordinate. A building is reached at an entrance from `uams-web/aether-campus`: a step-free one when `step_free` is on and the building has one, and its main one otherwise, with a note saying so when a step-free one was wanted.
 
 A route answers `200` with `status: ok` and the route: its two ends, its line as GeoJSON, its distance in meters, its estimated time in seconds, a one-line summary, its steps and any notes. A step-free route never follows a walkway marked as having steps.
+
+Each step has an `instruction`, the `meters` it covers and a `coordinate`: the index in `geometry.coordinates` of the point where the step begins. The first step begins at the line's first point and the last (the arrival) at its last, so a client that knows where a person is on the line can tell which step they are on.
 
 The steps never depend on the map or on color. The first says where to start; each next one gives the turn in words with a compass heading ("Turn left onto Garden Path, heading west, for 120 m."), says when the stretch has steps and what its `surface` and `slope` are, and names the nearest listed point of interest within 30 m of the stretch with the side it is on ("Pass Cafe 10 on your right."). A new step begins where the walkway changes, and at a junction where the way turns by 20 degrees or more or another way leaves within 45 degrees of straight ahead, so every choice is said. A walkway that bends 60 degrees or more from the heading its step set off on starts a new step with the new heading ("Follow Riverside Path as it bends right, heading east, for 380 m."), while a gentle curve drawn with many short legs stays one step. A walk of 5 m or more between a place and the walkways is a step of its own, with its heading ("Walk 40 m north to Main Walk."). The last step names the destination and adds its entrance's arrival description. When a route has steps, a note says so. Anything else answers with `status: failed`, a `reason`, a `message` a person can read, and the `directory_url`:
 
@@ -85,11 +124,14 @@ The steps never depend on the map or on color. The first says where to start; ea
 | `invalid_request` | 422 | `from` or `to` is missing. |
 | `unknown_place` | 422 | An id is not a listed place. |
 | `same_place` | 422 | `from` and `to` are one place. |
+| `same_point` | 422 | `from` and `to` are different places at the same point on the map, such as a building's entrance and a place inside it with no point of its own. |
 | `no_coordinate` | 422 | A place has no point on the map. |
 | `no_route` | 404 | No walkway connects the two places. |
 | `no_step_free_route` | 404 | Walkways connect them, but every way has steps. |
 | `unavailable` | 503 | No path file is set, or it cannot be read; a file that cannot be read is logged as an error naming the fault. |
 | `rate_limited` | 429 | One address asked for too many routes in a minute. |
+
+Every answer, success or failure and the `429` included, carries `version`, the version of this contract (now `1`), so an installed app can tell which shape a site serves. The places endpoint's answers carry the same version, and the same rule raises it for a change to either endpoint. The version is raised only by a change an existing client could misread: a field or a reason removed or renamed, a field's type or meaning changed, or a reason's status changed. It is not raised by a new field, a new reason, or new wording in `message`, `summary`, `notes` or the steps, so a client ignores fields it does not know and shows the `message` of a reason it does not know.
 
 The walkways come from a GeoJSON file the site provides: a `FeatureCollection` of `LineString` or `MultiLineString` features, one per walkway, drawn so that walkways meet at shared points. Each may have a `name`, which the steps use, `steps: true` for a walkway with steps, a `surface` and a `slope` in words (such as `brick` or `steep`), which the steps mention, and `closed: true` to leave it out of every route. A place joins the walkways at a point of a walkway (a vertex), never partway along a straight stretch, so draw a point within `routing.snap_distance` of every place and entrance a walkway serves. The file is parsed once per change and kept in the application cache.
 
@@ -100,7 +142,7 @@ The rate limit counts requests by the visitor's address as Laravel reads it. Beh
 | `routing.paths` | `AETHER_CAMPUS_WAYFINDING_ROUTING_PATHS` | unset | The walkways file, absolute or relative to the application. Unset, every request answers `unavailable`. |
 | `routing.snap_distance` | `AETHER_CAMPUS_WAYFINDING_ROUTING_SNAP_DISTANCE` | `75` | How far, in meters, a place may be from the nearest walkway point and still be routed from it. |
 | `routing.walking_speed` | `AETHER_CAMPUS_WAYFINDING_ROUTING_WALKING_SPEED` | `1.2` | The walking speed, in meters a second, behind the estimated time. |
-| `routing.rate_limit` | `AETHER_CAMPUS_WAYFINDING_ROUTING_RATE_LIMIT` | `30` | Route requests one address may make a minute. |
+| `routing.rate_limit` | `AETHER_CAMPUS_WAYFINDING_ROUTING_RATE_LIMIT` | `30` | Route requests one address may make a minute, and, counted apart, requests to the places endpoint. |
 | `routing.directory_url` | `AETHER_CAMPUS_WAYFINDING_DIRECTORY_URL` | unset | The place directory's page, which a failed route links to. |
 
 ## License

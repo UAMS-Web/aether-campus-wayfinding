@@ -1,0 +1,63 @@
+/* The place directory (UAMS-Web/aether-campus-wayfinding#7). It takes the site's type and colors,
+   and adds only the layout and a focus outline that never relies on color alone. */
+
+.campus-directory__form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    align-items: flex-end;
+    margin-block: 1rem;
+}
+
+.campus-directory__field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.campus-directory__field input,
+.campus-directory__field select,
+.campus-directory__actions button {
+    min-height: 2.75rem;
+    font: inherit;
+}
+
+.campus-directory__actions {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+}
+
+.campus-directory :focus-visible,
+.campus-directory-place :focus-visible {
+    outline: 3px solid currentcolor;
+    outline-offset: 2px;
+}
+
+.campus-directory__list {
+    list-style: none;
+    padding: 0;
+}
+
+.campus-directory__place {
+    padding-block: 0.75rem;
+    border-block-end: 1px solid currentcolor;
+}
+
+.campus-directory__title,
+.campus-directory__details,
+.campus-directory__description {
+    margin: 0.25rem 0;
+}
+
+.campus-directory[aria-busy='true'] [data-campus-directory-results] {
+    opacity: 0.6;
+}
+
+.campus-directory-place__facts dt {
+    font-weight: bold;
+}
+
+.campus-directory-place__facts dd {
+    margin: 0 0 0.5rem;
+}

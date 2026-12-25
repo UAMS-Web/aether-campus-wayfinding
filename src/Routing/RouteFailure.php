@@ -26,6 +26,13 @@ final readonly class RouteFailure
     public const string SAME_PLACE = 'same_place';
 
     /**
+     * The start and the destination are different places at the same point on
+     * the map, such as a building's entrance and a place inside it that has no
+     * point of its own, so there is no way to walk between them.
+     */
+    public const string SAME_POINT = 'same_point';
+
+    /**
      * The start or the destination has no point on the map.
      */
     public const string NO_COORDINATE = 'no_coordinate';

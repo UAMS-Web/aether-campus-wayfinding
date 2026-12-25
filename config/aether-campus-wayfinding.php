@@ -52,7 +52,7 @@ return [
     | `snap_distance` is how far, in meters, a place may be from the nearest
     | walkway point and still be routed from it. `walking_speed`, in meters a
     | second, sets the estimated time. `rate_limit` is how many route requests one
-    | address may make a minute. `directory_url` is the place directory's page,
+    | address may make a minute, and, counted apart, how many place lists. `directory_url` is the place directory's page,
     | which a failed route links to; left unset, no link is given.
     */
     'routing' => [
@@ -64,8 +64,13 @@ return [
     ],
 
     /*
-    | The searchable place directory. Filled in by the slice that adds it.
+    | The searchable place directory. `url` is the path its pages are served
+    | under: the list at `/campus/directory` and each place at
+    | `/campus/directory/{id}` by default. Set it empty to turn the pages off;
+    | the `{{ campus_directory }}` tag still works.
     */
-    'directory' => [],
+    'directory' => [
+        'url' => env('AETHER_CAMPUS_WAYFINDING_DIRECTORY_PAGES_URL', 'campus/directory'),
+    ],
 
 ];

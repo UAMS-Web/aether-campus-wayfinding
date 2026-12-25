@@ -14,7 +14,9 @@ it('returns the shortest route between two places, with its line, distance, time
 
     $response = requestRoute($this, ['from' => 'poi-cafe', 'to' => 'poi-pharmacy'])->assertOk();
 
-    expect($response->json('status'))->toBe('ok')
+    expect($response->json('version'))->toBe(1)
+        ->and($response->json('status'))->toBe('ok')
+        ->and(array_keys((array) $response->json()))->toBe(['version', 'status', 'route'])
         ->and($response->json('route.from'))->toMatchArray(['id' => 'poi-cafe', 'title' => 'Cafe 10'])
         ->and($response->json('route.geometry'))->toBe(['type' => 'LineString', 'coordinates' => [[-20.022, 10.052], [-20.021, 10.051]]])
         ->and($response->json('route.distance'))->toBe(156)
@@ -25,7 +27,26 @@ it('returns the shortest route between two places, with its line, distance, time
             'Head south-east along Stair Walk for 156 m. This part has steps.',
             'Arrive at Pharmacy.',
         ])
+        ->and(stepField($response, 'coordinate'))->toBe([0, 0, 1])
         ->and($response->json('route.notes'))->toBe(['This route has steps; the steps below say where.']);
+});
+
+it('says where on the line each step begins, from the walk to the walkways to the arrival', function (): void {
+    seedRoutes();
+
+    $response = requestRoute($this, ['from' => 'building-5', 'to' => 'poi-tower'])->assertOk();
+    $line = $response->json('route.geometry.coordinates');
+
+    expect($line)->toBe([[-20.0211, 10.0511], [-20.021, 10.051], [-20.022, 10.052], [-20.023, 10.053]])
+        ->and(instructions($response))->toBe([
+            'Start at Annex, Front door.',
+            'Walk 16 m south-east to Stair Walk.',
+            'Head north-west along Stair Walk for 156 m. This part has steps. Pass Cafe 10.',
+            'Continue straight onto Tower Stairs, heading north-west, for 156 m. This part has steps.',
+            'Arrive at Bell Tower.',
+        ])
+        ->and(stepField($response, 'coordinate'))->toBe([0, 0, 1, 2, 3])
+        ->and(stepField($response, 'meters'))->toBe([0, 16, 156, 156, 0]);
 });
 
 it('avoids every walkway with steps when the route must be step-free', function (): void {

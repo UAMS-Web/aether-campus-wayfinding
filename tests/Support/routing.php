@@ -113,3 +113,17 @@ function instructions(TestResponse $response): array
 
     return is_array($steps) ? array_values(array_filter(array_column($steps, 'instruction'), is_string(...))) : [];
 }
+
+/**
+ * One field of a route's steps, in order.
+ *
+ * @param  TestResponse<JsonResponse>  $response  The endpoint's response.
+ * @param  string  $field  The field, such as `coordinate` or `meters`.
+ * @return list<mixed> The values.
+ */
+function stepField(TestResponse $response, string $field): array
+{
+    $steps = $response->json('route.steps');
+
+    return is_array($steps) ? array_column(array_filter($steps, is_array(...)), $field) : [];
+}
