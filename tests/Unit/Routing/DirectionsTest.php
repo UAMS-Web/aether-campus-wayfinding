@@ -204,7 +204,28 @@ it('gives the walks to and from the walkways their own steps, with a heading, wh
 it('counts a short walk to or from the walkways in the first or last stretch', function (): void {
     $steps = Directions::steps(new RouteEnd('a', 'Library', 10.0, 20.0), new RouteEnd('b', 'Clinic', 10.001, 20.0), [leg([10.0, 20.0], [10.001, 20.0])], 4.9, 4.9, []);
 
-    expect(array_column($steps, 'instruction'))->toBe(['Start at Library.', 'Head north for 121 m.', 'Arrive at Clinic.']);
+    expect(array_column($steps, 'instruction'))->toBe(['Start at Library.', 'Head north for 121 m.', 'Arrive at Clinic.'])
+        ->and(array_column($steps, 'coordinate'))->toBe([0, 0, 3]);
+});
+
+it('says where on the line each step begins: the walk to the walkways, a bend, the walk from them and the arrival', function (): void {
+    $start = new RouteEnd('a', 'Library', 9.9995, 20.0);
+    $destination = new RouteEnd('b', 'Clinic', 10.0015, 20.001);
+    $legs = [
+        leg([10.0, 20.0], [10.001, 20.0], ['name' => 'North Walk']),
+        leg([10.001, 20.0], [10.001, 20.001], ['name' => 'North Walk']),
+    ];
+
+    $steps = Directions::steps($start, $destination, $legs, Geo::meters(9.9995, 20.0, 10.0, 20.0), Geo::meters(10.001, 20.001, 10.0015, 20.001), []);
+
+    expect($steps)->toBe([
+        ['instruction' => 'Start at Library.', 'meters' => 0, 'coordinate' => 0],
+        ['instruction' => 'Walk 56 m north to North Walk.', 'meters' => 56, 'coordinate' => 0],
+        ['instruction' => 'Head north along North Walk for 111 m.', 'meters' => 111, 'coordinate' => 1],
+        ['instruction' => 'Follow North Walk as it bends right, heading east, for 109 m.', 'meters' => 109, 'coordinate' => 2],
+        ['instruction' => 'Walk 56 m north to Clinic.', 'meters' => 56, 'coordinate' => 3],
+        ['instruction' => 'Arrive at Clinic.', 'meters' => 0, 'coordinate' => 4],
+    ]);
 });
 
 it('says which stretches have steps, and their surface and slope', function (): void {
@@ -268,14 +289,19 @@ it('gives a route with no places of interest nearby, or none at all, no landmark
         ->and(directions($legs))->toBe(['Start at Library.', 'Head north for 111 m.', 'Arrive at Clinic, West door.']);
 });
 
-it('walks straight to the destination, with its heading, when the route follows no walkway', function (): void {
+it('walks straight to the destination, with its heading, when the route follows no walkway, and says no walk of 0 m', function (): void {
     $steps = Directions::steps(new RouteEnd('a', 'Library', 10.0, 20.0), new RouteEnd('b', 'Clinic', 10.0001, 20.0), [], 6.2, 4.9, []);
     $here = Directions::steps(new RouteEnd('a', 'Library', 10.0, 20.0), new RouteEnd('b', 'Clinic', 10.0, 20.0), [], 0.0, 0.0, []);
+    $near = Directions::steps(new RouteEnd('a', 'Library', 10.0, 20.0), new RouteEnd('b', 'Clinic', 10.000002, 20.0), [], 0.1, 0.1, []);
 
     expect($steps)->toBe([
-        ['instruction' => 'Start at Library.', 'meters' => 0],
-        ['instruction' => 'Walk 11 m north.', 'meters' => 11],
-        ['instruction' => 'Arrive at Clinic.', 'meters' => 0],
+        ['instruction' => 'Start at Library.', 'meters' => 0, 'coordinate' => 0],
+        ['instruction' => 'Walk 11 m north.', 'meters' => 11, 'coordinate' => 0],
+        ['instruction' => 'Arrive at Clinic.', 'meters' => 0, 'coordinate' => 2],
     ])
-        ->and($here[1])->toBe(['instruction' => 'Walk 0 m.', 'meters' => 0]);
+        ->and($here)->toBe([
+            ['instruction' => 'Start at Library.', 'meters' => 0, 'coordinate' => 0],
+            ['instruction' => 'Arrive at Clinic.', 'meters' => 0, 'coordinate' => 2],
+        ])
+        ->and(array_column($near, 'instruction'))->toBe(['Start at Library.', 'Arrive at Clinic.']);
 });

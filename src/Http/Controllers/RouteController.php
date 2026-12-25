@@ -30,6 +30,7 @@ final class RouteController
         RouteFailure::INVALID_REQUEST => 422,
         RouteFailure::UNKNOWN_PLACE => 422,
         RouteFailure::SAME_PLACE => 422,
+        RouteFailure::SAME_POINT => 422,
         RouteFailure::NO_COORDINATE => 422,
         RouteFailure::NO_ROUTE => 404,
         RouteFailure::NO_STEP_FREE_ROUTE => 404,
