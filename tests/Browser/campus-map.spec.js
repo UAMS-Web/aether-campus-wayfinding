@@ -90,6 +90,37 @@ test.describe('with the map', () => {
     })
 })
 
+test('moves the map in each direction with single clicks, without dragging', async ({ page }) => {
+    await page.goto('/map.html')
+    const marker = page.getByRole('button', { name: 'Cafe 10, Food', exact: true })
+    await expect(block(page).locator('.campus-map__marker[tabindex="0"]')).toHaveCount(MARKERS.length)
+
+    // Where the marker is once the map has stopped moving
+    const settled = async () => {
+        let last = null
+        for (;;) {
+            const box = await marker.boundingBox()
+            if (last && box.x === last.x && box.y === last.y) {
+                return box
+            }
+            last = box
+            await page.waitForTimeout(300)
+        }
+    }
+
+    // Each button moves the view one step that way, so the marker moves the other way on screen
+    for (const [name, dx, dy] of [['Move map east', -1, 0], ['Move map west', 1, 0], ['Move map south', 0, -1], ['Move map north', 0, 1]]) {
+        const before = await settled()
+        await page.getByRole('button', { name, exact: true }).click()
+        await expect
+            .poll(async () => {
+                const after = await marker.boundingBox()
+                return [Math.sign(Math.round((after.x - before.x) / 60)), Math.sign(Math.round((after.y - before.y) / 60))]
+            })
+            .toEqual([dx, dy])
+    }
+})
+
 test.describe('from the keyboard', () => {
     test('reaches every control in order, and leaves the block both ways', async ({ page }) => {
         await page.goto('/map.html')
