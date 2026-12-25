@@ -18,7 +18,6 @@ uses(PreventsSavingStacheItemsToDisk::class);
  *
  * @command  vendor/bin/pest tests/Integration/FloorPlanRulesTest.php
  */
-
 it('refuses a floor plan without its text description', function (): void {
     seedFloors();
 

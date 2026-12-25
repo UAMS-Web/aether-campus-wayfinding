@@ -20,7 +20,6 @@ uses(PreventsSavingStacheItemsToDisk::class);
  *
  * @command  vendor/bin/pest tests/Integration/FloorPlansTest.php
  */
-
 it('orders a building\'s floors by their order, leaving out drafts and other buildings\' floors', function (): void {
     seedFloors();
 

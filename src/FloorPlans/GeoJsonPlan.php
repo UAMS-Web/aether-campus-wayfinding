@@ -6,8 +6,8 @@ namespace UAMSWeb\Aether\CampusWayfinding\FloorPlans;
 
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
-use Statamic\Assets\Asset as AssetObject;
 use League\Flysystem\FilesystemException;
+use Statamic\Assets\Asset as AssetObject;
 use Statamic\Facades\Asset;
 
 /**

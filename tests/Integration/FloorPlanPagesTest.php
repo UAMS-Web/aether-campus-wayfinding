@@ -16,7 +16,6 @@ uses(PreventsSavingStacheItemsToDisk::class);
  *
  * @command  vendor/bin/pest tests/Integration/FloorPlanPagesTest.php
  */
-
 it('opens the floor a deep link names, in the site\'s layout', function (): void {
     seedFloors();
 
