@@ -41,6 +41,7 @@ it('refuses two places at one walkway point, and still routes from another entra
     saveFacility('poi-lobby', 'point_of_interest', ['title' => 'Lobby Desk', 'map' => ['lat' => 10.0501, 'lng' => -20.0201]]);
 
     requestRoute($this, ['from' => 'building-1', 'to' => 'poi-lobby'])->assertStatus(422)->assertExactJson([
+        'version' => 1,
         'status' => 'failed',
         'reason' => 'same_point',
         'message' => 'Central Building, Main door and Lobby Desk are at the same point on the map, so there is no route to walk between them.',
