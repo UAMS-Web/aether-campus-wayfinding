@@ -20,8 +20,41 @@ uses(PreventsSavingStacheItemsToDisk::class);
  * @command  vendor/bin/pest --testsuite=Browser
  */
 
+/**
+ * The port Playwright serves the pages on, recorded in `storage/browser-port` for
+ * `playwright.config.js`. Each working copy gets its own, so two can run at once:
+ * `BROWSER_TEST_PORT` when set, else the one recorded before, else a free one.
+ */
+function browserPort(): int
+{
+    $record = dirname(__DIR__, 2).'/storage/browser-port';
+    $port = getenv('BROWSER_TEST_PORT') ?: (is_file($record) ? trim((string) file_get_contents($record)) : '');
+
+    // Ask the system for a free port when neither names one
+    if ($port === '') {
+        $socket = stream_socket_server('tcp://127.0.0.1:0');
+        $name = $socket === false ? false : stream_socket_get_name($socket, false);
+        $port = $name === false ? '' : substr((string) strrchr($name, ':'), 1);
+    }
+
+    if (! ctype_digit($port) || (int) $port < 1 || (int) $port > 65535) {
+        throw new RuntimeException("No usable port for the browser tests: '{$port}'. Set BROWSER_TEST_PORT, or delete storage/browser-port.");
+    }
+
+    // A fresh checkout has no storage directory yet
+    if (! is_dir(dirname($record))) {
+        mkdir(dirname($record), 0o755, true);
+    }
+
+    if (file_put_contents($record, $port) === false) {
+        throw new RuntimeException("Cannot record the browser tests' port in {$record}.");
+    }
+
+    return (int) $port;
+}
+
 /** The origin Playwright serves the pages from, which the tag's asset URLs must name. */
-const BROWSER_ORIGIN = 'http://127.0.0.1:8765';
+define('BROWSER_ORIGIN', 'http://127.0.0.1:'.browserPort());
 
 /**
  * Wrap a rendered block in a page, with a link before and after it so a
