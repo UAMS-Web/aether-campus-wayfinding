@@ -87,7 +87,7 @@ When the site has walkways (`routing.paths`, see the [route endpoint](#route-end
 
 ## Places endpoint
 
-`GET /!/aether-campus-wayfinding/places` lists every place the directory lists, in its order, so a client can offer a start and a destination without reading the Campus Map block. It takes no parameters, and leaves out drafts and scheduled or expired entries, as the directory does. Each `id` is one the route endpoint takes as `from` and `to`.
+`GET /!/aether-campus-wayfinding/places?site=<handle>` lists every place the directory lists, in its order, so a client can offer a start and a destination without reading the Campus Map block. Its one parameter, `site`, is the [route endpoint](#route-endpoint)'s: it names the site whose places are listed, and a site that is not configured is refused as `invalid_request`. It leaves out drafts and scheduled or expired entries, as the directory does. Each `id` is one the route endpoint takes as `from` and `to`.
 
 ```json
 {
