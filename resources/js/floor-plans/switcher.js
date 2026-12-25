@@ -38,3 +38,17 @@ export function floorAt(links, address, base) {
 export function switchesInPlace(event) {
     return !event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
 }
+
+/**
+ * The page's title for a new floor: the old floor's label, where the title starts with it, swapped
+ * for the new one, as the floor plan pages title themselves ("Level 1, Central Building floor
+ * plans"). A title that does not start with the old label is kept.
+ *
+ * @param {string} title The page's title.
+ * @param {string} from The label of the floor shown until now.
+ * @param {string} to The label of the floor now shown.
+ * @returns {string} The new title.
+ */
+export function retitled(title, from, to) {
+    return from !== '' && title.startsWith(`${from}, `) ? `${to}${title.slice(from.length)}` : title
+}

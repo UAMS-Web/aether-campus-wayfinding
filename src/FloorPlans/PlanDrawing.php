@@ -29,6 +29,12 @@ final readonly class PlanDrawing
     public const int MAX_BYTES = 5_000_000;
 
     /**
+     * The version of the cached form; raise it when the shapes change, so a
+     * drawing cached by an earlier version is drawn again.
+     */
+    public const int FORMAT = 1;
+
+    /**
      * The drawing's width in its own units; its height follows the plan's shape.
      */
     public const int WIDTH = 1000;
@@ -81,6 +87,33 @@ final readonly class PlanDrawing
         }
 
         return self::project($features);
+    }
+
+    /**
+     * The drawing as plain data, for the cache.
+     *
+     * @return array{format: int, shapes: list<array{kind: 'area'|'line', name: ?string, d: string}>, bounds: array{west: float, south: float, east: float, north: float}, height: float} The drawing.
+     */
+    public function toCache(): array
+    {
+        return ['format' => self::FORMAT, 'shapes' => $this->shapes, 'bounds' => $this->bounds, 'height' => $this->height];
+    }
+
+    /**
+     * A drawing from what `toCache()` gave, or null when the value is not one
+     * in this version's format.
+     *
+     * @param  mixed  $stored  The cached value.
+     */
+    public static function fromCache(mixed $stored): ?self
+    {
+        // Refuse anything not written by this version
+        if (! is_array($stored) || ($stored['format'] ?? null) !== self::FORMAT || ! is_array($stored['shapes'] ?? null) || ! is_array($stored['bounds'] ?? null) || ! is_float($stored['height'] ?? null)) {
+            return null;
+        }
+
+        /** @var array{shapes: list<array{kind: 'area'|'line', name: ?string, d: string}>, bounds: array{west: float, south: float, east: float, north: float}, height: float} $stored */
+        return new self($stored['shapes'], $stored['bounds'], $stored['height']);
     }
 
     /**
@@ -157,6 +190,9 @@ final readonly class PlanDrawing
         };
         if ($parts === null) {
             return null;
+        }
+        if ($parts === []) {
+            throw new InvalidPlanData("{$where} has no rings or lines to draw.");
         }
 
         return [

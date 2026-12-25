@@ -2,71 +2,24 @@
 
 declare(strict_types=1);
 
-use Illuminate\Routing\RouteCollection;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Validation\ValidationException;
-use Statamic\Facades\Blueprint;
-use Statamic\Facades\Collection;
-use Statamic\Facades\Entry;
-use Statamic\Fields\Blueprint as BlueprintObject;
+use Statamic\Facades\AssetContainer;
+use Statamic\Facades\Blink;
 use Statamic\Testing\Concerns\PreventsSavingStacheItemsToDisk;
 use UAMSWeb\Aether\CampusWayfinding\FloorPlans\FloorPlanDirectory;
-use UAMSWeb\Aether\CampusWayfinding\FloorPlans\FloorPlanPage;
 use UAMSWeb\Aether\CampusWayfinding\Places\Place;
-use UAMSWeb\Aether\CampusWayfinding\Tags\CampusFloorPlans;
 
 uses(PreventsSavingStacheItemsToDisk::class);
 
 /**
- * A building's floor plans: the floors from the `floor_plans` collection in
- * switcher order, the places on each from the place directory, the pages that
- * deep-link each floor, and the rules a floor plan is saved under. Seeded by
- * `seedFloors()` (tests/Support/floors.php).
+ * A building's floors read from the `floor_plans` collection: their order and
+ * slugs, the places on each, the numbered markers, the drawn plan and what
+ * happens when a plan cannot be drawn. Seeded by `seedFloors()`
+ * (tests/Support/floors.php).
  *
  * @command  vendor/bin/pest tests/Integration/FloorPlansTest.php
  */
-
-/**
- * Render the tag with parameters.
- *
- * @param  array<string, mixed>  $parameters  The tag's parameters.
- * @return string The rendered HTML.
- */
-function renderFloorPlans(array $parameters): string
-{
-    $tag = new CampusFloorPlans;
-    $tag->setContext([]);
-    $tag->setParameters($parameters);
-
-    return $tag->index();
-}
-
-/**
- * Validate a floor plan's values against the blueprint the add-on serves.
- *
- * @param  array<string, mixed>  $values  The values, as the Control Panel submits them.
- * @return array<string, list<string>> The errors, by field; empty when the values pass.
- */
-function floorPlanErrors(array $values): array
-{
-    $blueprint = Collection::find('floor_plans')?->entryBlueprint('floor_plan');
-    expect($blueprint)->toBeInstanceOf(BlueprintObject::class);
-    if (! $blueprint instanceof BlueprintObject) {
-        return [];
-    }
-
-    try {
-        $blueprint->fields()->addValues($values)->validator()->validate();
-    } catch (ValidationException $validationException) {
-        /** @var array<string, list<string>> $errors */
-        $errors = $validationException->errors();
-
-        return $errors;
-    }
-
-    return [];
-}
 
 it('orders a building\'s floors by their order, leaving out drafts and other buildings\' floors', function (): void {
     seedFloors();
@@ -111,63 +64,6 @@ it('numbers on the plan only the places whose own point lies on it', function ()
         ->and($floors?->floors[0]->markers())->toBe([]);
 });
 
-it('opens the floor a deep link names, in the site\'s layout', function (): void {
-    seedFloors();
-
-    $html = $this->get('/campus/buildings/building-1/floors/level-2')->assertOk()->getContent();
-    $html = is_string($html) ? $html : '';
-
-    expect($html)->toContain('<title>Level 2, Central Building floor plans</title>')
-        ->toContain('<h1 id="floor-plans-')
-        ->toMatch('/<a href="\/campus\/buildings\/building-1\/floors\/level-2"[^>]*aria-current="page"[^>]*>Level 2<\/a>/')
-        ->and(floorSection($html, 'level-2'))->toMatch('/data-floor="level-2"\s*>/')
-        ->and(floorSection($html, 'level-1'))->toMatch('/data-floor="level-1"\s*hidden\s*>/')
-        ->and($html)
-        ->not->toContain('data-floor-plans-fallback')
-        ->and(floorPlaces($html, 'level-2'))->toBe(['Blood draw lab', 'Far kiosk'])
-        ->and(switcherFloors($html))->toBe(['Basement', 'Level 1', 'Level 2']);
-});
-
-it('opens a building\'s page on its first floor', function (): void {
-    seedFloors();
-
-    $this->get('/campus/buildings/building-1')
-        ->assertOk()
-        ->assertSee('<title>Basement, Central Building floor plans</title>', false)
-        ->assertSee('Loading dock and storage.')
-        ->assertDontSee('data-floor-plans-fallback', false);
-});
-
-it('falls back to the first floor for a floor the building does not have, and says so', function (): void {
-    seedFloors();
-
-    $html = $this->get('/campus/buildings/building-1/floors/level-9')->assertOk()->getContent();
-
-    expect($html)->toContain('<title>Basement, Central Building floor plans</title>')
-        ->toContain('That floor was not found, so the first floor is shown.')
-        ->toMatch('/<a href="\/campus\/buildings\/building-1\/floors\/basement"[^>]*aria-current="page"\s*>Basement<\/a>/');
-});
-
-it('answers an unknown building, or a place that is not a building, as not found', function (string $building): void {
-    seedFloors();
-
-    $this->get("/campus/buildings/{$building}")->assertNotFound();
-    $this->get("/campus/buildings/{$building}/floors/level-1")->assertNotFound();
-})->with(['no-such-building', 'poi-clinic']);
-
-it('says plans are not available for a building with none, and lists its places', function (): void {
-    seedFloors();
-
-    $html = $this->get('/campus/buildings/building-3')->assertOk()->getContent();
-    $html = is_string($html) ? $html : '';
-
-    expect($html)->toContain('<title>Outpatient Center floor plans</title>')
-        ->toContain('Floor plans are not available for this building. Its places are listed below.')
-        ->toContain('Check in here.')
-        ->not->toContain('data-floor-plans-link')
-        ->not->toContain('floor-plans.js');
-});
-
 it('draws a floor\'s plan with its rooms, corridors and numbered places', function (): void {
     seedFloors();
 
@@ -197,74 +93,50 @@ it('shows a floor as text, and logs why, when its plan file cannot be drawn', fu
         && str_contains($context['reason'], 'Feature 0 of the plan file is a Circle'));
 });
 
-it('renders every floor, linked to its own section, when the pages are turned off', function (): void {
+it('shows a floor as text, and logs why, when the plan\'s container does not exist', function (): void {
     seedFloors();
-    app('router')->setRoutes(new RouteCollection);
+    AssetContainer::find('floor_plan_files')?->delete();
+    $log = Log::spy();
 
-    $html = renderFloorPlans(['building' => 'building-1', 'floor' => 'level-2']);
+    $html = $this->get('/campus/buildings/building-1/floors/level-1')->assertOk()->getContent();
 
-    expect(FloorPlanPage::url('building-1'))->toBeNull()
-        ->and($html)->toMatch('/<a href="#floor-plans-\d+-floor-basement"/')
-        ->not->toMatch('/data-floor-plans-floor data-floor="[a-z0-9-]+"\s*hidden/')
-        ->and(floorSection($html, 'level-2'))->toContain('Blood draw lab')
-        ->not->toContain('floor-plans.js');
+    expect(floorSection(is_string($html) ? $html : '', 'level-1'))->toContain('The plan of this floor cannot be shown.')->not->toContain('<svg');
+    $log->shouldHaveReceived('warning')->withArgs(fn (string $message, array $context): bool => $context['floor_plan'] === 'floor-central-1'
+        && str_contains($context['reason'], 'asset container cannot be found'));
 });
 
-it('reads the page prefix from the config, and none when it is empty', function (mixed $configured, ?string $prefix): void {
-    config()->set('aether-campus-wayfinding.floor_plans.url', $configured);
-
-    expect(FloorPlanPage::prefix())->toBe($prefix);
-})->with([
-    'the default' => ['campus/buildings', 'campus/buildings'],
-    'slashes' => ['/wayfinding/floors/ ', 'wayfinding/floors'],
-    'empty' => ['', null],
-    'only a slash' => ['/', null],
-    'unset' => [null, null],
-]);
-
-it('renders nothing for a building the tag cannot find', function (): void {
+it('gives floors with the same label slugs of their own', function (): void {
     seedFloors();
+    saveFloorPlan('floor-central-x1', ['title' => 'Annex', 'building' => ['building-1'], 'order' => 5, 'description' => 'First annex.']);
+    saveFloorPlan('floor-central-x2', ['title' => 'Annex 2', 'building' => ['building-1'], 'order' => 6, 'description' => 'Second annex.']);
+    saveFloorPlan('floor-central-x3', ['title' => 'Annex', 'building' => ['building-1'], 'order' => 7, 'description' => 'Third annex.']);
 
-    expect(renderFloorPlans(['building' => 'no-such-building']))->toBe('')
-        ->and(renderFloorPlans([]))->toBe('');
+    $floors = app(FloorPlanDirectory::class)->building('building-1', 'annex-3');
+
+    expect(array_map(fn ($floor): string => $floor->slug, $floors->floors ?? []))->toBe(['basement', 'level-1', 'level-2', 'annex', 'annex-2', 'annex-3'])
+        ->and($floors?->currentFloor()?->description)->toBe('Third annex.');
 });
 
-it('refuses a floor plan without its text description', function (): void {
-    seedFloors();
-
-    expect(floorPlanErrors(['title' => 'Level 3', 'building' => ['building-1'], 'description' => '']))->toHaveKey('description')
-        ->and(floorPlanErrors(['title' => 'Level 3', 'building' => ['building-1']]))->toHaveKey('description')
-        ->and(floorPlanErrors(['title' => 'Level 3', 'building' => ['building-1'], 'description' => 'Offices.']))->toBe([]);
-});
-
-it('accepts only a .geojson plan file that can be drawn', function (string $file, string $contents, ?string $error): void {
+it('reads a plan file once while it is unchanged', function (): void {
     $directory = seedFloors();
-    File::put($directory.'/'.$file, $contents);
+    renderFloorPlans(['building' => 'building-1', 'floor' => 'level-1']);
 
-    $errors = floorPlanErrors(['title' => 'Level 3', 'building' => ['building-1'], 'description' => 'Offices.', 'plan' => ['floor_plan_files::'.$file]]);
+    // Replace the file's contents with ones of the same size that cannot be drawn, leaving its metadata
+    $file = $directory.'/central-1.geojson';
+    File::put($file, str_repeat(' ', (int) filesize($file)));
+    Blink::flush();
 
-    expect($error === null ? $errors : ($errors['plan'][0] ?? null))->toBe($error ?? []);
-})->with([
-    'a plan' => ['level-3.geojson', (string) json_encode(floorPlanGeoJson()), null],
-    'an upper-case extension' => ['level-3.GEOJSON', (string) json_encode(floorPlanGeoJson()), null],
-    'plain JSON' => ['level-3.json', (string) json_encode(floorPlanGeoJson()), 'The floor plan must be a .geojson file.'],
-    'not JSON' => ['level-3.geojson', 'rooms', 'The floor plan cannot be drawn. The plan file is not valid JSON: Syntax error.'],
-    'nothing to draw' => ['level-3.geojson', '{"type":"FeatureCollection","features":[]}', 'The floor plan cannot be drawn. The plan file has no Polygon or LineString feature to draw.'],
-]);
-
-it('refuses a plan file that is not there', function (): void {
-    seedFloors();
-
-    expect(floorPlanErrors(['title' => 'Level 3', 'building' => ['building-1'], 'description' => 'Offices.', 'plan' => ['floor_plan_files::missing.geojson']])['plan'][0] ?? null)
-        ->toBe('The floor plan file cannot be found.');
+    expect(floorSection(renderFloorPlans(['building' => 'building-1', 'floor' => 'level-1']), 'level-1'))->toContain('<svg');
 });
 
-it('points the plan field at the container the host names', function (): void {
+it('logs a published floor that has no text description', function (): void {
     seedFloors();
+    saveFloorPlan('floor-central-3', ['title' => 'Level 3', 'building' => ['building-1'], 'order' => 3]);
+    $log = Log::spy();
 
-    $entry = Entry::find('floor-central-1');
-    $field = $entry?->blueprint()?->field('plan');
+    $floors = app(FloorPlanDirectory::class)->building('building-1', 'level-3');
 
-    expect($field?->get('container'))->toBe('floor_plan_files')
-        ->and(Blueprint::find('collections.facilities::building')?->field('plan'))->toBeNull();
+    expect($floors?->currentFloor()?->description)->toBe('');
+    $log->shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context): bool => $context['floor_plan'] === 'floor-central-3'
+        && str_contains($message, 'no text description'));
 });

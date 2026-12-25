@@ -7,7 +7,7 @@
 // vite.floor-plans.config.js into resources/dist/frontend, beside the campus map's build.
 
 import './floor-plans.css'
-import { announcement, floorAt, switchesInPlace } from './floor-plans/switcher.js'
+import { announcement, floorAt, retitled, switchesInPlace } from './floor-plans/switcher.js'
 
 /**
  * Make one view's switcher switch floors in place.
@@ -24,7 +24,9 @@ export function enhance(root) {
     const links = [...root.querySelectorAll('[data-floor-plans-link]')]
     const floors = [...root.querySelectorAll('[data-floor-plans-floor]')]
     const status = root.querySelector('[data-floor-plans-status]')
+    const fallback = root.querySelector('[data-floor-plans-fallback]')
     const building = root.dataset.building || ''
+    const current = links.find((link) => link.getAttribute('aria-current') === 'page')
 
     /**
      * Show one floor and hide the rest.
@@ -34,6 +36,7 @@ export function enhance(root) {
      */
     const show = (slug, announce) => {
         let label = null
+        const before = links.find((link) => link.getAttribute('aria-current') === 'page')
         for (const floor of floors) {
             floor.hidden = floor.dataset.floor !== slug
         }
@@ -45,7 +48,18 @@ export function enhance(root) {
                 link.removeAttribute('aria-current')
             }
         }
-        if (announce && status && label !== null) {
+        if (label === null) {
+            return
+        }
+
+        // Name the new floor in the page's title, and drop the notice about the floor not found
+        if (before && before.dataset.floor !== slug) {
+            document.title = retitled(document.title, before.textContent.trim(), label)
+            if (fallback) {
+                fallback.hidden = true
+            }
+        }
+        if (announce && status) {
             status.textContent = announcement(label, building)
         }
     }
@@ -66,9 +80,15 @@ export function enhance(root) {
         })
     }
 
-    // Follow the back and forward buttons to the floor their address names
-    window.addEventListener('popstate', () => {
-        const floor = floorAt(addresses, window.location.href, window.location.href)
+    // Remember the floor the page opened on, whatever its address, so the back button can return to it
+    if (current) {
+        window.history.replaceState({ ...(window.history.state || {}), floorPlans: current.dataset.floor }, '')
+    }
+
+    // Follow the back and forward buttons to the floor their entry recorded, or their address names
+    window.addEventListener('popstate', (event) => {
+        const recorded = event.state && typeof event.state.floorPlans === 'string' ? event.state.floorPlans : null
+        const floor = recorded ?? floorAt(addresses, window.location.href, window.location.href)
         if (floor !== null) {
             show(floor, true)
         }

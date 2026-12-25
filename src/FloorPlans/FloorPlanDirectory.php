@@ -4,14 +4,19 @@ declare(strict_types=1);
 
 namespace UAMSWeb\Aether\CampusWayfinding\FloorPlans;
 
+use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Statamic\Contracts\Assets\Asset as AssetContract;
 use Statamic\Entries\Entry;
+use Statamic\Exceptions\AssetContainerNotFoundException;
+use Statamic\Facades\Blink;
 use Statamic\Facades\Collection;
 use Statamic\Facades\Entry as Entries;
 use Statamic\Facades\Site;
 use Statamic\Fields\Blueprint;
+use Statamic\Fieldtypes\Assets\UndefinedContainerException;
 use Statamic\Sites\Site as SiteObject;
 use UAMSWeb\Aether\CampusWayfinding\Places\Place;
 use UAMSWeb\Aether\CampusWayfinding\Places\PlaceDirectory;
@@ -51,6 +56,18 @@ final readonly class FloorPlanDirectory
      * @return ?BuildingFloors The building's floors, or null when no listed building matches.
      */
     public function building(string $building, ?string $floor = null): ?BuildingFloors
+    {
+        // Read each building and floor once a request: the page's title and its view both ask
+        return Blink::once('aether-campus-wayfinding:floors:'.$building.'|'.($floor ?? ''), fn (): ?BuildingFloors => $this->read($building, $floor));
+    }
+
+    /**
+     * A building's floors, with one chosen, read from the content.
+     *
+     * @param  string  $building  The building's slug or entry id.
+     * @param  ?string  $floor  The floor's slug.
+     */
+    private function read(string $building, ?string $floor): ?BuildingFloors
     {
         // Find the building, as the place directory would list it
         $entry = $this->findBuilding($building);
@@ -157,11 +174,14 @@ final readonly class FloorPlanDirectory
         foreach ($entries as $entry) {
             $id = (string) $entry->id();
             $label = self::text($entry->get('title')) ?? $id;
-            $slug = Str::slug($label) !== '' ? Str::slug($label) : $id;
-            $slug = isset($slugs[$slug]) ? $slug.'-'.(count($floors) + 1) : $slug;
+            $base = Str::slug($label) !== '' ? Str::slug($label) : Str::slug($id);
+            $slug = $base;
+            for ($n = 2; isset($slugs[$slug]); $n++) {
+                $slug = $base.'-'.$n;
+            }
             $slugs[$slug] = true;
             [$drawing, $failed] = $this->drawing($entry);
-            $floors[] = new FloorPlan($id, $label, $slug, self::text($entry->get('description')) ?? '', $drawing, $failed);
+            $floors[] = new FloorPlan($id, $label, $slug, $this->description($entry), $drawing, $failed);
         }
 
         return $floors;
@@ -186,13 +206,17 @@ final readonly class FloorPlanDirectory
 
         // Read the asset the field holds, and draw it
         try {
-            $value = $entry->augmentedValue('plan')->value();
+            try {
+                $value = $entry->augmentedValue('plan')->value();
+            } catch (AssetContainerNotFoundException|UndefinedContainerException $containerException) {
+                throw new InvalidPlanData('The plan\'s asset container cannot be found: set aether-campus-wayfinding.floor_plans.container to an existing container. '.$containerException->getMessage(), 0, $containerException);
+            }
             $asset = $value instanceof AssetContract ? $value : (is_object($value) && method_exists($value, 'first') ? $value->first() : null);
             if (! $asset instanceof AssetContract) {
                 throw new InvalidPlanData('The plan file cannot be found.');
             }
 
-            return [PlanDrawing::fromGeoJson(GeoJsonPlan::contents($asset)), false];
+            return [self::cachedDrawing($asset), false];
         } catch (InvalidPlanData $invalidPlanData) {
             Log::warning('Campus wayfinding: a floor plan cannot be drawn, so its floor is shown as text.', [
                 'floor_plan' => $entry->id(),
@@ -201,6 +225,51 @@ final readonly class FloorPlanDirectory
 
             return [null, true];
         }
+    }
+
+    /**
+     * A plan file's drawing, from the cache while the file keeps its
+     * modification time and size, so a page view does not parse it again.
+     *
+     * @param  AssetContract  $asset  The plan file.
+     *
+     * @throws InvalidPlanData When the file cannot be read or drawn.
+     */
+    private static function cachedDrawing(AssetContract $asset): PlanDrawing
+    {
+        // Name the file's current version; one that cannot be measured is drawn each time
+        $modified = $asset->lastModified();
+        $modified = $modified instanceof CarbonInterface ? $modified->getTimestamp() : 0;
+        $size = $asset->size();
+        if ($modified <= 0 || ! is_int($size)) {
+            return PlanDrawing::fromGeoJson(GeoJsonPlan::contents($asset));
+        }
+        $key = 'aether-campus-wayfinding:floor-plan:v'.PlanDrawing::FORMAT.':'.sha1($asset->id().'|'.$modified.'|'.$size);
+
+        // Draw the file unless the cache holds this version
+        $drawing = PlanDrawing::fromCache(Cache::get($key));
+        if (! $drawing instanceof PlanDrawing) {
+            $drawing = PlanDrawing::fromGeoJson(GeoJsonPlan::contents($asset));
+            Cache::put($key, $drawing->toCache(), now()->addDays(30));
+        }
+
+        return $drawing;
+    }
+
+    /**
+     * A floor's text description, logging a published floor that has none:
+     * the blueprint requires one, so it was saved some other way.
+     *
+     * @param  Entry  $entry  The floor plan entry.
+     */
+    private function description(Entry $entry): string
+    {
+        $description = self::text($entry->get('description'));
+        if ($description === null) {
+            Log::warning('Campus wayfinding: a floor plan has no text description, so its floor is shown without one.', ['floor_plan' => $entry->id()]);
+        }
+
+        return $description ?? '';
     }
 
     /**

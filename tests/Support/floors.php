@@ -3,11 +3,15 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\File;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\View;
 use Statamic\Entries\Collection as StatamicCollection;
 use Statamic\Entries\Entry as StatamicEntry;
 use Statamic\Facades\AssetContainer;
+use Statamic\Facades\Collection;
 use Statamic\Facades\Entry;
+use Statamic\Fields\Blueprint as BlueprintObject;
+use UAMSWeb\Aether\CampusWayfinding\Tags\CampusFloorPlans;
 
 /*
  * Floor plans over the campus `seedCampus()` seeds (tests/Support/campus.php):
@@ -153,4 +157,45 @@ function floorPlaces(string $html, string $floor): array
     preg_match_all('/data-floor-plans-place [^>]*data-title="([^"]*)"/', floorSection($html, $floor), $matches);
 
     return array_map(html_entity_decode(...), $matches[1]);
+}
+
+/**
+ * Render the tag with parameters.
+ *
+ * @param  array<string, mixed>  $parameters  The tag's parameters.
+ * @return string The rendered HTML.
+ */
+function renderFloorPlans(array $parameters): string
+{
+    $tag = new CampusFloorPlans;
+    $tag->setContext([]);
+    $tag->setParameters($parameters);
+
+    return $tag->index();
+}
+
+/**
+ * Validate a floor plan's values against the blueprint the add-on serves.
+ *
+ * @param  array<string, mixed>  $values  The values, as the Control Panel submits them.
+ * @return array<string, list<string>> The errors, by field; empty when the values pass.
+ */
+function floorPlanErrors(array $values): array
+{
+    $blueprint = Collection::find('floor_plans')?->entryBlueprint('floor_plan');
+    expect($blueprint)->toBeInstanceOf(BlueprintObject::class);
+    if (! $blueprint instanceof BlueprintObject) {
+        return [];
+    }
+
+    try {
+        $blueprint->fields()->addValues($values)->validator()->validate();
+    } catch (ValidationException $validationException) {
+        /** @var array<string, list<string>> $errors */
+        $errors = $validationException->errors();
+
+        return $errors;
+    }
+
+    return [];
 }

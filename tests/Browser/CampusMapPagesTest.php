@@ -134,7 +134,7 @@ it('writes the floor plan pages the browser tests open', function (): void {
     URL::forceRootUrl(BROWSER_ORIGIN);
     seedFloors();
     $written = [];
-    foreach (['basement', 'level-1', 'level-2'] as $floor) {
+    foreach (['basement', 'level-1', 'level-2', 'level-9'] as $floor) {
         $address = "campus/buildings/building-1/floors/{$floor}";
         $html = $this->get('/'.$address)->assertOk()->getContent();
         File::ensureDirectoryExists($pages.'/'.$address);

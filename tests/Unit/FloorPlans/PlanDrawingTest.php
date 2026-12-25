@@ -92,6 +92,9 @@ it('refuses a plan it cannot draw, naming the fault', function (string $json, st
     'a polygon in a multi-polygon that is not a list' => [planJson([['type' => 'MultiPolygon', 'coordinates' => [5]]]), 'Feature 0 of the plan file has a line or ring with fewer than two points.'],
     'a plan with no width' => [planJson([['type' => 'LineString', 'coordinates' => [[0, 0], [0, 1]]]]), 'The plan file has no extent: every point lies on one line.'],
     'a plan with no height' => [planJson([['type' => 'LineString', 'coordinates' => [[0, 0], [1, 0]]]]), 'The plan file has no extent: every point lies on one line.'],
+    'a polygon with no rings' => [planJson([['type' => 'Polygon', 'coordinates' => []]]), 'Feature 0 of the plan file has no rings or lines to draw.'],
+    'a multi-polygon with no polygons' => [planJson([['type' => 'MultiPolygon', 'coordinates' => []]]), 'Feature 0 of the plan file has no rings or lines to draw.'],
+    'a multi-line with no lines' => [planJson([['type' => 'MultiLineString', 'coordinates' => []]]), 'Feature 0 of the plan file has no rings or lines to draw.'],
     'a later feature at fault' => [planJson([['type' => 'LineString', 'coordinates' => [[0, 0], [1, 1]]], ['type' => 'Circle', 'coordinates' => []]]), 'Feature 1 of the plan file is a Circle'],
 ]);
 
@@ -101,4 +104,16 @@ it('refuses a plan file larger than it reads on a page request', function (): vo
     expect(fn (): PlanDrawing => PlanDrawing::fromGeoJson(str_pad($json, PlanDrawing::MAX_BYTES + 1)))
         ->toThrow(InvalidPlanData::class, 'The plan file is larger than 5000000 bytes.')
         ->and(PlanDrawing::fromGeoJson(str_pad($json, PlanDrawing::MAX_BYTES))->shapes)->toHaveCount(1);
+});
+
+it('keeps a drawing whole through the cache, and refuses another format', function (): void {
+    $drawing = PlanDrawing::fromGeoJson(planJson([['type' => 'LineString', 'coordinates' => [[0, 0], [0.001, 0.001]]]], ['name' => 'Hall']));
+    $stored = $drawing->toCache();
+
+    expect(PlanDrawing::fromCache($stored))->toEqual($drawing)
+        ->and(PlanDrawing::fromCache(['format' => PlanDrawing::FORMAT + 1] + $stored))->toBeNull()
+        ->and(PlanDrawing::fromCache(array_merge($stored, ['height' => 1])))->toBeNull()
+        ->and(PlanDrawing::fromCache(array_merge($stored, ['shapes' => 'x'])))->toBeNull()
+        ->and(PlanDrawing::fromCache(array_merge($stored, ['bounds' => null])))->toBeNull()
+        ->and(PlanDrawing::fromCache(null))->toBeNull();
 });

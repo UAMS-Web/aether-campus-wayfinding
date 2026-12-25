@@ -70,6 +70,23 @@ test('returns to the floor before with the back button', async ({ page }) => {
     await expect(page.getByRole('status')).toHaveText('Showing Level 1, Central Building.')
 })
 
+test('returns to the floor a building\'s own address opened on, and names the floor in the title', async ({ page }) => {
+    await page.goto('/campus/buildings/building-1/floors/level-9/')
+    await expect(page.getByText('That floor was not found, so the first floor is shown.')).toBeVisible()
+    await expect(page).toHaveTitle('Basement, Central Building floor plans')
+
+    await floorLink(page, 'Level 2').click()
+    await expect(page).toHaveTitle('Level 2, Central Building floor plans')
+    await expect(page.getByText('That floor was not found, so the first floor is shown.')).toBeHidden()
+
+    await page.goBack()
+
+    await expect(floor(page, 'basement')).toBeVisible()
+    await expect(floor(page, 'level-2')).toBeHidden()
+    await expect(floorLink(page, 'Basement')).toHaveAttribute('aria-current', 'page')
+    await expect(page).toHaveTitle('Basement, Central Building floor plans')
+})
+
 test('choosing the floor already shown adds no history', async ({ page }) => {
     await page.goto(LEVEL_1)
     const length = await page.evaluate(() => window.history.length)

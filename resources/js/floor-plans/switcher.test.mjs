@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { announcement, floorAt, switchesInPlace } from './switcher.js'
+import { announcement, floorAt, retitled, switchesInPlace } from './switcher.js'
 
 const base = 'https://example.test/campus/buildings/central/floors/level-1'
 const links = [
@@ -48,5 +48,17 @@ describe('switchesInPlace', () => {
         for (const change of [{ metaKey: true }, { ctrlKey: true }, { shiftKey: true }, { altKey: true }, { button: 1 }, { defaultPrevented: true }]) {
             expect(switchesInPlace({ ...click, ...change })).toBe(false)
         }
+    })
+})
+
+describe('retitled', () => {
+    it('swaps the floor at the start of the title', () => {
+        expect(retitled('Level 1, Central Building floor plans', 'Level 1', 'Level 2')).toBe('Level 2, Central Building floor plans')
+    })
+
+    it('keeps a title that does not start with the floor', () => {
+        expect(retitled('Visit us', 'Level 1', 'Level 2')).toBe('Visit us')
+        expect(retitled('Level 10, Central Building floor plans', 'Level 1', 'Level 2')).toBe('Level 10, Central Building floor plans')
+        expect(retitled('Level 1, Central Building floor plans', '', 'Level 2')).toBe('Level 1, Central Building floor plans')
     })
 })
