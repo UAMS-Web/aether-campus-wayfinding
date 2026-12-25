@@ -78,9 +78,51 @@ it('writes the campus map pages the browser tests open', function (): void {
         File::put($pages.'/'.$file, browserPage($block));
     }
 
+    // With walkways, the route form over the routing campus, with and without a map
+    seedRoutes();
+    config(['aether-campus-wayfinding.routing.directory_url' => '/places']);
+    config(['aether-campus-wayfinding.map.style_url' => BROWSER_ORIGIN.'/style.json']);
+    $routes = ['route.html' => renderCampusMap(['heading' => 'Campus map'])];
+    config(['aether-campus-wayfinding.map.style_url' => null]);
+    $routes['route-list.html'] = renderCampusMap(['heading' => 'Campus map']);
+
+    // A style with a raster source, whose tiles a test can hold back to keep the map busy
+    $tiles = ['version' => 8, 'sources' => ['tiles' => ['type' => 'raster', 'tiles' => [BROWSER_ORIGIN.'/tiles/{z}/{x}/{y}.png'], 'tileSize' => 256]], 'layers' => [['id' => 'tiles', 'type' => 'raster', 'source' => 'tiles']]];
+    File::put($pages.'/tiles-style.json', json_encode($tiles, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+    config(['aether-campus-wayfinding.map.style_url' => BROWSER_ORIGIN.'/tiles-style.json']);
+    $routes['route-tiles.html'] = renderCampusMap(['heading' => 'Campus map']);
+    foreach ($routes as $file => $block) {
+        File::put($pages.'/'.$file, browserPage($block));
+        $written[$file] = $block;
+    }
+
+    // The endpoint's real answers, which the browser tests serve in its place: the static server has no endpoint
+    File::ensureDirectoryExists($pages.'/routes');
+    $record = function (string $file, string $from, string $to, bool $stepFree = false) use ($pages): void {
+        $response = $this->getJson('/!/aether-campus-wayfinding/route?'.http_build_query(['from' => $from, 'to' => $to, 'step_free' => $stepFree ? '1' : '0']));
+        File::put($pages.'/routes/'.$file.'.json', json_encode(['status' => $response->status(), 'body' => $response->json()], JSON_THROW_ON_ERROR));
+    };
+    foreach ([['poi-cafe', 'poi-pharmacy', false], ['poi-cafe', 'poi-pharmacy', true], ['poi-cafe', 'poi-tower', true], ['poi-pharmacy', 'building-1', true], ['poi-cafe', 'poi-cafe', false], ['poi-cafe-2', 'poi-pharmacy', false]] as [$from, $to, $stepFree]) {
+        $record("{$from}.{$to}.".($stepFree ? '1' : '0'), $from, $to, $stepFree);
+    }
+
+    // The answers that do not depend on the places: too many requests, and no usable path file
+    config(['aether-campus-wayfinding.routing.rate_limit' => 1]);
+    $record('discarded', 'poi-cafe', 'poi-pharmacy');
+    $record('rate-limited', 'poi-cafe', 'poi-pharmacy');
+    File::delete($pages.'/routes/discarded.json');
+    config(['aether-campus-wayfinding.routing.rate_limit' => 30]);
+    $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.8']);
+    config(['aether-campus-wayfinding.routing.paths' => $pages.'/no-such-walkways.geojson']);
+    $record('unavailable', 'poi-cafe', 'poi-pharmacy');
+
     // Expect every page, holding its block and the built script it loads
     foreach (array_keys($written) as $file) {
         expect(File::get($pages.'/'.$file))->toContain('data-campus-map')->toContain(BROWSER_ORIGIN.'/vendor/aether-campus-wayfinding/frontend/campus-map.js?v=');
     }
-    expect($frontend.'/campus-map.js')->toBeFile()->and($frontend.'/maplibre-gl-worker.mjs')->toBeFile();
+    expect($frontend.'/campus-map.js')->toBeFile()->and($frontend.'/maplibre-gl-worker.mjs')->toBeFile()
+        ->and(File::files($pages.'/routes'))->toHaveCount(8)
+        ->and(json_decode(File::get($pages.'/routes/rate-limited.json'), true))->toMatchArray(['status' => 429])
+        ->and(json_decode(File::get($pages.'/routes/unavailable.json'), true))->toMatchArray(['status' => 503])
+        ->and(File::get($pages.'/route-list.html'))->toContain('data-campus-map-route')->not->toContain('data-style-url');
 });

@@ -74,19 +74,19 @@ function seedCampus(?string $future = null, ?string $past = null): void
     }
 
     // Save a building and the points of interest, out of title order
-    saveFacility('building-1', 'building', ['title' => 'Central Building', 'map' => ['lat' => 34.7501, 'lng' => -92.3201]]);
-    saveFacility('building-2', 'building', ['title' => 'Old Building', 'map' => ' 34.7601 , -92.3301 ']);
+    saveFacility('building-1', 'building', ['title' => 'Central Building', 'map' => ['lat' => 10.0501, 'lng' => -20.0201]]);
+    saveFacility('building-2', 'building', ['title' => 'Old Building', 'map' => ' 10.0601 , -20.0301 ']);
     saveFacility('poi-pharmacy', 'point_of_interest', [
         'title' => 'Pharmacy',
         'category' => 'services',
         'floor_label' => 'Level 1',
         'short_description' => 'Prescriptions <and> refills.',
-        'map' => ['lat' => 34.751, 'lng' => -92.321],
+        'map' => ['lat' => 10.051, 'lng' => -20.021],
     ]);
     saveFacility('poi-cafe', 'point_of_interest', [
         'title' => 'Cafe 10',
         'category' => ['food'],
-        'map' => ['lat' => 34.752, 'lng' => -92.322],
+        'map' => ['lat' => 10.052, 'lng' => -20.022],
     ]);
     saveFacility('poi-cafe-2', 'point_of_interest', ['title' => 'Cafe 2', 'category' => 'food']);
     saveFacility('poi-draft', 'point_of_interest', ['title' => 'Draft place', 'category' => 'food'], published: false);
@@ -105,4 +105,17 @@ function renderCampusMap(array $parameters = []): string
     $tag->setParameters($parameters);
 
     return $tag->index();
+}
+
+/**
+ * The titles of the places the list shows, in order.
+ *
+ * @param  string  $html  The rendered block.
+ * @return list<string> The titles.
+ */
+function listedTitles(string $html): array
+{
+    preg_match_all('/data-title="([^"]*)"/', $html, $matches);
+
+    return array_map(html_entity_decode(...), $matches[1]);
 }
