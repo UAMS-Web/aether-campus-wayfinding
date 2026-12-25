@@ -12,25 +12,25 @@ Last reviewed 2026-12-25, against the browser pages `tests/Browser/CampusMapPage
 
 | Criterion | Level | Status | Evidence |
 | --- | --- | --- | --- |
-| 1.1.1 Non-text Content | A | Supported | The floor plan image names its floor and building. Each marker is named with its place and category, and the map canvas is labeled. The QR code SVG has a title. The axe-core scan is clean on every view. |
+| 1.1.1 Non-text Content | A | Supported | The floor plan image names its floor and building. Each marker is named with its place and category, and the map canvas is labeled. The axe-core scan is clean on every view. The downloadable QR code SVG, which is not part of the scan, has a title naming the place and address. |
 | 1.2.1 Audio-only and Video-only (Prerecorded) | A | Not applicable | No audio or video. |
 | 1.2.2 Captions (Prerecorded) | A | Not applicable | No audio or video. |
 | 1.2.3 Audio Description or Media Alternative (Prerecorded) | A | Not applicable | No audio or video. |
 | 1.2.4 Captions (Live) | AA | Not applicable | No audio or video. |
 | 1.2.5 Audio Description (Prerecorded) | AA | Not applicable | No audio or video. |
 | 1.3.1 Info and Relationships | A | Supported | Headings, lists (places, steps, floors), labeled fields, and a definition list for a place's facts. The axe-core scan is clean. |
-| 1.3.2 Meaningful Sequence | A | Supported | The source order is the reading order: the form before the result, and the list before the map. The keyboard tests follow it. |
+| 1.3.2 Meaningful Sequence | A | Supported | The source order is the reading order: the route form before its result, and the map's controls and map before the list of places. The keyboard tests follow it. |
 | 1.3.3 Sensory Characteristics | A | Supported | No instruction refers to shape, position or sound. Route steps give compass directions about the walk, not about the page. |
 | 1.3.4 Orientation | AA | Supported | Nothing restricts orientation. Reflow is checked at 320 pixels wide. |
 | 1.3.5 Identify Input Purpose | AA | Not applicable | No field collects information about the person. |
-| 1.4.1 Use of Color | A | Supported | A selected place has an outline, bold and underlined text. A selected marker is larger and has a ring. The current floor is bold and inverted. A route is listed as text as well as drawn. |
+| 1.4.1 Use of Color | A | Supported | A selected place has an outline, bold and underlined text. A selected marker is larger, with a thicker border and ring. The current floor is bold and inverted. A route is listed as text as well as drawn. |
 | 1.4.2 Audio Control | A | Not applicable | No audio. |
 | 1.4.3 Contrast (Minimum) | AA | Supported | The axe-core color contrast rule is clean on every view for the text the add-on draws. Labels drawn into the map come from the host's map style: manual check 6. |
 | 1.4.4 Resize Text | AA | Supported | Page zoom: the 320-pixel reflow check. Text-only zoom to 200 percent: manual check 2. |
 | 1.4.5 Images of Text | AA | Supported | The add-on draws no text as an image. A floor plan uploaded as an image is a diagram, and its places are also listed as text. |
-| 1.4.10 Reflow | AA | Supported | No view scrolls sideways at 320 pixels wide (`accessibility.spec.js`). The map itself is two-dimensional content, which the criterion exempts. |
+| 1.4.10 Reflow | AA | Supported | No browser page scrolls sideways at 320 pixels wide as first loaded, nor either route page with a route shown (`accessibility.spec.js`). A page after a place is selected is not checked. The map itself is two-dimensional content, which the criterion exempts. |
 | 1.4.11 Non-text Contrast | AA | Gap | Not yet measured: manual check 6. |
-| 1.4.12 Text Spacing | AA | Supported | No text is clipped under the criterion's spacing on any view (`accessibility.spec.js`). |
+| 1.4.12 Text Spacing | AA | Supported | No text is clipped under the criterion's spacing on any browser page as first loaded (`accessibility.spec.js`). |
 | 1.4.13 Content on Hover or Focus | AA | Not applicable | Nothing appears on hover or focus. A place's popup opens only when the place is selected. The zoom buttons' tooltips are the browser's own. |
 | 2.1.1 Keyboard | A | Supported | Each view has a test that completes its main task from the keyboard alone. The map pans and zooms with the arrow, plus and minus keys once it has focus. |
 | 2.1.2 No Keyboard Trap | A | Supported | The map test tabs through the block and back out both ways. Every keyboard test reaches its target within a bound. |
@@ -40,15 +40,15 @@ Last reviewed 2026-12-25, against the browser pages `tests/Browser/CampusMapPage
 | 2.3.1 Three Flashes or Below Threshold | A | Supported | Nothing flashes. |
 | 2.4.1 Bypass Blocks | A | Not applicable | The host's layout owns skip links. The block is a region named by its heading, so it can be reached and passed by headings and regions. |
 | 2.4.2 Page Titled | A | Supported | Each page the add-on serves passes a title to the layout. A start point page is titled "You are at ...", and a floor page names the floor, updating when the floor changes. |
-| 2.4.3 Focus Order | A | Supported | The map test asserts the order of its controls. Selecting a place moves focus to its marker and back. |
+| 2.4.3 Focus Order | A | Supported | The map test checks that every control is reached, with the toggle before the list. Selecting a place moves focus to its marker and back. |
 | 2.4.4 Link Purpose (In Context) | A | Supported | Every link says where it goes: "See the floor plan", "... in the campus directory", "Back to the campus directory". |
 | 2.4.5 Multiple Ways | AA | Supported | A place can be found from the directory's search, its category filter, the map block's list and markers, and a QR code. |
 | 2.4.6 Headings and Labels | AA | Supported | Fields are labeled "Name or keyword", "From" and "To". Headings name the place, the floor or the route. |
-| 2.4.7 Focus Visible | AA | Supported | Every keyboard test checks each Tab stop for an outline or a ring. |
+| 2.4.7 Focus Visible | AA | Supported | Each view has a keyboard test, using `tabTo()`, that checks every Tab stop on its way for a focus outline, or a ring it does not have without focus. |
 | 2.4.11 Focus Not Obscured (Minimum) | AA | Gap | After the map is panned or zoomed, a marker outside the map's view still takes focus, unseen: #81. |
-| 2.5.1 Pointer Gestures | A | Supported | Pinch zoom has the zoom buttons as a single-pointer alternative. |
+| 2.5.1 Pointer Gestures | A | Gap | Pinch zoom has the zoom buttons as a single-pointer alternative. Two-finger rotate and tilt are on, with no single-pointer way to do or undo either: #84. |
 | 2.5.2 Pointer Cancellation | A | Supported | Every control is a native button or link, or a marker that acts on click, so nothing acts on the down event. |
-| 2.5.3 Label in Name | A | Supported | Each control's accessible name is its visible text. Markers have no visible text. |
+| 2.5.3 Label in Name | A | Supported | Each control's accessible name is its visible text. Markers, the zoom buttons and the map canvas have no visible text. |
 | 2.5.4 Motion Actuation | A | Not applicable | Nothing responds to device motion. |
 | 2.5.7 Dragging Movements | AA | Gap | The map is panned freely only by dragging or by the keyboard. Places can be brought into view without dragging: #83. |
 | 2.5.8 Target Size (Minimum) | AA | Gap | Every other undersized control meets the spacing exception at 320 and 1280 pixels wide. Two do not: the start point page's two links, and the map's attribution link: #82. |

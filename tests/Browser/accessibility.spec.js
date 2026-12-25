@@ -86,6 +86,20 @@ test.describe('the QR code start point page', () => {
 const VIEWS = ['/map.html', '/list.html', '/route-list.html', '/campus/directory/', '/campus/directory/poi-pharmacy/', '/campus/buildings/building-1/floors/level-1/', '/campus/at/k7m2p9qx/', '/campus/at/zzzzzzzz/']
 
 test.describe('reflow and text spacing (1.4.10, 1.4.12)', () => {
+    for (const view of ['/route.html', '/route-list.html']) {
+        test(`${view} fits 320 CSS pixels with a route shown`, async ({ page }) => {
+            await serveRoutes(page)
+            await page.setViewportSize({ width: 320, height: 640 })
+            await page.goto(view)
+            await page.getByLabel('From', { exact: true }).selectOption({ label: 'Cafe 10' })
+            await page.getByLabel('To', { exact: true }).selectOption({ label: 'Pharmacy' })
+            await page.getByRole('button', { name: 'Show route' }).click()
+            await expect(page.locator('[data-campus-map-route-steps] li').last()).toHaveText('Arrive at Pharmacy.')
+
+            expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
+        })
+    }
+
     for (const view of VIEWS) {
         test(`${view} fits 320 CSS pixels and clips no text under wider spacing`, async ({ page }) => {
             // 320 CSS pixels wide is a 1280-pixel window at 400 percent zoom

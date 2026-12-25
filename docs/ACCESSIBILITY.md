@@ -27,9 +27,9 @@ There are two kinds of check:
 | Check | Where | Criteria |
 | --- | --- | --- |
 | No serious or critical finding from axe-core, with every view in the state a visitor reaches it in (a route shown, a route refused, a search with no result) | `accessibility.spec.js`, and the directory's in `campus-directory.spec.js` | Many: those axe-core tests, such as 1.1.1, 1.3.1, 1.4.3, 4.1.2 |
-| A main task completed from the keyboard alone, with every Tab stop showing a focus indicator and the target reached within a bound, so there is no trap | `tabTo()` in `support/accessibility.js`, used in each view's spec | 2.1.1, 2.1.2, 2.4.3, 2.4.7 |
-| No horizontal scrolling at 320 CSS pixels wide (a 1280-pixel window at 400 percent zoom) | `accessibility.spec.js` | 1.4.10 |
-| No text clipped under the 1.4.12 spacing (line height 1.5, letter spacing 0.12, word spacing 0.16, paragraph spacing 2) | `accessibility.spec.js` | 1.4.12 |
+| A main task completed from the keyboard alone, with every Tab stop showing a focus outline, or a ring it does not have without focus, and the target reached within a bound, so there is no trap. Each view has one such test; the older keyboard tests check order and behavior, not the outline. | `tabTo()` in `support/accessibility.js`, used in each view's spec | 2.1.1, 2.1.2, 2.4.7 |
+| No horizontal scrolling at 320 CSS pixels wide (a 1280-pixel window at 400 percent zoom), on each browser page as first loaded and on both route pages with a route shown | `accessibility.spec.js` | 1.4.10 |
+| No text clipped under the 1.4.12 spacing (line height 1.5, letter spacing 0.12, word spacing 0.16, paragraph spacing 2), on each browser page as first loaded | `accessibility.spec.js` | 1.4.12 |
 | Status messages announced through `role="status"` | `campus-directory.spec.js`, `campus-route.spec.js`, `floor-plans.spec.js` | 4.1.3 |
 
 Each check was shown to fail on a planted defect before it was trusted:
