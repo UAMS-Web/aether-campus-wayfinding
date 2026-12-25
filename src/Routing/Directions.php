@@ -87,9 +87,11 @@ final class Directions
         $first = $legs[0] ?? null;
         $last = $legs === [] ? null : $legs[array_key_last($legs)];
         if ($first === null || $last === null) {
-            // With no walkway to follow, walk straight to the destination
+            // With no walkway to follow, walk straight to the destination, unless the walk rounds to nothing
             $heading = self::bearingBetween($start->lat, $start->lng, $destination->lat, $destination->lng);
-            $walks[] = [static fn (int $meters): string => $heading === null ? "Walk {$meters} m." : "Walk {$meters} m ".self::compass($heading).'.', $toPath + $fromPath, 0];
+            if (round($toPath + $fromPath) > 0) {
+                $walks[] = [static fn (int $meters): string => $heading === null ? "Walk {$meters} m." : "Walk {$meters} m ".self::compass($heading).'.', $toPath + $fromPath, 0];
+            }
         } else {
             $stretches = self::stretches($legs);
             $lastIndex = count($stretches) - 1;

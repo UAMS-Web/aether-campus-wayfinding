@@ -77,6 +77,11 @@ final readonly class RoutePlanner
             return $destination;
         }
 
+        // Refuse two places at one point, which leave nothing to walk
+        if ($start->lat === $destination->lat && $start->lng === $destination->lng) {
+            return new RouteFailure(RouteFailure::SAME_POINT, "{$start->label()} and {$destination->label()} are at the same point on the map, so there is no route to walk between them.");
+        }
+
         // Read the walkways
         $graph = $this->graph();
         if ($graph instanceof RouteFailure) {
