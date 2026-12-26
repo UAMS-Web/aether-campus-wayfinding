@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","properties":{"name":"Example Walk"},"geometry":{"type":"LineString","coordinates":[[-20.03,10.05],[-20.0195,10.05],[-20.01,10.06]]}},
+{"type":"Feature","properties":{"name":"Example Door","floor":-1},"geometry":{"type":"Point","coordinates":[-20.0205,10.0505]}}
+]}

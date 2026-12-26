@@ -1,0 +1,3 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","properties":{"name":"Example Hall","levels":3,"height":12.5,"open":true,"note":null},"geometry":{"type":"Polygon","coordinates":[[[-20.0215,10.0495],[-20.0195,10.0495],[-20.0195,10.0515],[-20.0215,10.0515],[-20.0215,10.0495]],[[-20.021,10.05],[-20.021,10.051],[-20.02,10.051],[-20.02,10.05],[-20.021,10.05]]]}}
+]}

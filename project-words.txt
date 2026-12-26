@@ -313,12 +313,14 @@ macrolanguage
 macrolanguages
 Mailables
 maint
+Mapbox
 maplibre
 maskfield
 Materializer
 Mathur's
 maxmind
 maxresdefault
+maxzoom
 MBASW
 mbstring
 medicalfacility
@@ -331,6 +333,7 @@ microtime
 middlename
 mimetypes
 minervakb
+minzoom
 mispredicts
 misroute
 Mitel
@@ -420,6 +423,7 @@ pinnable
 pipefail
 PIPESTATUS
 plainband
+Planetiler
 ploc
 PMID
 PMIDs
@@ -654,6 +658,7 @@ usort
 validatable
 Validatables
 vararg
+Varint
 VERIFYHOST
 VERIFYPEER
 verifypurchase
