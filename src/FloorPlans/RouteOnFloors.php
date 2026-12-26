@@ -124,17 +124,22 @@ final readonly class RouteOnFloors
     public static function firstFloor(Route $route, BuildingFloors $building): ?int
     {
         $origin = PlaceDirectory::originId($building->id) ?? $building->id;
-        $ends = [$route->from->building, $route->to->building];
+        // Without a drawing, only an end inside this building says which floor is crossed
+        $levels = [];
+        foreach ([$route->from, $route->to] as $end) {
+            if ($end->building === $origin) {
+                $levels[] = $end->level;
+            }
+        }
         foreach ($route->floorLegs as $leg) {
             foreach ($building->floors as $index => $floor) {
                 if ($leg['level'] !== $floor->order) {
                     continue;
                 }
-                // Without a drawing, only the buildings the ends are in are known to be crossed
                 $drawing = $floor->drawing;
                 if ($drawing instanceof PlanDrawing
                     ? array_any($leg['points'], static fn (array $point): bool => $drawing->locate($point['lat'], $point['lng']) !== null)
-                    : in_array($origin, $ends, true)) {
+                    : in_array($floor->order, $levels, true)) {
                     return $index;
                 }
             }

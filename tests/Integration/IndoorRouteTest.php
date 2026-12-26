@@ -318,3 +318,27 @@ it('links to the destination building from the plans of the one a route starts i
 
     expect($html)->toContain('href="/campus/buildings/building-2?route_from=poi-lab&amp;route_to=poi-annex"');
 });
+
+it('keeps a page with a route on it out of the static cache', function (): void {
+    seedIndoorRoutes();
+
+    $this->get('/campus/buildings/building-1?route_from=poi-pharmacy&route_to=poi-lab')->assertOk()->assertHeader('X-Statamic-Uncacheable');
+    $this->get('/campus/buildings/building-1/floors/level-1?route_from=poi-pharmacy&route_to=poi-lab')->assertOk()->assertHeader('X-Statamic-Uncacheable');
+    $this->get('/campus/buildings/building-1')->assertOk()->assertHeaderMissing('X-Statamic-Uncacheable');
+});
+
+it('opens a building without drawings on the floor of its own end of the route', function (): void {
+    seedIndoorRoutes(walkways: [
+        ...indoorWalkways(),
+        walkway([[10.051, -20.02], [10.0512, -20.02]], ['level' => 2]),
+        connector([10.0512, -20.02], ['kind' => 'stairs', 'levels' => [1, 2]]),
+        walkway([[10.0512, -20.02], [10.0513, -20.02]], ['level' => 1]),
+    ]);
+    // Old Building, whose floors have no plan drawing, reached from Central's Level 2
+    saveFloorPlan('floor-old-2', ['title' => 'Level 2', 'building' => ['building-2'], 'order' => 2, 'description' => 'Upstairs.']);
+    saveFacility('poi-annex', 'point_of_interest', ['title' => 'Records office', 'building' => ['building-2'], 'floor_label' => 'Level 1', 'map' => ['lat' => 10.0513, 'lng' => -20.02]]);
+
+    $html = (string) $this->get('/campus/buildings/building-2?route_from=poi-lab&route_to=poi-annex')->assertOk()->getContent();
+
+    expect($html)->toContain('<title>Level 1, ', 'Your route from Blood draw lab to Records office');
+});
