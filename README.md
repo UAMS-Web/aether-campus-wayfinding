@@ -165,6 +165,8 @@ The same file can describe the inside of buildings. Give each indoor line a whol
 
 A route goes inside to a point of interest that has its own map point and is on a floor plan (by its Building and Floor Label), when a line on that floor's level has a point within 30 meters of it. **The level is the floor plan's Order**, so number a building's floor plans with the same numbers as the levels in this file. Other places are reached outdoors. A route between two outdoor places never cuts through a building.
 
+Indoor directions give turns and no compass heading, name a point of interest on the same floor as it is passed, and say each change of floor in one step, such as "Take the elevator to Level 3.", by the floor plan's Floor Label.
+
 [`docs/INDOOR-AUTHORING.md`](docs/INDOOR-AUTHORING.md) says how to draw a building's corridors, connectors and entrances in a GIS tool, and `php artisan aether-campus-wayfinding:check-walkways [path]` checks a file before it is uploaded: it reports corridors no route reaches and connectors and entrances that join nothing, naming each feature, and exits non-zero when it finds one.
 
 The rate limit counts requests by the visitor's address as Laravel reads it. Behind a load balancer or proxy, configure the application's trusted proxies, or every visitor shares the proxy's address and one limit.

@@ -57,8 +57,8 @@ it('enters a building by its entrance and climbs by a connector to a room on Lev
     $said = instructions($response);
 
     expect($said[0])->toBe('Start at Pharmacy.')
-        ->and($said)->toContain('Go through North door.', 'Take the stairs.')
-        ->and(array_search('Go through North door.', $said, true))->toBeLessThan((int) array_search('Take the stairs.', $said, true))
+        ->and($said)->toContain('Go through North door.', 'Take the stairs to Level 2.')
+        ->and(array_search('Go through North door.', $said, true))->toBeLessThan((int) array_search('Take the stairs to Level 2.', $said, true))
         ->and($response->json('route.geometry.coordinates'))->toContain([-20.021, 10.0505], [-20.02, 10.0508])
         ->and($response->json('route.notes'))->toBe(['This route has steps; the steps below say where.']);
 });
@@ -69,8 +69,8 @@ it('takes the elevator when step-free, and counts its wait in the time', functio
     $response = requestRoute($this, ['from' => 'poi-pharmacy', 'to' => 'poi-lab', 'step_free' => '1'])->assertOk();
     $distance = $response->json('route.distance');
 
-    expect(instructions($response))->toContain('Go through North door.', 'Take the elevator.')
-        ->not->toContain('Take the stairs.')
+    expect(instructions($response))->toContain('Go through North door.', 'Take the elevator to Level 2.')
+        ->not->toContain('Take the stairs to Level 2.')
         ->and($response->json('route.duration'))->toBeGreaterThan(is_int($distance) ? (int) ceil(($distance + 41) / 1.2) : PHP_INT_MAX)
         ->and($response->json('route.notes'))->toBe([]);
 });
@@ -80,7 +80,7 @@ it('leaves a building from a room, by the same door', function (): void {
 
     $said = instructions(requestRoute($this, ['from' => 'poi-lab', 'to' => 'poi-pharmacy'])->assertOk());
 
-    expect(array_search('Take the stairs.', $said, true))->toBeLessThan((int) array_search('Go through North door.', $said, true));
+    expect(array_search('Take the stairs to Level 1.', $said, true))->toBeLessThan((int) array_search('Go through North door.', $said, true));
 });
 
 it('starts a route from a QR anchor on the floor of its place', function (): void {
@@ -94,7 +94,7 @@ it('starts a route from a QR anchor on the floor of its place', function (): voi
     $said = instructions(requestRoute($this, ['from' => $place, 'to' => 'poi-clinic'])->assertOk());
 
     // Down from Level 2 to the Clinic on Level 1, without going outside
-    expect($said)->toContain('Take the stairs.')
+    expect($said)->toContain('Take the stairs to Level 1.')
         ->not->toContain('Go through North door.');
 });
 
@@ -158,16 +158,7 @@ it("joins a room to its own building's corridor, not a nearer one it cannot ente
         walkway([[10.05101, -20.02], [10.05102, -20.02]], ['level' => 2]),
     ]);
 
-    expect(instructions(requestRoute($this, ['from' => 'poi-pharmacy', 'to' => 'poi-lab'])->assertOk()))->toContain('Take the stairs.');
-});
-
-it('names no place on an indoor step, where it may be on another floor', function (): void {
-    seedIndoorRoutes();
-
-    $said = instructions(requestRoute($this, ['from' => 'poi-pharmacy', 'to' => 'poi-lab'])->assertOk());
-    $inside = array_slice($said, (int) array_search('Go through North door.', $said, true));
-
-    expect(implode(' ', $inside))->not->toContain('Pass ');
+    expect(instructions(requestRoute($this, ['from' => 'poi-pharmacy', 'to' => 'poi-lab'])->assertOk()))->toContain('Take the stairs to Level 2.');
 });
 
 it('says when the floor of a room is not mapped, though the building is drawn', function (): void {
@@ -176,4 +167,72 @@ it('says when the floor of a room is not mapped, though the building is drawn', 
     $response = requestRoute($this, ['from' => 'poi-pharmacy', 'to' => 'poi-lab'])->assertOk();
 
     expect($response->json('route.notes'))->toBe(['The floor Blood draw lab is on is not mapped yet, so the route does not go to that floor.']);
+});
+
+it('gives turns and no compass heading indoors, and a heading outdoors', function (): void {
+    seedIndoorRoutes();
+
+    $said = instructions(requestRoute($this, ['from' => 'poi-pharmacy', 'to' => 'poi-lab'])->assertOk());
+    $door = (int) array_search('Go through North door.', $said, true);
+    $compass = '/\b(north|south|east|west)(-east|-west)?\b/';
+
+    expect(preg_grep($compass, array_slice($said, 0, $door)))->not->toBe([])
+        ->and(preg_grep($compass, array_slice($said, $door + 1, -1)))->toBe([]);
+});
+
+it('names a place passed on the same floor, and none from another', function (): void {
+    seedIndoorRoutes();
+    // The Clinic stands 4 m off the Level 1 corridor, and a Level 2 room right above it
+    saveFacility('poi-clinic', 'point_of_interest', ['title' => 'Clinic', 'building' => ['building-1'], 'floor_label' => 'Level 1', 'map' => ['lat' => 10.05054, 'lng' => -20.02075]]);
+    saveFacility('poi-library', 'point_of_interest', ['title' => 'Library', 'building' => ['building-1'], 'floor_label' => 'Level 2', 'map' => ['lat' => 10.0505, 'lng' => -20.02075]]);
+
+    $said = instructions(requestRoute($this, ['from' => 'poi-pharmacy', 'to' => 'poi-lab'])->assertOk());
+    $inside = implode(' ', array_slice($said, (int) array_search('Go through North door.', $said, true)));
+
+    expect($inside)->toContain('Pass Clinic')
+        ->not->toContain('Library');
+});
+
+it("says one step for a change of floor drawn as two flights, by the floor's label", function (): void {
+    seedIndoorRoutes(walkways: [
+        ...array_slice(indoorWalkways(), 0, 3),
+        walkway([[10.0508, -20.02], [10.051, -20.02]], ['level' => 3]),
+        connector([10.0508, -20.02], ['kind' => 'stairs', 'levels' => [1, 2]]),
+        connector([10.0508, -20.02], ['kind' => 'stairs', 'levels' => [2, 3]]),
+    ]);
+    saveFloorPlan('floor-central-3', ['title' => 'Bridge level', 'building' => ['building-1'], 'order' => 3, 'description' => 'The bridge.']);
+    saveFacility('poi-bridge', 'point_of_interest', ['title' => 'Bridge desk', 'building' => ['building-1'], 'floor_label' => 'Bridge level', 'map' => ['lat' => 10.051, 'lng' => -20.02]]);
+
+    $said = instructions(requestRoute($this, ['from' => 'poi-pharmacy', 'to' => 'poi-bridge'])->assertOk());
+
+    expect(array_values(preg_grep('/^Take /', $said) ?: []))->toBe(['Take the stairs to Bridge level.']);
+});
+
+it('names a floor by its level where no floor plan says which floor it is', function (): void {
+    seedIndoorRoutes(walkways: [
+        ...array_slice(indoorWalkways(), 0, 2),
+        walkway([[10.0505, -20.021], [10.0508, -20.02]], ['level' => 1]),
+        connector([10.0508, -20.02], ['kind' => 'elevator', 'levels' => [1, 7]]),
+        walkway([[10.0508, -20.02], [10.0508, -20.0199]], ['level' => 7]),
+        connector([10.0508, -20.0199], ['kind' => 'elevator', 'levels' => [7, 2]]),
+        walkway([[10.0508, -20.0199], [10.051, -20.02]], ['level' => 2]),
+    ]);
+
+    $said = instructions(requestRoute($this, ['from' => 'poi-pharmacy', 'to' => 'poi-lab'])->assertOk());
+
+    expect(array_values(preg_grep('/^Take /', $said) ?: []))->toBe(['Take the elevator to Level 7.', 'Take the elevator to Level 2.']);
+});
+
+it('names a floor by its level when the way crosses into another building indoors', function (): void {
+    // In from Central Building's door, up its stairs and over a bridge into Old Building
+    seedIndoorRoutes(walkways: [
+        ...indoorWalkways(),
+        walkway([[10.051, -20.02], [10.0512, -20.02]], ['level' => 2]),
+    ]);
+    saveFloorPlan('floor-old-2', ['title' => 'Old mezzanine', 'building' => ['building-2'], 'order' => 2, 'description' => 'Across the bridge.']);
+    saveFacility('poi-annex', 'point_of_interest', ['title' => 'Records office', 'building' => ['building-2'], 'floor_label' => 'Old mezzanine', 'map' => ['lat' => 10.0512, 'lng' => -20.02]]);
+
+    $said = instructions(requestRoute($this, ['from' => 'poi-pharmacy', 'to' => 'poi-annex'])->assertOk());
+
+    expect(array_values(preg_grep('/^Take /', $said) ?: []))->toBe(['Take the stairs to Level 2.']);
 });

@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace UAMSWeb\Aether\CampusWayfinding\Routing;
 
+use Closure;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Statamic\Entries\Entry;
 use Statamic\Facades\Entry as Entries;
 use UAMSWeb\Aether\Campus\Services\BuildingEntranceService;
 use UAMSWeb\Aether\CampusWayfinding\FloorPlans\BuildingFloors;
+use UAMSWeb\Aether\CampusWayfinding\FloorPlans\FloorPlan;
 use UAMSWeb\Aether\CampusWayfinding\FloorPlans\FloorPlanDirectory;
 use UAMSWeb\Aether\CampusWayfinding\Places\Place;
 use UAMSWeb\Aether\CampusWayfinding\Places\PlaceDirectory;
@@ -161,8 +163,7 @@ final readonly class RoutePlanner
      */
     private function level(Place $place): ?int
     {
-        $floors = $place->building === null || ! $place->ownCoordinate ? null : $this->floorPlans->building($place->building);
-        foreach ($floors instanceof BuildingFloors ? $floors->floors : [] as $floor) {
+        foreach ($place->ownCoordinate ? $this->floorsOf($place->building) : [] as $floor) {
             foreach ($floor->places as $listed) {
                 if ($listed->id === $place->id) {
                     return $floor->order;
@@ -410,7 +411,7 @@ final readonly class RoutePlanner
 
         // Point each step at the line's point where it begins, once repeated points are dropped
         [$line, $at] = self::distinct($coordinates);
-        $steps = $describe ? Directions::steps($start, $destination, self::legs($graph, $way['nodes'], $way['edges'], $doors), $toPath, $fromPath, $this->landmarks($start, $destination)) : [];
+        $steps = $describe ? Directions::steps($start, $destination, $this->legs($graph, $way['nodes'], $way['edges'], $doors, $start, $destination), $toPath, $fromPath, $this->landmarks($start, $destination)) : [];
         $steps = array_map(static fn (array $step): array => ['instruction' => $step['instruction'], 'meters' => $step['meters'], 'coordinate' => $at[$step['coordinate']]], $steps);
 
         return new Route(
@@ -469,16 +470,94 @@ final readonly class RoutePlanner
     }
 
     /**
+     * How each edge of a way names a floor: by the floor plans of the building
+     * it is in. Before the first entrance the way is in the start's building
+     * when that entrance is one of its own, and after the last in the
+     * destination's likewise; where that does not say which, as when a way
+     * crosses from one building into another indoors, the floor is named by
+     * its level.
+     *
+     * @param  PathGraph  $graph  The walkways.
+     * @param  list<string>  $nodes  The nodes passed, in order.
+     * @param  list<Edge>  $edges  The edges between them.
+     * @param  RouteEnd  $start  Where the route starts.
+     * @param  RouteEnd  $destination  Where it ends.
+     * @return list<Closure(?int): ?string> The floor's name from its level, for each edge.
+     */
+    private function floorNames(PathGraph $graph, array $nodes, array $edges, RouteEnd $start, RouteEnd $destination): array
+    {
+        $doors = array_keys(array_filter($edges, static fn (array $edge): bool => ($edge['kind'] ?? null) === PathGraphReader::ENTRANCE));
+        $from = $start->level === null ? [] : $this->floorLabels($start->building);
+        $to = $destination->level === null ? [] : $this->floorLabels($destination->building);
+
+        // Keep a building's labels only when the entrance next to its end of the way is its own
+        $own = function (RouteEnd $end, int $index) use ($graph, $nodes, $edges): bool {
+            $theirs = $end->building === null ? [] : $this->doors($graph, [$end->building]);
+
+            return isset($theirs[$nodes[$index]]) || isset($theirs[$edges[$index]['to']]);
+        };
+        if ($doors !== []) {
+            $from = $from === [] || $own($start, $doors[0]) ? $from : [];
+            $to = $to === [] || $own($destination, $doors[count($doors) - 1]) ? $to : [];
+        }
+        $names = [];
+        foreach (array_keys($edges) as $index) {
+            // With no entrance on the way, both ends are in the same buildings throughout
+            $labels = match (true) {
+                $doors === [] && $start->building === $destination->building => $from + $to,
+                $doors !== [] && $index < $doors[0] => $from,
+                $doors !== [] && $index > $doors[count($doors) - 1] => $to,
+                default => [],
+            };
+            $names[] = static fn (?int $level): ?string => $level === null ? null : $labels[$level] ?? "Level {$level}";
+        }
+
+        return $names;
+    }
+
+    /**
+     * The floor labels of a building, by level.
+     *
+     * @param  ?string  $building  The building's entry id.
+     * @return array<int, string> The labels.
+     */
+    private function floorLabels(?string $building): array
+    {
+        $labels = [];
+        foreach ($this->floorsOf($building) as $floor) {
+            $labels[$floor->order] ??= $floor->label;
+        }
+
+        return $labels;
+    }
+
+    /**
+     * A building's floor plans.
+     *
+     * @param  ?string  $building  The building's entry id.
+     * @return list<FloorPlan> The floors, none when the building has no plans.
+     */
+    private function floorsOf(?string $building): array
+    {
+        $floors = $building === null ? null : $this->floorPlans->building($building);
+
+        return $floors instanceof BuildingFloors ? $floors->floors : [];
+    }
+
+    /**
      * The walkway edges of a way, each with its two ends and the other ways out of its start.
      *
      * @param  PathGraph  $graph  The walkways.
      * @param  list<string>  $nodes  The nodes passed, in order.
      * @param  list<Edge>  $edges  The edges between them.
      * @param  array<string, Entrance>  $doors  The buildings' entrances, by outdoor node key.
+     * @param  RouteEnd  $start  Where the route starts.
+     * @param  RouteEnd  $destination  Where it ends.
      * @return list<Leg> The legs.
      */
-    private static function legs(PathGraph $graph, array $nodes, array $edges, array $doors): array
+    private function legs(PathGraph $graph, array $nodes, array $edges, array $doors, RouteEnd $start, RouteEnd $destination): array
     {
+        $floors = $this->floorNames($graph, $nodes, $edges, $start, $destination);
         $legs = [];
         foreach ($edges as $index => $edge) {
             // An entrance without a name in the path file takes the building's label for it
@@ -490,7 +569,8 @@ final readonly class RoutePlanner
                 'meters' => $edge['meters'],
                 'name' => $edge['name'] ?? ($label === '' ? null : $label),
                 'kind' => $kind,
-                'indoors' => isset($graph->nodes[$nodes[$index]]['level']),
+                'level' => $graph->nodes[$nodes[$index]]['level'] ?? null,
+                'floor' => $floors === [] ? null : $floors[$index]($graph->nodes[$edge['to']]['level'] ?? null),
                 'steps' => $edge['steps'],
                 'surface' => $edge['surface'],
                 'slope' => $edge['slope'],
@@ -526,7 +606,9 @@ final readonly class RoutePlanner
     }
 
     /**
-     * The places of interest a route may name as passed: every listed one with a point, except its two ends.
+     * The places of interest a route may name as passed: outdoors every listed
+     * one with a point, indoors those with a point of their own on the floors of
+     * the buildings the ends are in. Neither end is named.
      *
      * @param  RouteEnd  $start  Where the route starts.
      * @param  RouteEnd  $destination  Where it ends.
@@ -538,6 +620,22 @@ final readonly class RoutePlanner
         foreach ($this->places->places([], [PlaceDirectory::BLUEPRINT]) as $place) {
             if ($place->lat !== null && $place->lng !== null && $place->id !== $start->id && $place->id !== $destination->id) {
                 $landmarks[] = ['title' => $place->title, 'lat' => $place->lat, 'lng' => $place->lng];
+            }
+        }
+
+        $buildings = [];
+        foreach ([$start, $destination] as $end) {
+            if ($end->level !== null && $end->building !== null) {
+                $buildings[$end->building] = $end->building;
+            }
+        }
+        foreach ($buildings as $building) {
+            foreach ($this->floorsOf($building) as $floor) {
+                foreach ($floor->places as $place) {
+                    if ($place->ownCoordinate && $place->lat !== null && $place->lng !== null && $place->id !== $start->id && $place->id !== $destination->id) {
+                        $landmarks[] = ['title' => $place->title, 'lat' => $place->lat, 'lng' => $place->lng, 'level' => $floor->order];
+                    }
+                }
             }
         }
 
