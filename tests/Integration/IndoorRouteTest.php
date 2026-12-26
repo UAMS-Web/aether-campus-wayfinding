@@ -236,3 +236,32 @@ it('names a floor by its level when the way crosses into another building indoor
 
     expect(array_values(preg_grep('/^Take /', $said) ?: []))->toBe(['Take the stairs to Level 2.']);
 });
+
+it('names the floor of each end and of each step, by its level and label, and each change of floor', function (): void {
+    seedIndoorRoutes(walkways: [
+        ...array_slice(indoorWalkways(), 0, 3),
+        walkway([[10.0508, -20.02], [10.051, -20.02]], ['level' => 3]),
+        connector([10.0508, -20.02], ['kind' => 'stairs', 'levels' => [1, 3]]),
+    ]);
+    // Level 1 by a label of its own, so a label read from the floor plans differs from one made from the level
+    saveFloorPlan('floor-central-1', ['title' => 'Ground floor', 'building' => ['building-1'], 'order' => 1, 'description' => 'The main entrance opens into the waiting room.']);
+    saveFloorPlan('floor-central-3', ['title' => 'Bridge level', 'building' => ['building-1'], 'order' => 3, 'description' => 'The bridge.']);
+    saveFacility('poi-bridge', 'point_of_interest', ['title' => 'Bridge desk', 'building' => ['building-1'], 'floor_label' => 'Bridge level', 'map' => ['lat' => 10.051, 'lng' => -20.02]]);
+
+    $response = requestRoute($this, ['from' => 'poi-pharmacy', 'to' => 'poi-bridge'])->assertOk();
+    $back = requestRoute($this, ['from' => 'poi-bridge', 'to' => 'poi-pharmacy'])->assertOk();
+    $ground = ['level' => 1, 'label' => 'Ground floor'];
+    $bridge = ['level' => 3, 'label' => 'Bridge level'];
+    $floors = array_combine(instructions($response), stepField($response, 'floor'));
+
+    expect($response->json('route.from.floor'))->toBeNull()
+        ->and($response->json('route.to.floor'))->toBe($bridge)
+        ->and($floors['Start at Pharmacy.'])->toBeNull()
+        ->and($floors['Go through North door.'])->toBeNull()
+        ->and($floors['Take the stairs to Bridge level.'])->toBe($ground)
+        ->and($floors['Arrive at Bridge desk.'])->toBe($bridge)
+        ->and($response->json('route.floors'))->toBe([null, $ground, $bridge])
+        ->and($back->json('route.from.floor'))->toBe($bridge)
+        ->and(array_combine(instructions($back), stepField($back, 'floor'))['Go through North door.'])->toBe($ground)
+        ->and($back->json('route.floors'))->toBe([$bridge, $ground, null]);
+});

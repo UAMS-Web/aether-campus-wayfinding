@@ -412,7 +412,10 @@ final readonly class RoutePlanner
         // Point each step at the line's point where it begins, once repeated points are dropped
         [$line, $at] = self::distinct($coordinates);
         $steps = $describe ? Directions::steps($start, $destination, $this->legs($graph, $way['nodes'], $way['edges'], $doors, $start, $destination), $toPath, $fromPath, $this->landmarks($start, $destination)) : [];
-        $steps = array_map(static fn (array $step): array => ['instruction' => $step['instruction'], 'meters' => $step['meters'], 'coordinate' => $at[$step['coordinate']]], $steps);
+
+        // Name the floor of each point of the line, as each step begins on one
+        $floors = $this->floors($graph, $way['nodes'], $way['edges'], $start, $destination);
+        $steps = array_map(static fn (array $step): array => ['instruction' => $step['instruction'], 'meters' => $step['meters'], 'coordinate' => $at[$step['coordinate']], 'floor' => $floors[$step['coordinate']]], $steps);
 
         return new Route(
             from: $start,
@@ -423,6 +426,8 @@ final readonly class RoutePlanner
             seconds: (int) ceil(($meters + $way['wait']) / $speed),
             steps: $steps,
             notes: $describe ? [...self::notes($start, $destination, $way['edges']), ...($stepFree ? self::doorNotes($way['nodes'], $way['edges'], $doors) : [])] : [],
+            fromFloor: $floors[0],
+            toFloor: $floors[count($floors) - 1],
         );
     }
 
@@ -467,6 +472,37 @@ final readonly class RoutePlanner
         }
 
         return $notes;
+    }
+
+    /**
+     * The floor of each point of a way's line as the steps count them: the
+     * start, each node, then the destination. A node takes its name from the
+     * edge it begins, or from the edge it ends when that one is an entrance
+     * or it is the last, so a node beside an entrance is named by the
+     * building it is in.
+     *
+     * @param  PathGraph  $graph  The walkways.
+     * @param  list<string>  $nodes  The nodes passed, in order.
+     * @param  list<Edge>  $edges  The edges between them.
+     * @param  RouteEnd  $start  Where the route starts.
+     * @param  RouteEnd  $destination  Where it ends.
+     * @return non-empty-list<?array{level: int, label: string}> The floors, null outdoors.
+     */
+    private function floors(PathGraph $graph, array $nodes, array $edges, RouteEnd $start, RouteEnd $destination): array
+    {
+        $names = $this->floorNames($graph, $nodes, $edges, $start, $destination);
+        $floor = static fn (?int $level, ?string $label): ?array => $level === null ? null : ['level' => $level, 'label' => $label ?? "Level {$level}"];
+
+        // The ends by their own buildings' floor plans
+        $floors = [$floor($start->level, $start->level === null ? null : $this->floorLabels($start->building)[$start->level] ?? null)];
+        foreach ($nodes as $index => $key) {
+            $level = $graph->nodes[$key]['level'] ?? null;
+            $edge = isset($edges[$index]) && ($edges[$index]['kind'] ?? null) !== PathGraphReader::ENTRANCE ? $index : max(0, $index - 1);
+            $floors[] = $floor($level, $names === [] ? null : $names[$edge]($level));
+        }
+        $floors[] = $floor($destination->level, $destination->level === null ? null : $this->floorLabels($destination->building)[$destination->level] ?? null);
+
+        return $floors;
     }
 
     /**
