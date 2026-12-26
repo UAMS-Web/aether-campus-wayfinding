@@ -100,6 +100,56 @@ final readonly class WalkwaysCheck
     }
 
     /**
+     * The entrance points of a file that match no building's recorded
+     * entrance: none is within `RoutePlanner::SAME_DOOR` meters of them, so
+     * routing counts them as no building's door. None when the file cannot be
+     * read, since `problems()` reports that.
+     *
+     * @param  string  $path  The file's path.
+     * @param  list<array{building: string, label: string, lat: float, lng: float}>  $records  The buildings' recorded entrances with a map point.
+     * @return list<string> The problems, each naming its feature, in feature order.
+     */
+    public function entranceProblems(string $path, array $records): array
+    {
+        if ($this->fault($path) !== null) {
+            return [];
+        }
+
+        $problems = [];
+        foreach (self::indoorFeatures($path)[1] as $index => $connector) {
+            // Only an entrance is matched to a building
+            if (! $connector['entrance']) {
+                continue;
+            }
+
+            // The nearest record, and whether it is near enough to be this door
+            $point = $connector['point'];
+            $nearest = null;
+            foreach ($records as $record) {
+                $meters = Geo::meters($point['lat'], $point['lng'], $record['lat'], $record['lng']);
+                if ($nearest === null || $meters < $nearest['meters']) {
+                    $nearest = ['record' => $record, 'meters' => $meters];
+                }
+            }
+            if ($nearest !== null && $nearest['meters'] <= RoutePlanner::SAME_DOOR) {
+                continue;
+            }
+
+            $name = self::name($index, $connector['name']);
+            if ($nearest === null) {
+                $problems[] = "{$name} matches no building's entrance, since no building records an entrance with a map point.";
+
+                continue;
+            }
+            $record = $nearest['record'];
+            $door = $record['label'] === '' ? "an entrance of {$record['building']}" : "{$record['label']} of {$record['building']}";
+            $problems[] = "{$name} is ".self::distance($nearest['meters'])." from the nearest building entrance on record, {$door}, so routing counts it as no building's door. Move it within ".self::distance(RoutePlanner::SAME_DOOR).' of that entrance, or correct the map point the building records.';
+        }
+
+        return $problems;
+    }
+
+    /**
      * Why routing cannot read a file: as it is, or with every feature open,
      * since the reader skips a closed feature without reading the rest of it.
      *
