@@ -14,6 +14,7 @@ use Statamic\Events\EntryBlueprintFound;
 use Statamic\Facades\Blueprint;
 use Statamic\Fields\Blueprint as BlueprintObject;
 use Statamic\Providers\AddonServiceProvider;
+use UAMSWeb\Aether\CampusWayfinding\Beacons\BeaconTable;
 use UAMSWeb\Aether\CampusWayfinding\FloorPlans\FloorPlanDirectory;
 use UAMSWeb\Aether\CampusWayfinding\Http\Controllers\RouteController;
 use UAMSWeb\Aether\CampusWayfinding\Routing\RouteFailure;
@@ -49,6 +50,11 @@ class ServiceProvider extends AddonServiceProvider
     public const string PLACES_LIMITER = 'aether-campus-wayfinding-places';
 
     /**
+     * The rate limiter the beacons endpoint uses, counted apart from the other two.
+     */
+    public const string BEACONS_LIMITER = 'aether-campus-wayfinding-beacons';
+
+    /**
      * The Vite build of the Control Panel assets. `input` and `publicDirectory`
      * must match `vite.config.js`; the built files are committed under
      * `resources/dist`.
@@ -80,8 +86,11 @@ class ServiceProvider extends AddonServiceProvider
         // Serve the QR code start point blueprint as the campus_anchors collection's own
         Blueprint::addNamespace('collections.campus_anchors', __DIR__.'/../resources/collection-blueprints/campus_anchors');
 
-        // Limit route and place requests from one address to the configured number a minute, each counted apart
-        foreach ([self::ROUTE_LIMITER => 'route', self::PLACES_LIMITER => 'place'] as $limiter => $noun) {
+        // Serve the beacon blueprint as the campus_beacons collection's own
+        Blueprint::addNamespace('collections.'.BeaconTable::COLLECTION, __DIR__.'/../resources/collection-blueprints/'.BeaconTable::COLLECTION);
+
+        // Limit route, place and beacon requests from one address to the configured number a minute, each counted apart
+        foreach ([self::ROUTE_LIMITER => 'route', self::PLACES_LIMITER => 'place', self::BEACONS_LIMITER => 'beacon'] as $limiter => $noun) {
             RateLimiter::for($limiter, static function (Request $request) use ($noun): Limit {
                 $perMinute = config('aether-campus-wayfinding.routing.rate_limit');
 
