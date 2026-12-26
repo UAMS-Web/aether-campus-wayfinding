@@ -101,3 +101,33 @@ it('reports a file routing cannot read as its one problem', function (): void {
     expect($problems)->toHaveCount(1)
         ->and($problems[0])->toStartWith('The feature 4 of the path file ')->toEndWith(' has a "level" property that is not a whole number.');
 });
+
+it("reports a closed feature routing would refuse once it opens, under the file's own path", function (array $feature, string $fault): void {
+    $path = writePathFile([...checkedBuilding(), $feature]);
+
+    expect((new WalkwaysCheck)->problems($path))->toBe(["The feature 4 of the path file {$path} {$fault}"]);
+})->with([
+    'a connector whose levels are text' => [
+        connector([10.05, -20.02], ['kind' => 'stairs', 'levels' => '[1, 2]', 'closed' => true]),
+        'is a connector whose "levels" is not a list of two or more different whole numbers.',
+    ],
+    'a corridor whose steps are not true or false' => [
+        walkway([[10.0502, -20.0198], [10.0503, -20.0198]], ['level' => 1, 'steps' => 'yes', 'closed' => true]),
+        'has a "steps" property that is not true or false.',
+    ],
+]);
+
+it('reports a corridor end that stops just short of a connector', function (): void {
+    // A stair to level 3, whose one corridor ends half a meter north of it
+    $problems = walkwayProblems([
+        ...checkedBuilding(),
+        connector([10.05, -20.02], ['kind' => 'stairs', 'levels' => [1, 3], 'name' => 'Stair B']),
+        walkway([[10.0501, -20.0199], [10.0500045, -20.02]], ['level' => 3]),
+    ]);
+
+    expect($problems)->toBe([
+        'Feature 4 ("Stair B") is not on a point of any corridor on level 3, so it joins nothing there. The nearest is a point of Feature 5, 0.50 m away.',
+        'Feature 5 on level 3 shares no point with another corridor or connector on that level, so no route reaches it.',
+        'Feature 5 on level 3 ends 0.50 m from a point of Feature 4 ("Stair B") without sharing it; move the end onto that point.',
+    ]);
+});

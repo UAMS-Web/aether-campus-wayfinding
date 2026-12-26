@@ -8,8 +8,9 @@ namespace UAMSWeb\Aether\CampusWayfinding\Routing;
  * Checks a walkways file before it is uploaded, for the drawing mistakes that
  * leave part of a building out of every route without making the file invalid.
  *
- * It first reads the file as routing does, so any fault that would stop
- * routing is reported first and alone. On a valid file it reports, on each
+ * It first reads the file as routing does, and again with every feature open,
+ * so any fault that would stop routing, now or when a closed feature opens, is
+ * reported first and alone. On a valid file it reports, on each
  * level:
  *
  * - a corridor (a line with a `level`) that shares no point with any other
@@ -44,14 +45,13 @@ final readonly class WalkwaysCheck
      */
     public function problems(string $path): array
     {
-        // A file routing cannot read has that one problem
-        try {
-            $this->reader->read($path);
-        } catch (InvalidPathData $invalidPathData) {
-            return [$invalidPathData->getMessage()];
+        // A file routing cannot read, now or once its closed features open, has that one problem
+        $fault = $this->fault($path);
+        if ($fault !== null) {
+            return [$fault];
         }
 
-        // The reader has checked the file's shape, so read its indoor features as they are
+        // The reader has checked every feature's shape, so read the indoor features as they are
         [$lines, $connectors] = self::indoorFeatures($path);
 
         // Which features touch each point of each level
@@ -80,6 +80,39 @@ final readonly class WalkwaysCheck
         ksort($problems);
 
         return array_merge(...array_values($problems));
+    }
+
+    /**
+     * Why routing cannot read a file: as it is, or with every feature open,
+     * since the reader skips a closed feature without reading the rest of it.
+     *
+     * @param  string  $path  The file's path.
+     * @return ?string The reader's message, naming the file and the feature, or null when it reads.
+     */
+    private function fault(string $path): ?string
+    {
+        // The file as routing reads it today
+        try {
+            $this->reader->read($path);
+        } catch (InvalidPathData $invalidPathData) {
+            return $invalidPathData->getMessage();
+        }
+
+        // The same features with none closed, read from a copy and reported under the file's own path
+        /** @var array{features: list<mixed>} $data */
+        $data = json_decode((string) file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
+        $copy = (string) tempnam(sys_get_temp_dir(), 'walkways-check-');
+        $opened = array_map(static fn (mixed $feature): mixed => is_array($feature) && is_array($feature['properties'] ?? null) ? array_replace($feature, ['properties' => array_diff_key($feature['properties'], ['closed' => true])]) : $feature, $data['features']);
+        file_put_contents($copy, json_encode(['type' => 'FeatureCollection', 'features' => $opened], JSON_THROW_ON_ERROR));
+        try {
+            $this->reader->read($copy);
+        } catch (InvalidPathData $invalidPathData) {
+            return str_replace($copy, $path, $invalidPathData->getMessage());
+        } finally {
+            unlink($copy);
+        }
+
+        return null;
     }
 
     /**

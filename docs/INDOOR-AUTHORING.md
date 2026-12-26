@@ -1,6 +1,6 @@
 # Drawing a building's indoor network
 
-<!-- cspell:words QGIS EPSG -->
+<!-- cspell:words QGIS EPSG jqlang -->
 
 This guide is for whoever draws and keeps a building's walkways indoors: its corridors, the rooms reached from them, and the stairs, elevators, escalators and ramps between floors. The drawing goes in the same walkways file as the outdoor paths, the GeoJSON file `routing.paths` names. The README's [route endpoint](../README.md#route-endpoint) section defines the file; this guide says how to draw one that routes well, and how to check it before uploading it.
 
@@ -30,7 +30,7 @@ The steps use [QGIS](https://qgis.org/), which is free and runs on Windows, macO
 - **End every line on a point of the line it meets.** Where two corridors cross or a corridor branches, both lines need a point at the junction; a line that crosses another between points does not join it. Snapping places the shared point; a line that ends a few centimeters short looks joined and is not.
 - **Add a point wherever a route may turn or stop**: at each junction, each door off the corridor, and each change of floor surface or slope.
 - **Mark what a step-free route must avoid**: `steps: true` on a stretch with even one step, and `surface` and `slope` in words where they matter ("carpet", "steep"). A stretch with steps is its own line.
-- **Close rather than delete**: set `closed: true` on a corridor shut for a while, and clear it when it opens. Its drawing stays in the file and is still checked.
+- **Close rather than delete**: set `closed: true` on a corridor shut for a while, and clear it when it opens. Its drawing stays in the file and is checked as if it were open, so it is right when it opens again. The same goes for the check's joins: a corridor whose only link to the rest runs through a closed one is not reported, although no route reaches it while the other stays closed.
 
 ## Rooms
 
@@ -53,7 +53,11 @@ The file has no room features. A room is reached by its door:
 
 Export each layer, or the combined layer, with **Export > Save Features As**: format **GeoJSON**, CRS **EPSG:4326**, and the layer option **RFC7946** set to `YES`. Keep **COORDINATE_PRECISION** at 7 or more decimals: routing joins points that agree to 7 decimals (about a centimeter), so rounding to fewer can join points that should stay apart, and a tool that writes more keeps shared points equal.
 
-Corridors and connectors go into one `FeatureCollection`, with the outdoor paths. Merge the layers before export (**Vector > Data Management Tools > Merge Vector Layers**), or combine the exported files' `features` lists.
+Corridors, connectors and the outdoor paths go into one `FeatureCollection`. A QGIS layer holds one geometry type, so the lines and the connector points are exported as separate files; combine their `features` lists into one file, for example with [jq](https://jqlang.org/):
+
+```bash
+jq -s '{type: "FeatureCollection", features: (map(.features) | add)}' lines.geojson connectors.geojson > walkways.geojson
+```
 
 ## Checking before upload
 
