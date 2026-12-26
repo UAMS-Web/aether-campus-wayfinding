@@ -35,9 +35,9 @@ final readonly class RoutePlanner
 
     /**
      * The shape of a cached graph, part of its cache key: raise it whenever an
-     * edge gains or loses a key, so a graph cached in the old shape is read again.
+     * edge or node gains or loses a key, or a file is read into another graph, so a graph cached in the old shape is read again.
      */
-    private const int GRAPH_FORMAT = 2;
+    private const int GRAPH_FORMAT = 3;
 
     /**
      * @param  PlaceDirectory  $places  The places a route may start or end at.
@@ -229,7 +229,7 @@ final readonly class RoutePlanner
         // Rebuild the graph unless the cache holds this version
         $stored = Cache::get($key);
         if (is_array($stored) && is_array($stored['nodes'] ?? null) && is_array($stored['edges'] ?? null)) {
-            /** @var array{nodes: array<string, array{lat: float, lng: float}>, edges: array<string, list<Edge>>} $stored */
+            /** @var array{nodes: array<string, array{lat: float, lng: float, level?: int}>, edges: array<string, list<Edge>>} $stored */
             return new PathGraph($stored['nodes'], $stored['edges']);
         }
         $graph = $this->reader->read($path);
@@ -324,8 +324,8 @@ final readonly class RoutePlanner
         $legs = [];
         foreach ($edges as $index => $edge) {
             $legs[] = [
-                'from' => $graph->nodes[$nodes[$index]],
-                'to' => $graph->nodes[$nodes[$index + 1]],
+                'from' => ['lat' => $graph->nodes[$nodes[$index]]['lat'], 'lng' => $graph->nodes[$nodes[$index]]['lng']],
+                'to' => ['lat' => $graph->nodes[$nodes[$index + 1]]['lat'], 'lng' => $graph->nodes[$nodes[$index + 1]]['lng']],
                 'meters' => $edge['meters'],
                 'name' => $edge['name'],
                 'steps' => $edge['steps'],

@@ -37,6 +37,22 @@ function walkway(array $points, array $properties = []): array
 }
 
 /**
+ * A connector between levels as a GeoJSON feature.
+ *
+ * @param  array{0: float, 1: float}  $point  Its latitude and longitude.
+ * @param  array<string, mixed>  $properties  Its properties.
+ * @return array<string, mixed> The feature.
+ */
+function connector(array $point, array $properties): array
+{
+    return [
+        'type' => 'Feature',
+        'properties' => $properties,
+        'geometry' => ['type' => 'Point', 'coordinates' => [$point[1], $point[0]]],
+    ];
+}
+
+/**
  * Write a path file, returning its path.
  *
  * @param  mixed  $contents  The file's contents: a list of features for a FeatureCollection, or a string to write as it is.

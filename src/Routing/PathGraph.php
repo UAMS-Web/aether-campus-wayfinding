@@ -7,16 +7,17 @@ namespace UAMSWeb\Aether\CampusWayfinding\Routing;
 /**
  * The walkways a route can follow, as nodes joined by edges.
  *
- * A node is a point where walkways meet or bend, keyed by its coordinate. Each
- * edge is one straight stretch between two nodes, stored in both directions,
- * with its length and what the path file says about it.
+ * A node is a point where walkways meet or bend, keyed by its coordinate and,
+ * indoors, its level. Each edge is one straight stretch between two nodes,
+ * stored in both directions, with its length and what the path file says about
+ * it, or a connector between two levels, which has its `kind`.
  *
- * @phpstan-type Edge array{to: string, meters: float, steps: bool, name: ?string, surface: ?string, slope: ?string}
+ * @phpstan-type Edge array{to: string, meters: float, steps: bool, name: ?string, surface: ?string, slope: ?string, kind?: string}
  */
 final readonly class PathGraph
 {
     /**
-     * @param  array<string, array{lat: float, lng: float}>  $nodes  The nodes, by key.
+     * @param  array<string, array{lat: float, lng: float, level?: int}>  $nodes  The nodes, by key.
      * @param  array<string, list<Edge>>  $edges  The edges leaving each node, by the node's key.
      */
     public function __construct(
@@ -30,17 +31,19 @@ final readonly class PathGraph
      *
      * @param  float  $lat  The latitude.
      * @param  float  $lng  The longitude.
+     * @param  ?int  $level  The level indoors, or null outdoors.
      * @return string The node key.
      */
-    public static function key(float $lat, float $lng): string
+    public static function key(float $lat, float $lng, ?int $level = null): string
     {
-        return sprintf('%.7F,%.7F', $lat, $lng);
+        return sprintf('%.7F,%.7F', $lat, $lng).($level === null ? '' : ",{$level}");
     }
 
     /**
      * The nodes within a distance of a point, each with its distance. A place
      * joins the walkways only at a node, never partway along a stretch, so a
-     * walkway needs a point within that distance of every place it serves.
+     * walkway needs a point within that distance of every place it serves. Only
+     * outdoor nodes are offered: places are not yet placed on a level.
      *
      * @param  float  $lat  The point's latitude.
      * @param  float  $lng  The point's longitude.
@@ -53,7 +56,7 @@ final readonly class PathGraph
         // Measure every node that a route of this kind could leave
         $near = [];
         foreach ($this->nodes as $key => $node) {
-            if ($stepFree && ! $this->hasStepFreeEdge($key)) {
+            if (isset($node['level']) || ($stepFree && ! $this->hasStepFreeEdge($key))) {
                 continue;
             }
             $meters = Geo::meters($lat, $lng, $node['lat'], $node['lng']);
