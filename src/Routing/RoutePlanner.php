@@ -43,7 +43,7 @@ final readonly class RoutePlanner
     /**
      * The blueprint of a building, whose entrances a route uses.
      */
-    private const string BUILDING = 'building';
+    public const string BUILDING = 'building';
 
     /**
      * The shape of a cached graph, part of its cache key: raise it whenever an
@@ -60,7 +60,7 @@ final readonly class RoutePlanner
     /**
      * How close, in meters, a path file's entrance must be to a building's to be that one.
      */
-    private const float SAME_DOOR = 2.0;
+    public const float SAME_DOOR = 2.0;
 
     /**
      * @param  PlaceDirectory  $places  The places a route may start or end at.
