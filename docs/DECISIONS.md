@@ -155,3 +155,27 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 **Rejected.** Facilities owning updates now. Waiting for the pilot before deciding ownership.
 
 **Companion.** `UAMS-Web/uams-operations#304`.
+
+## 2026-12-25: The web team applies campus path data edits, from reports by a facilities contact (UAMS-Web/uams-operations#302)
+
+**Decision.** The web team applies edits to the campus path data. Facilities names one contact who reports path closures, openings and changes; that contact is the source of truth for what changed. The contact reports each change to the web team by email, and the web team applies it as a reviewed edit. The contact also reviews the whole path data once each semester.
+
+**Why.** An owned routing graph is only as good as its nodes and edges, and a path that closes or opens changes what a route may say. One named contact gives the web team a single source for what changed, and email needs no GitHub account or habit from facilities staff. Reports keep a closed path off the map between reviews, and the semester review catches changes nobody reported.
+
+**Rejected.** The web team owning edits with no named facilities contact. Facilities editing the data itself. The contact opening a ticket in the add-on's repository, which needs a GitHub account and habit. A scheduled review only, because a closed path could stay on the map until the next review.
+
+**Open.** The facilities contact is not yet named (by role, not a person). The shared mailbox that receives the reports is not recorded. Whether once a semester is often enough is a number to adjust after the first review.
+
+**Companion.** `UAMS-Web/uams-operations#302`.
+
+## 2026-12-25: The PMTiles file is built and published by a workflow in this repository (UAMS-Web/uams-operations#303)
+
+**Decision.** A workflow in this public repository builds the PMTiles file and publishes it, from GitHub Pages or a release, so no deployment key is needed. The build reruns when the campus data changes. The file's address is a setting everywhere that reads it, including the mobile app, and is never written into code. Only simplified, traced geometry is ever committed to this public repository, never raw facilities drawings.
+
+**Why.** Publishing from the repository needs no key that a person must create and keep, and an automated build leaves no hand-built file to go stale. The two rules make a later switch to the existing UAMS web server or another team's storage a small change.
+
+**Rejected.** An automated build served from a third-party CDN. A person building locally and uploading by hand. For now, the existing UAMS web server, which needs a deployment key a person creates, and another UAMS team's storage, whose team and capabilities are unknown.
+
+**Open.** Whether the chosen publishing route serves the file with partial (range) requests is unmeasured, and it is measured before the build step is written. The build step's inputs and trigger are recorded when it is written.
+
+**Companion.** `UAMS-Web/uams-operations#303`.
