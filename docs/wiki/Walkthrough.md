@@ -1,6 +1,6 @@
 By the end of this page the add-on will be installed in a Statamic site, its place directory will be served, and a page will carry the Campus Map block.
 
-It assumes a Statamic 6.43.2 or later site on PHP 8.4 or later with the GD extension, where you can run Composer and `php artisan`. The add-on brings `uams-web/aether-campus` and `uams-web/aether-page-builder` with it; read `aether-campus`'s requirements first, because it asks the site for a patch to `statamic/cms`. The places come from `aether-campus`'s `facilities` collection, so the site needs a few published buildings and points of interest to see anything listed.
+It assumes a Statamic 6.43.2 or later site on PHP 8.4 or later with the GD extension, where you can run Composer and `php artisan`. The add-on brings `uams-web/aether-campus` and `uams-web/aether-page-builder` with it; read `aether-campus`'s requirements first, because it asks the site for a patch to `statamic/cms`. The places come from `aether-campus`'s `points_of_interest` collection (a site whose collection is still `facilities` renames it first, as `aether-campus` describes), so the site needs a few published buildings and points of interest to see anything listed.
 
 ## 1. Require the package
 
