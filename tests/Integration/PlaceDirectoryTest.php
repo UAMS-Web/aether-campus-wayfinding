@@ -15,7 +15,7 @@ uses(PreventsSavingStacheItemsToDisk::class);
 
 /**
  * The place directory lists every place `uams-web/aether-campus` keeps in its
- * `facilities` collection, facilities and points of interest alike, in one list
+ * `points_of_interest` collection, facilities and points of interest alike, in one list
  * and one shape. It reads them where they are, and reads a facility's address
  * and parking through the resolvers that add-on binds.
  *
@@ -134,11 +134,11 @@ it('reads each facility where aether-campus keeps it, and copies none of them', 
         $entry = Entry::find($place->id);
         expect($entry)->toBeInstanceOf(StatamicEntry::class);
         if ($entry instanceof StatamicEntry) {
-            expect($entry->collectionHandle())->toBe('facilities')
+            expect($entry->collectionHandle())->toBe('points_of_interest')
                 ->and($entry->get('title'))->toBe($place->title);
         }
     }
-    expect(Collection::handles()->sort()->values()->all())->toBe($collections)->toBe(['facilities'])
+    expect(Collection::handles()->sort()->values()->all())->toBe($collections)->toBe(['points_of_interest'])
         ->and(storedEntries())->toBe($entries);
 });
 

@@ -37,7 +37,7 @@ uses(PreventsSavingStacheItemsToDisk::class);
 
 beforeEach(function (): void {
     seedAnchors();
-    foreach (['facilities', 'floor_plans', AnchorDirectory::COLLECTION] as $handle) {
+    foreach (['points_of_interest', 'floor_plans', AnchorDirectory::COLLECTION] as $handle) {
         /** @var StatamicCollection $collection */
         $collection = Collection::findByHandle($handle);
         $collection->sites(['default', 'fr']);

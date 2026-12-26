@@ -19,7 +19,7 @@ tabs:
             field:
               type: entries
               collections:
-                - facilities
+                - points_of_interest
               query_scopes:
                 - entries_by_blueprint_building
               max_items: 1

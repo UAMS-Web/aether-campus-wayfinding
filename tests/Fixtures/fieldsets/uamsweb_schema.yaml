@@ -1,4 +1,4 @@
-# A stand-in for the host site's uamsweb_schema fieldset, which the facilities blueprints of
+# A stand-in for the host site's uamsweb_schema fieldset, which the campus blueprints of
 # uams-web/aether-campus import fields from without a namespace. It carries only the three
 # fields they import; the campus map block reads none of them.
 title: 'Schema'

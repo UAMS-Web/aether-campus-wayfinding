@@ -13,7 +13,7 @@ The add-on is being built a feature at a time. So far it has the [campus map blo
 
 ## What the neighboring add-ons keep
 
-- **`uams-web/aether-campus`**, a required dependency, keeps the campus location content: the `facilities` collection and its blueprints (buildings, building complexes and divisions, parking facilities and areas, and points of interest), the points-of-interest category taxonomy, building entrances, addresses and parking, and the resolvers that fill in what an entry inherits. This add-on reads them where they are and stores none of them: it never copies their data, classes or configuration, and reads a facility's address and parking only through the `ResolvesFacilityAddress` and `ResolvesFacilityParking` resolvers. Something a route needs that `aether-campus` does not carry is added there, not here.
+- **`uams-web/aether-campus`**, a required dependency, keeps the campus location content: the `points_of_interest` collection and its blueprints (buildings, building complexes and divisions, parking facilities and areas, and points of interest), the points-of-interest category taxonomy, building entrances, addresses and parking, and the resolvers that fill in what an entry inherits. This add-on reads them where they are and stores none of them: it never copies their data, classes or configuration, and reads a facility's address and parking only through the `ResolvesFacilityAddress` and `ResolvesFacilityParking` resolvers. Something a route needs that `aether-campus` does not carry is added there, not here. The add-on reads the collection by that handle only: a site whose collection is still `facilities` renames it first, as `aether-campus` describes.
 - **This add-on** keeps what is built on those places: the place directory, the campus map, routes and floor plans.
 - **[`uams-web/aether-geography`](https://github.com/UAMS-Web/aether-geography)** keeps the `geographic_locations` collection and the fieldset that links content to a geographic location. This add-on does not hold geographic locations.
 - **[`uams-web/aether-map-embeds`](https://github.com/UAMS-Web/aether-map-embeds)**, still being set up, keeps the purpose-neutral map of one point that editors place on a page, with its configuration, tag and Page Builder block. This add-on's maps serve wayfinding: the directory, routes and floor plans.
@@ -54,7 +54,7 @@ The **Campus Map** block appears in the page builder's Interactive group. Its fi
 | Starting Building | The building the map opens on. Empty fits every place shown. |
 | Default View | Whether the map is open when the page loads (`map`) or starts closed (`list`). The list shows either way. |
 
-The block lists every published point of interest in the `facilities` collection, sorted by title, with its category, floor and short description. The list is the content and always renders, so a page without JavaScript, or a site with no map, still shows every place. A template can render the same thing with the `{{ campus_map }}` tag, which takes `heading`, `categories`, `start_building`, `default_view` and `from`.
+The block lists every published point of interest in the `points_of_interest` collection, sorted by title, with its category, floor and short description. The list is the content and always renders, so a page without JavaScript, or a site with no map, still shows every place. A template can render the same thing with the `{{ campus_map }}` tag, which takes `heading`, `categories`, `start_building`, `default_view` and `from`.
 
 The map is drawn over the list only when the site names a map style:
 
@@ -131,7 +131,7 @@ Create a collection with the handle `campus_beacons`; the add-on serves its blue
 
 - **Name**: where the beacon is mounted, for editors. It is not published.
 - **Beacon identifier**: the identifier the beacon broadcasts, as the wayfinding app reads it, in lower-case letters and digits joined by hyphens, colons, dots or underscores. No two beacons of one site can share one.
-- **Place**: the place in the `facilities` collection the beacon marks.
+- **Place**: the place in the `points_of_interest` collection the beacon marks.
 
 `GET /!/aether-campus-wayfinding/beacons?site=<handle>` returns every beacon in use, in identifier order. Its one parameter is `site`, as for the [places endpoint](#places-endpoint); it takes no parameter that names a beacon and ignores any other, so every caller of one site gets the same answer. It runs without the host's session and cookies, so no session records the request, and the add-on logs nothing about it. The rate limit below counts requests by address, so the cache holds each caller's address for a minute; the web server's own access log is the host's to configure.
 
@@ -206,7 +206,7 @@ A printed QR code at a known spot, such as a building lobby, tells the site wher
 Create a collection with the handle `campus_anchors`; the add-on serves its blueprint, as it does for floor plans. Each entry is one posted code:
 
 - **Name**: where the code is posted, for editors. It is not printed.
-- **Place**: the place in the `facilities` collection the code is posted at.
+- **Place**: the place in the `points_of_interest` collection the code is posted at.
 - **Code**: eight characters, given when the entry is first saved and never changed, so a printed code keeps working. Codes are random, so one tells nothing about another.
 - **Retired**: turn it on when the printed code is taken down.
 
@@ -229,7 +229,7 @@ Each building has a page of its floor plans, one floor at a time, with a floor s
 - `/campus/buildings/{building}` opens on the building's first floor, by the building's slug.
 - `/campus/buildings/{building}/floors/{floor}` opens one floor, by its label's slug (`Level 2` is `level-2`). An unknown floor opens the first floor and says so; an unknown building is a 404.
 
-The pages render in the site's layout with the `{{ campus_floor_plans }}` tag, which a template can also use: it takes `building` (an entry, its id or its slug), `floor` (a slug) and `heading_level` (1 to 4, default 2). Floor plans come from a `floor_plans` collection that the site creates; the add-on serves its **Floor Plan** blueprint, as `aether-campus` serves the `facilities` blueprints, so the host needs the same `statamic-blueprint-namespace-slash` patch. A floor plan has:
+The pages render in the site's layout with the `{{ campus_floor_plans }}` tag, which a template can also use: it takes `building` (an entry, its id or its slug), `floor` (a slug) and `heading_level` (1 to 4, default 2). Floor plans come from a `floor_plans` collection that the site creates; the add-on serves its **Floor Plan** blueprint, as `aether-campus` serves the `points_of_interest` blueprints, so the host needs the same `statamic-blueprint-namespace-slash` patch. A floor plan has:
 
 | Field | What it does |
 | --- | --- |
@@ -252,7 +252,7 @@ On the page:
 
 The switcher's script and stylesheet are published with the campus map's, by the same `vendor:publish` command.
 
-On a multisite host, localize the facilities and floor plan entries to each site. A localization holds only what differs, and every other field, including which building a floor or place is in, comes from its origin. The add-on's directory, floor plan and QR code pages are served at the root and, for a site whose address has a path prefix such as `/fr/`, under that prefix too, and the links on a site's pages stay on that site. A downloaded QR code holds the address of the anchor's own site. After changing the sites, clear a cached route list.
+On a multisite host, localize the campus and floor plan entries to each site. A localization holds only what differs, and every other field, including which building a floor or place is in, comes from its origin. The add-on's directory, floor plan and QR code pages are served at the root and, for a site whose address has a path prefix such as `/fr/`, under that prefix too, and the links on a site's pages stay on that site. A downloaded QR code holds the address of the anchor's own site. After changing the sites, clear a cached route list.
 
 ### The floor plans container
 

@@ -12,7 +12,7 @@ namespace UAMSWeb\Aether\CampusWayfinding\Places;
 final readonly class Place
 {
     /**
-     * @param  string  $id  The `facilities` entry id, which keys the list item and its marker.
+     * @param  string  $id  The `points_of_interest` entry id, which keys the list item and its marker.
      * @param  string  $title  The name people look for.
      * @param  ?string  $description  The short description, if any.
      * @param  ?string  $category  The category's title: a point of interest's term, or a facility's blueprint title.

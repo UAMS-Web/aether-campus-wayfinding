@@ -215,6 +215,9 @@ abstract class TestCase extends AddonTestCase
             Site::setSites(self::$bootSites);
         }
 
+        // Serve the campus collection under its current handle alone, so nothing here can lean on the old one
+        $app['config']->set('aether-campus.legacy_handle_fallback', false);
+
         // Set an encryption key for the session
         $app['config']->set('app.key', 'base64:'.base64_encode(str_repeat('k', 32)));
 

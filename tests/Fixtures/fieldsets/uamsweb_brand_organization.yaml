@@ -1,4 +1,4 @@
-# A stand-in for the host site's uamsweb_brand_organization fieldset, which the facilities
+# A stand-in for the host site's uamsweb_brand_organization fieldset, which the campus
 # blueprints of uams-web/aether-campus import fields from without a namespace. It carries only
 # the two fields they import; the campus map block reads neither.
 title: 'Brand organization'

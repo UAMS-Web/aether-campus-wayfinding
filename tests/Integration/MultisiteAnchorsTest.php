@@ -25,7 +25,7 @@ beforeEach(function (): void {
         'fr' => ['name' => 'French', 'url' => 'http://fr.localhost/', 'locale' => 'fr_FR'],
     ]);
     seedAnchors();
-    foreach (['facilities', 'floor_plans', AnchorDirectory::COLLECTION] as $handle) {
+    foreach (['points_of_interest', 'floor_plans', AnchorDirectory::COLLECTION] as $handle) {
         /** @var StatamicCollection $collection */
         $collection = Collection::findByHandle($handle);
         $collection->sites(['default', 'fr']);
