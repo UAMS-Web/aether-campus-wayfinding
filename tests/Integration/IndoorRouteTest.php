@@ -265,3 +265,19 @@ it('names the floor of each end and of each step, by its level and label, and ea
         ->and(array_combine(instructions($back), stepField($back, 'floor'))['Go through North door.'])->toBe($ground)
         ->and($back->json('route.floors'))->toBe([$bridge, $ground, null]);
 });
+
+it('names the floor just inside a door by its label, at either end of the route', function (): void {
+    seedIndoorRoutes();
+    // A lobby 11 m inside the North door, on Level 1 by a label of its own
+    saveFloorPlan('floor-central-1', ['title' => 'Ground floor', 'building' => ['building-1'], 'order' => 1, 'description' => 'The main entrance opens into the waiting room.']);
+    saveFacility('poi-lobby', 'point_of_interest', ['title' => 'Lobby', 'building' => ['building-1'], 'floor_label' => 'Ground floor', 'map' => ['lat' => 10.0505, 'lng' => -20.0209]]);
+    $ground = ['level' => 1, 'label' => 'Ground floor'];
+
+    $in = requestRoute($this, ['from' => 'poi-pharmacy', 'to' => 'poi-lobby'])->assertOk();
+    $out = requestRoute($this, ['from' => 'poi-lobby', 'to' => 'poi-pharmacy'])->assertOk();
+
+    expect($in->json('route.floors'))->toBe([null, $ground])
+        ->and(array_combine(instructions($in), stepField($in, 'floor'))['Walk 11 m to Lobby.'] ?? 'no such step')->toBe($ground)
+        ->and($out->json('route.floors'))->toBe([$ground, null])
+        ->and(array_combine(instructions($out), stepField($out, 'floor'))['Go through North door.'] ?? 'no such step')->toBe($ground);
+});

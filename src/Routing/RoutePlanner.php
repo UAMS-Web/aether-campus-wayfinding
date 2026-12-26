@@ -479,7 +479,9 @@ final readonly class RoutePlanner
      * start, each node, then the destination. A node takes its name from the
      * edge it begins, or from the edge it ends when that one is an entrance
      * or it is the last, so a node beside an entrance is named by the
-     * building it is in.
+     * building it is in. The first or last node, with only an entrance beside
+     * it, is just inside the door of the end it is next to, and is named as
+     * that end is.
      *
      * @param  PathGraph  $graph  The walkways.
      * @param  list<string>  $nodes  The nodes passed, in order.
@@ -494,13 +496,21 @@ final readonly class RoutePlanner
         $floor = static fn (?int $level, ?string $label): ?array => $level === null ? null : ['level' => $level, 'label' => $label ?? "Level {$level}"];
 
         // The ends by their own buildings' floor plans
-        $floors = [$floor($start->level, $start->level === null ? null : $this->floorLabels($start->building)[$start->level] ?? null)];
+        $from = $this->floorLabels($start->building);
+        $to = $this->floorLabels($destination->building);
+        $floors = [$floor($start->level, $start->level === null ? null : $from[$start->level] ?? null)];
+        $walkway = static fn (int $index): bool => isset($edges[$index]) && ($edges[$index]['kind'] ?? null) !== PathGraphReader::ENTRANCE;
         foreach ($nodes as $index => $key) {
             $level = $graph->nodes[$key]['level'] ?? null;
-            $edge = isset($edges[$index]) && ($edges[$index]['kind'] ?? null) !== PathGraphReader::ENTRANCE ? $index : max(0, $index - 1);
-            $floors[] = $floor($level, $names === [] ? null : $names[$edge]($level));
+            $label = match (true) {
+                $level === null || $names === [] => null,
+                $walkway($index) => $names[$index]($level),
+                $walkway($index - 1) => $names[$index - 1]($level),
+                default => ($index === 0 ? $from : $to)[$level] ?? null,
+            };
+            $floors[] = $floor($level, $label);
         }
-        $floors[] = $floor($destination->level, $destination->level === null ? null : $this->floorLabels($destination->building)[$destination->level] ?? null);
+        $floors[] = $floor($destination->level, $destination->level === null ? null : $to[$destination->level] ?? null);
 
         return $floors;
     }
