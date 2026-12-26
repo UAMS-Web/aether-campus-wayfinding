@@ -5,7 +5,7 @@ In this release each group is empty: the release that builds the feature adds it
 | Group | Holds | Keys in this release |
 | --- | --- | --- |
 | `map` | where the campus map opens and where its tiles come from | none |
-| `routing` | outdoor routes between places | none |
+| `routing` | walking routes between places | none |
 | `directory` | the searchable place directory | none |
 
 No group holds building data: buildings come from `uams-web/aether-campus`, by their handle.
