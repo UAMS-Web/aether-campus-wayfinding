@@ -396,7 +396,8 @@ it('says a route goes around closed stairs, or names a closed connector', functi
     $response = requestRoute($this, ['from' => 'poi-pharmacy', 'to' => 'poi-lab'])->assertOk();
 
     expect(instructions($response))->toContain('Take the elevator to Level 2.')
-        ->and($response->json('route.notes'))->toBe([$note]);
+        ->and($response->json('route.notes'))->toBe([$note])
+        ->and($response->json('route.closures'))->toBe([['name' => $name, 'geometry' => ['type' => 'Point', 'coordinates' => [-20.02, 10.0508]]]]);
 })->with([
     'unnamed' => [null, 'This route goes around closed stairs.'],
     'named' => ['the west stairs', 'This route goes around a closure: the west stairs.'],
@@ -412,7 +413,8 @@ it('says a route goes around a closed entrance', function (): void {
     $response = requestRoute($this, ['from' => 'poi-pharmacy', 'to' => 'poi-lab'])->assertOk();
 
     expect(instructions($response))->toContain('Go through North door.')
-        ->and($response->json('route.notes'))->toBe(['This route has steps; the steps below say where.', 'This route goes around a closed entrance.']);
+        ->and($response->json('route.notes'))->toBe(['This route has steps; the steps below say where.', 'This route goes around a closed entrance.'])
+        ->and($response->json('route.closures'))->toBe([['name' => null, 'geometry' => ['type' => 'Point', 'coordinates' => [-20.021, 10.051]]]]);
 });
 
 it('names only what the route goes around when a closed corridor is nearer to the room', function (float $elevator, float $wing): void {

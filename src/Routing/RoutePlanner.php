@@ -32,6 +32,7 @@ use UAMSWeb\Aether\CampusWayfinding\Places\PlaceDirectory;
  * level is the floor plan's Order. It joins that level's nearest walkway
  * point, and the way there goes through an entrance and any connectors.
  *
+ * @phpstan-import-type ClosedFeature from PathGraph
  * @phpstan-import-type Edge from PathGraph
  * @phpstan-import-type Entrance from BuildingEntranceService
  * @phpstan-import-type Leg from Directions
@@ -49,7 +50,7 @@ final readonly class RoutePlanner
      * The shape of a cached graph, part of its cache key: raise it whenever an
      * edge or node gains or loses a key, or a file is read into another graph, so a graph cached in the old shape is read again.
      */
-    private const int GRAPH_FORMAT = 5;
+    private const int GRAPH_FORMAT = 6;
 
     /**
      * How far, in meters, a place on a floor may be from the walkway point it
@@ -345,14 +346,14 @@ final readonly class RoutePlanner
         // Rebuild the graph unless the cache holds this version
         $stored = Cache::get($key);
         if (is_array($stored) && is_array($stored['nodes'] ?? null) && is_array($stored['edges'] ?? null)) {
-            /** @var array{nodes: array<string, array{lat: float, lng: float, level?: int}>, edges: array<string, list<Edge>>, closedNodes: array<string, array{lat: float, lng: float, level?: int}>, closedEdges: array<string, list<Edge>>} $stored */
-            return new PathGraph($stored['nodes'], $stored['edges'], $stored['closedNodes'], $stored['closedEdges']);
+            /** @var array{nodes: array<string, array{lat: float, lng: float, level?: int}>, edges: array<string, list<Edge>>, closedNodes: array<string, array{lat: float, lng: float, level?: int}>, closedEdges: array<string, list<Edge>>, closures: array<int, ClosedFeature>} $stored */
+            return new PathGraph($stored['nodes'], $stored['edges'], $stored['closedNodes'], $stored['closedEdges'], closures: $stored['closures']);
         }
         $graph = $this->reader->read($path);
         foreach ($graph->closedFaults as $fault) {
             Log::warning('A closed feature of the campus path file cannot be read, so no route says it goes around it.', ['path' => $path, 'error' => $fault]);
         }
-        Cache::forever($key, ['nodes' => $graph->nodes, 'edges' => $graph->edges, 'closedNodes' => $graph->closedNodes, 'closedEdges' => $graph->closedEdges]);
+        Cache::forever($key, ['nodes' => $graph->nodes, 'edges' => $graph->edges, 'closedNodes' => $graph->closedNodes, 'closedEdges' => $graph->closedEdges, 'closures' => $graph->closures]);
 
         return $graph;
     }
@@ -400,6 +401,9 @@ final readonly class RoutePlanner
         // The building whose floor plans the route is first drawn on: the start's when it starts inside
         $inside = $start->level !== null ? $start : ($destination->level !== null ? $destination : null);
 
+        // Say what the way goes around, in words and as features to draw
+        [$around, $closures] = $describe ? $this->around($graph, $way['meters'] + $way['wait'], $start, $destination, $stepFree) : [[], []];
+
         return new Route(
             from: $start,
             to: $destination,
@@ -408,11 +412,13 @@ final readonly class RoutePlanner
             meters: (int) round($meters),
             seconds: (int) ceil(($meters + $way['wait']) / $speed),
             steps: $steps,
-            notes: $describe ? [...self::notes($start, $destination, $way['edges']), ...($stepFree ? self::doorNotes($way['nodes'], $way['edges'], $doors) : []), ...$this->closureNotes($graph, $way['meters'] + $way['wait'], $start, $destination, $stepFree)] : [],
+            notes: $describe ? [...self::notes($start, $destination, $way['edges']), ...($stepFree ? self::doorNotes($way['nodes'], $way['edges'], $doors) : []), ...$around] : [],
             floorLegs: self::floorLegs($graph, $way['nodes'], $start, $destination),
             floorPlansUrl: $describe && $inside?->building !== null ? RouteOnFloors::url($inside->building, $start->id, $destination->id, $stepFree) : null,
             fromFloor: $floors[0],
             toFloor: $floors[count($floors) - 1],
+            closures: $closures,
+            closureNotes: $around,
         );
     }
 
@@ -461,32 +467,34 @@ final readonly class RoutePlanner
     }
 
     /**
-     * The notes naming the closed features a way goes around: those on the
-     * shortest way there would be with nothing closed, when that way is shorter.
+     * The closed features a way goes around: those on the shortest way there
+     * would be with nothing closed, when that way is shorter.
      *
      * @param  PathGraph  $graph  The walkways.
      * @param  float  $cost  What the way taken costs, in meters of walking.
      * @param  RouteEnd  $start  Where the route starts, placed on the walkways as the way taken has it.
      * @param  RouteEnd  $destination  Where it ends, likewise.
      * @param  bool  $stepFree  Whether the route must avoid steps, so only closures usable without them count.
-     * @return list<string> The notes.
+     * @return array{0: list<string>, 1: list<ClosedFeature>} The notes naming them, and each of them in the order that way meets it.
      */
-    private function closureNotes(PathGraph $graph, float $cost, RouteEnd $start, RouteEnd $destination, bool $stepFree): array
+    private function around(PathGraph $graph, float $cost, RouteEnd $start, RouteEnd $destination, bool $stepFree): array
     {
         $open = $graph->withClosed();
         if (! $open instanceof PathGraph) {
-            return [];
+            return [[], []];
         }
         // Keep each end where the way taken has it, and offer the join it used too, so a
         // closed corridor nearer to a place adds a choice instead of replacing one
         $found = $this->way($open, $start, $destination, $stepFree, $graph);
         if ($found === null || $found[0]['meters'] + $found[0]['wait'] >= $cost - 0.01) {
-            return [];
+            return [[], []];
         }
 
         $notes = [];
+        $closures = [];
         foreach ($found[0]['edges'] as $edge) {
             if (isset($edge['closed'])) {
+                $closures[$edge['closed']] = $graph->closures[$edge['closed']];
                 $what = $edge['name'] === null ? null : "a closure: {$edge['name']}";
                 $what ??= match ($edge['kind'] ?? null) {
                     'stairs' => 'closed stairs',
@@ -500,7 +508,7 @@ final readonly class RoutePlanner
             }
         }
 
-        return array_values(array_unique($notes));
+        return [array_values(array_unique($notes)), array_values($closures)];
     }
 
     /**

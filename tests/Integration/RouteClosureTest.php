@@ -41,6 +41,8 @@ it('names the closed walkway a route detours around, and does not use it', funct
         $response = requestRoute($this, ['from' => 'poi-cafe', 'to' => 'poi-pharmacy'])->assertOk();
 
         expect($response->json('route.notes'))->toBe(['This route goes around a closure: Stair Walk.'], $graph)
+            ->and($response->json('route.closures'))->toBe([['name' => 'Stair Walk', 'geometry' => ['type' => 'LineString', 'coordinates' => [[-20.021, 10.051], [-20.022, 10.052]]]]], $graph)
+            ->and($response->json('version'))->toBe(1)
             ->and(instructions($response))->toBe(['Start at Cafe 10.', 'Head south along Ramp for 176 m.', 'Follow Ramp as it bends left, heading east, for 173 m.', 'Arrive at Pharmacy.']);
     }
 });
@@ -52,7 +54,8 @@ it('leaves a route no closure affects as it was', function (): void {
     // A closed walkway elsewhere, and a longer closed way between the same two places
     walkwaysWithClosures('Tower Stairs', [walkway([[10.052, -20.022], [10.06, -20.03], [10.051, -20.021]], ['name' => 'Far Loop', 'closed' => true])]);
 
-    expect(requestRoute($this, ['from' => 'poi-cafe', 'to' => 'poi-pharmacy'])->assertOk()->json('route'))->toBe($before);
+    expect(requestRoute($this, ['from' => 'poi-cafe', 'to' => 'poi-pharmacy'])->assertOk()->json('route'))->toBe($before)
+        ->and($before)->toHaveKey('closures', []);
 });
 
 it('names on a step-free route only a closure usable without steps', function (): void {
@@ -86,4 +89,26 @@ it('still plans a route when a closed walkway cannot be read, and logs why', fun
     expect(requestRoute($this, ['from' => 'poi-cafe', 'to' => 'poi-pharmacy'])->assertOk()->json('route.notes'))
         ->toBe(['This route has steps; the steps below say where.']);
     expect($warnings)->toBe(['warning']);
+});
+
+it('gives a closed walkway drawn in several lines as they are drawn', function (): void {
+    seedRoutes();
+    walkwaysWithClosures('Stair Walk', [[
+        'type' => 'Feature',
+        'properties' => ['closed' => true],
+        'geometry' => ['type' => 'MultiLineString', 'coordinates' => [[[-20.022, 10.052], [-20.0215, 10.0515]], [[-20.0215, 10.0515], [-20.021, 10.051]]]],
+    ]]);
+
+    expect(requestRoute($this, ['from' => 'poi-cafe', 'to' => 'poi-pharmacy', 'step_free' => '1'])->assertOk()->json('route.closures'))
+        ->toBe([['name' => null, 'geometry' => ['type' => 'MultiLineString', 'coordinates' => [[[-20.022, 10.052], [-20.0215, 10.0515]], [[-20.0215, 10.0515], [-20.021, 10.051]]]]]]);
+});
+
+it('still calls a step-free route step-free when it goes around a closure', function (): void {
+    seedRoutes();
+    walkwaysWithClosures(more: [walkway([[10.052, -20.022], [10.051, -20.021]], ['closed' => true])]);
+
+    $response = requestRoute($this, ['from' => 'poi-cafe', 'to' => 'poi-pharmacy', 'step_free' => '1'])->assertOk();
+
+    expect($response->json('route.closures'))->toHaveCount(1)
+        ->and($response->json('route.summary'))->toEndWith(' on foot, step-free');
 });
