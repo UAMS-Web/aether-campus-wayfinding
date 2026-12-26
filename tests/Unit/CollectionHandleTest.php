@@ -22,7 +22,7 @@ function oldHandleLines(string $contents): array
 {
     $pattern = '/([\'"`])facilities\1|^\s*-\s*facilities\s*$|collections?(\.|:|=["\']?)facilities\b|\bfacilities collection\b/';
 
-    return array_values(preg_grep($pattern, preg_split('/\R/', $contents) ?: []) ?: []);
+    return array_values(array_filter(explode("\n", str_replace("\r", '', $contents)), static fn (string $line): bool => preg_match($pattern, $line) === 1));
 }
 
 it('names the old collection handle in no source file', function (): void {
