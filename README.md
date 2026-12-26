@@ -224,11 +224,19 @@ On the page:
 | Key | Environment variable | Default | What it does |
 | --- | --- | --- | --- |
 | `floor_plans.url` | `AETHER_CAMPUS_WAYFINDING_FLOOR_PLANS_URL` | `campus/buildings` | The path the floor plan pages are served under. Empty serves no pages; the tag still renders, with every floor shown and the switcher linking to each floor's section. |
-| `floor_plans.container` | `AETHER_CAMPUS_WAYFINDING_FLOOR_PLANS_CONTAINER` | unset | The asset container plan files are uploaded to. The files are the site's own; the add-on ships none. |
+| `floor_plans.container` | `AETHER_CAMPUS_WAYFINDING_FLOOR_PLANS_CONTAINER` | `floor_plans` | The asset container plan files are uploaded to. The files are the site's own; the add-on ships none. |
 
 The switcher's script and stylesheet are published with the campus map's, by the same `vendor:publish` command.
 
 On a multisite host, localize the facilities and floor plan entries to each site. A localization holds only what differs, and every other field, including which building a floor or place is in, comes from its origin. The add-on's directory, floor plan and QR code pages are served at the root and, for a site whose address has a path prefix such as `/fr/`, under that prefix too, and the links on a site's pages stay on that site. A downloaded QR code holds the address of the anchor's own site. After changing the sites, clear a cached route list.
+
+### The floor plans container
+
+The add-on owns the asset container plan files are uploaded to, so a site has none to set up:
+
+- **The disk.** The add-on adds a disk named `aether-campus-wayfinding-floor-plans` to the site's filesystems, unless the site's `config/filesystems.php` already defines one of that name. Its files are under `storage/app/public/floor-plans` and served at `/storage/floor-plans`, so the site needs `php artisan storage:link` once, as for any public disk under `storage/app/public`. To keep the files elsewhere, define a disk of that name in the site's config.
+- **The container.** After each `statamic:install`, which a Statamic site runs from Composer's `post-autoload-dump`, the add-on creates the `floor_plans` container on that disk if it does not exist, writing `content/assets/floor_plans.yaml`. Commit that file with the site's content. When the container already exists, whatever its disk, nothing changes.
+- **Another container.** Set `AETHER_CAMPUS_WAYFINDING_FLOOR_PLANS_CONTAINER` to the handle of a container the site already has; the add-on then creates none and points the plan field at that one.
 
 ## License
 
