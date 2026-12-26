@@ -6,6 +6,13 @@ namespace UAMSWeb\Aether\CampusWayfinding\Routing;
 
 /**
  * A walking route between two places: its line, length, time and steps.
+ *
+ * Each end and each step names its floor as a level and that floor's label,
+ * or null outdoors; a step's floor is where it begins. `floors` lists the
+ * floors the route passes through in order, outdoors as null, so a route that
+ * changes floors has two or more floors that are not null.
+ *
+ * @phpstan-type Floor array{level: int, label: string}
  */
 final readonly class Route
 {
@@ -16,10 +23,12 @@ final readonly class Route
      * @param  list<array{0: float, 1: float}>  $coordinates  The line, as GeoJSON positions (longitude, latitude).
      * @param  int  $meters  The distance, in whole meters.
      * @param  int  $seconds  The estimated walking time, in seconds.
-     * @param  list<array{instruction: string, meters: int, coordinate: int}>  $steps  What to do, in order, each with the index of the point of the line where it begins.
+     * @param  list<array{instruction: string, meters: int, coordinate: int, floor: ?Floor}>  $steps  What to do, in order, each with the index of the point of the line where it begins and the floor it begins on.
      * @param  list<string>  $notes  What a person should know before setting out.
      * @param  list<array{level: int, points: list<array{lat: float, lng: float}>}>  $floorLegs  The parts walked on a floor, in order.
      * @param  ?string  $floorPlansUrl  The address of the floor plans with the route drawn, when it goes inside.
+     * @param  ?Floor  $fromFloor  The floor the start is on, or null outdoors.
+     * @param  ?Floor  $toFloor  The floor the destination is on, or null outdoors.
      */
     public function __construct(
         public RouteEnd $from,
@@ -32,6 +41,8 @@ final readonly class Route
         public array $notes,
         public array $floorLegs = [],
         public ?string $floorPlansUrl = null,
+        public ?array $fromFloor = null,
+        public ?array $toFloor = null,
     ) {}
 
     /**
@@ -69,27 +80,47 @@ final readonly class Route
     public function toArray(): array
     {
         return [
-            'from' => self::end($this->from),
-            'to' => self::end($this->to),
+            'from' => self::end($this->from, $this->fromFloor),
+            'to' => self::end($this->to, $this->toFloor),
             'step_free' => $this->stepFree,
             'distance' => $this->meters,
             'duration' => $this->seconds,
             'summary' => $this->summary(),
             'geometry' => ['type' => 'LineString', 'coordinates' => $this->coordinates],
             'steps' => $this->steps,
+            'floors' => $this->floors(),
             'notes' => $this->notes,
             'floor_plans_url' => $this->floorPlansUrl,
         ];
     }
 
     /**
+     * The floors the route passes through, in order, outdoors as null, each
+     * once for every time the route comes to it.
+     *
+     * @return list<?Floor> The floors.
+     */
+    public function floors(): array
+    {
+        $floors = [];
+        foreach ([$this->fromFloor, ...array_column($this->steps, 'floor'), $this->toFloor] as $floor) {
+            if ($floors === [] || $floors[array_key_last($floors)] !== $floor) {
+                $floors[] = $floor;
+            }
+        }
+
+        return $floors;
+    }
+
+    /**
      * One end of the route as the endpoint returns it.
      *
      * @param  RouteEnd  $end  The end.
-     * @return array{id: string, title: string, entrance: ?string, arrival: ?string, lat: float, lng: float} The end.
+     * @param  ?Floor  $floor  The floor it is on, or null outdoors.
+     * @return array{id: string, title: string, entrance: ?string, arrival: ?string, lat: float, lng: float, floor: ?Floor} The end.
      */
-    private static function end(RouteEnd $end): array
+    private static function end(RouteEnd $end, ?array $floor): array
     {
-        return ['id' => $end->id, 'title' => $end->title, 'entrance' => $end->entrance, 'arrival' => $end->arrival, 'lat' => $end->lat, 'lng' => $end->lng];
+        return ['id' => $end->id, 'title' => $end->title, 'entrance' => $end->entrance, 'arrival' => $end->arrival, 'lat' => $end->lat, 'lng' => $end->lng, 'floor' => $floor];
     }
 }

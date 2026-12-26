@@ -413,7 +413,10 @@ final readonly class RoutePlanner
         // Point each step at the line's point where it begins, once repeated points are dropped
         [$line, $at] = self::distinct($coordinates);
         $steps = $describe ? Directions::steps($start, $destination, $this->legs($graph, $way['nodes'], $way['edges'], $doors, $start, $destination), $toPath, $fromPath, $this->landmarks($start, $destination)) : [];
-        $steps = array_map(static fn (array $step): array => ['instruction' => $step['instruction'], 'meters' => $step['meters'], 'coordinate' => $at[$step['coordinate']]], $steps);
+
+        // Name the floor of each point of the line, as each step begins on one
+        $floors = $this->floors($graph, $way['nodes'], $way['edges'], $start, $destination);
+        $steps = array_map(static fn (array $step): array => ['instruction' => $step['instruction'], 'meters' => $step['meters'], 'coordinate' => $at[$step['coordinate']], 'floor' => $floors[$step['coordinate']]], $steps);
 
         // The building whose floor plans the route is first drawn on: the start's when it starts inside
         $inside = $start->level !== null ? $start : ($destination->level !== null ? $destination : null);
@@ -429,6 +432,8 @@ final readonly class RoutePlanner
             notes: $describe ? [...self::notes($start, $destination, $way['edges']), ...($stepFree ? self::doorNotes($way['nodes'], $way['edges'], $doors) : [])] : [],
             floorLegs: self::floorLegs($graph, $way['nodes'], $start, $destination),
             floorPlansUrl: $describe && $inside?->building !== null ? RouteOnFloors::url($inside->building, $start->id, $destination->id, $stepFree) : null,
+            fromFloor: $floors[0],
+            toFloor: $floors[count($floors) - 1],
         );
     }
 
@@ -509,6 +514,47 @@ final readonly class RoutePlanner
         }
 
         return $legs;
+    }
+
+    /**
+     * The floor of each point of a way's line as the steps count them: the
+     * start, each node, then the destination. A node takes its name from the
+     * edge it begins, or from the edge it ends when that one is an entrance
+     * or it is the last, so a node beside an entrance is named by the
+     * building it is in. The first or last node, with only an entrance beside
+     * it, is just inside the door of the end it is next to, and is named as
+     * that end is.
+     *
+     * @param  PathGraph  $graph  The walkways.
+     * @param  list<string>  $nodes  The nodes passed, in order.
+     * @param  list<Edge>  $edges  The edges between them.
+     * @param  RouteEnd  $start  Where the route starts.
+     * @param  RouteEnd  $destination  Where it ends.
+     * @return non-empty-list<?array{level: int, label: string}> The floors, null outdoors.
+     */
+    private function floors(PathGraph $graph, array $nodes, array $edges, RouteEnd $start, RouteEnd $destination): array
+    {
+        $names = $this->floorNames($graph, $nodes, $edges, $start, $destination);
+        $floor = static fn (?int $level, ?string $label): ?array => $level === null ? null : ['level' => $level, 'label' => $label ?? "Level {$level}"];
+
+        // The ends by their own buildings' floor plans
+        $from = $this->floorLabels($start->building);
+        $to = $this->floorLabels($destination->building);
+        $floors = [$floor($start->level, $start->level === null ? null : $from[$start->level] ?? null)];
+        $walkway = static fn (int $index): bool => isset($edges[$index]) && ($edges[$index]['kind'] ?? null) !== PathGraphReader::ENTRANCE;
+        foreach ($nodes as $index => $key) {
+            $level = $graph->nodes[$key]['level'] ?? null;
+            $label = match (true) {
+                $level === null || $names === [] => null,
+                $walkway($index) => $names[$index]($level),
+                $walkway($index - 1) => $names[$index - 1]($level),
+                default => ($index === 0 ? $from : $to)[$level] ?? null,
+            };
+            $floors[] = $floor($level, $label);
+        }
+        $floors[] = $floor($destination->level, $destination->level === null ? null : $to[$destination->level] ?? null);
+
+        return $floors;
     }
 
     /**
