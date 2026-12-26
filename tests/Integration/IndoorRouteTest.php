@@ -222,3 +222,17 @@ it('names a floor by its level where no floor plan says which floor it is', func
 
     expect(array_values(preg_grep('/^Take /', $said) ?: []))->toBe(['Take the elevator to Level 7.', 'Take the elevator to Level 2.']);
 });
+
+it('names a floor by its level when the way crosses into another building indoors', function (): void {
+    // In from Central Building's door, up its stairs and over a bridge into Old Building
+    seedIndoorRoutes(walkways: [
+        ...indoorWalkways(),
+        walkway([[10.051, -20.02], [10.0512, -20.02]], ['level' => 2]),
+    ]);
+    saveFloorPlan('floor-old-2', ['title' => 'Old mezzanine', 'building' => ['building-2'], 'order' => 2, 'description' => 'Across the bridge.']);
+    saveFacility('poi-annex', 'point_of_interest', ['title' => 'Records office', 'building' => ['building-2'], 'floor_label' => 'Old mezzanine', 'map' => ['lat' => 10.0512, 'lng' => -20.02]]);
+
+    $said = instructions(requestRoute($this, ['from' => 'poi-pharmacy', 'to' => 'poi-annex'])->assertOk());
+
+    expect(array_values(preg_grep('/^Take /', $said) ?: []))->toBe(['Take the stairs to Level 2.']);
+});

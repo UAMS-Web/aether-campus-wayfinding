@@ -471,20 +471,35 @@ final readonly class RoutePlanner
 
     /**
      * How each edge of a way names a floor: by the floor plans of the building
-     * it is in. Before the first entrance the way is in the start's building,
-     * after the last in the destination's; where that does not say which, the
-     * floor is named by its level.
+     * it is in. Before the first entrance the way is in the start's building
+     * when that entrance is one of its own, and after the last in the
+     * destination's likewise; where that does not say which, as when a way
+     * crosses from one building into another indoors, the floor is named by
+     * its level.
      *
-     * @param  list<Edge>  $edges  The edges, in order.
+     * @param  PathGraph  $graph  The walkways.
+     * @param  list<string>  $nodes  The nodes passed, in order.
+     * @param  list<Edge>  $edges  The edges between them.
      * @param  RouteEnd  $start  Where the route starts.
      * @param  RouteEnd  $destination  Where it ends.
      * @return list<Closure(?int): ?string> The floor's name from its level, for each edge.
      */
-    private function floorNames(array $edges, RouteEnd $start, RouteEnd $destination): array
+    private function floorNames(PathGraph $graph, array $nodes, array $edges, RouteEnd $start, RouteEnd $destination): array
     {
         $doors = array_keys(array_filter($edges, static fn (array $edge): bool => ($edge['kind'] ?? null) === PathGraphReader::ENTRANCE));
         $from = $start->level === null ? [] : $this->floorLabels($start->building);
         $to = $destination->level === null ? [] : $this->floorLabels($destination->building);
+
+        // Keep a building's labels only when the entrance next to its end of the way is its own
+        $own = function (RouteEnd $end, int $index) use ($graph, $nodes, $edges): bool {
+            $theirs = $end->building === null ? [] : $this->doors($graph, [$end->building]);
+
+            return isset($theirs[$nodes[$index]]) || isset($theirs[$edges[$index]['to']]);
+        };
+        if ($doors !== []) {
+            $from = $from === [] || $own($start, $doors[0]) ? $from : [];
+            $to = $to === [] || $own($destination, $doors[count($doors) - 1]) ? $to : [];
+        }
         $names = [];
         foreach (array_keys($edges) as $index) {
             // With no entrance on the way, both ends are in the same buildings throughout
@@ -542,7 +557,7 @@ final readonly class RoutePlanner
      */
     private function legs(PathGraph $graph, array $nodes, array $edges, array $doors, RouteEnd $start, RouteEnd $destination): array
     {
-        $floors = $this->floorNames($edges, $start, $destination);
+        $floors = $this->floorNames($graph, $nodes, $edges, $start, $destination);
         $legs = [];
         foreach ($edges as $index => $edge) {
             // An entrance without a name in the path file takes the building's label for it
