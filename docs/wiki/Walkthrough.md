@@ -22,6 +22,16 @@ The list includes `uams-web/aether-campus-wayfinding`.
 
 **Note:** in this release the add-on adds no collection, block, page or Control Panel screen, so installing it changes nothing a visitor or an editor sees.
 
+## 3. Build the map's tiles
+
+This step is for a site that wants a drawn map and has its campus as GeoJSON. It needs a release with the tile builder.
+
+```bash
+php artisan aether-campus-wayfinding:build-tiles buildings.geojson walkways=paths.geojson --output=public/map/campus.pmtiles
+```
+
+Each file becomes one layer of the tiles. Serve the `.pmtiles` file from anywhere that answers range requests, name it in the site's MapLibre style as `pmtiles://` followed by its address, and set `AETHER_CAMPUS_WAYFINDING_MAP_STYLE_URL` to the style's address. The README's [Building the tile file](https://github.com/UAMS-Web/aether-campus-wayfinding#building-the-tile-file) section lists the command's inputs and limits.
+
 ## Go further
 
 - [Task guide](Task-guide.md): publish the configuration file to the site.

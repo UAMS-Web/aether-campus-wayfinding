@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\URL;
 use Statamic\Testing\Concerns\PreventsSavingStacheItemsToDisk;
@@ -230,4 +231,19 @@ it('writes the QR code start point pages the browser tests open', function (): v
     expect(File::get($pages.'/campus/at/k7m2p9qx/index.html'))->toContain('<h1>You are at Clinic</h1>')->toContain('data-campus-map')
         ->and(File::get($pages.'/campus/at/zzzzzzzz/index.html'))->toContain('<h1>This code is not in use</h1>')->not->toContain('data-campus-map')
         ->and($response->status())->toBe(200);
+});
+
+it('builds the tile file the browser tests read', function (): void {
+    $pages = dirname(__DIR__, 2).'/storage/browser-pages';
+    $fixtures = __DIR__.'/../Fixtures/campus-data';
+    File::ensureDirectoryExists($pages);
+
+    $code = Artisan::call('aether-campus-wayfinding:build-tiles', [
+        'input' => [$fixtures.'/buildings.geojson', $fixtures.'/paths.geojson'],
+        '--output' => $pages.'/campus.pmtiles',
+        '--min-zoom' => '14',
+        '--max-zoom' => '16',
+    ]);
+
+    expect($code)->toBe(0);
 });

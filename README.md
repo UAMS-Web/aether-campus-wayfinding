@@ -63,6 +63,19 @@ The map is drawn over the list only when the site names a map style:
 | `map.block` | `AETHER_CAMPUS_WAYFINDING_MAP_BLOCK` | `true` | Offers the block in the page builder. `false` keeps it out of the picker. |
 | `map.style_url` | `AETHER_CAMPUS_WAYFINDING_MAP_STYLE_URL` | unset | The [MapLibre style](https://maplibre.org/maplibre-style-spec/) the map draws, which may name `pmtiles://` sources. It is the site's own URL; the add-on ships no tiles. Unset, the block is the list alone. |
 
+### Building the tile file
+
+The add-on builds a [PMTiles](https://docs.protomaps.com/pmtiles/) file of vector tiles from a site's own GeoJSON, with no other tool to install:
+
+```bash
+php artisan aether-campus-wayfinding:build-tiles buildings.geojson walkways=paths.geojson --output=public/map/campus.pmtiles
+```
+
+- Each input is a GeoJSON `FeatureCollection` and becomes one layer, named for the file or as `layer=path`. It may hold `Point`, `LineString` and `Polygon` features and their `Multi` forms, at latitudes up to 85.05 degrees. Text, number and true or false properties go into the tiles; a list or an object is refused.
+- Zooms 10 to 16 are built, changed with `--min-zoom` and `--max-zoom` (20 at most). MapLibre stretches the highest zoom for closer views.
+- Nothing is published. Put the file wherever the site serves static files with range requests, and name it in the site's map style as a source, `"url": "pmtiles://https://example.org/map/campus.pmtiles"`, with `source-layer` set to a layer's name. `map.style_url` below is the setting that holds the style's address.
+- Each input file is read whole, up to 20 MB, and one build writes at most 100,000 tiles.
+
 The map's script and stylesheet load only on pages that carry the block. Publish them to `public/vendor/aether-campus-wayfinding/frontend` after installing or updating the add-on:
 
 ```bash

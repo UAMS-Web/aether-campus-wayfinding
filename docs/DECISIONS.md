@@ -179,3 +179,13 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 **Open.** Whether the chosen publishing route serves the file with partial (range) requests is unmeasured, and it is measured before the build step is written. The build step's inputs and trigger are recorded when it is written.
 
 **Companion.** `UAMS-Web/uams-operations#303`.
+
+## 2026-12-25: The add-on ships a generic PMTiles builder, written in PHP (#108)
+
+**Decision.** This supersedes the 2026-12-25 entry "The PMTiles file is built and published by a workflow in this repository". The add-on builds a PMTiles file and publishes nothing: a site's data and publishing live in its host application or its own operations repository, which calls the builder. The entry point is `php artisan aether-campus-wayfinding:build-tiles <inputs...> --output=<file>`, with `--min-zoom` (10) and `--max-zoom` (16). Its inputs are GeoJSON `FeatureCollection` files of points, lines and polygons, one layer each; its output is a version 3 PMTiles file of gzipped vector tiles. It needs PHP and its `zlib` extension, and no other tool. The file's address stays in the site's map style, which `map.style_url` names.
+
+**Why.** The add-on serves any campus, so one campus's data and publishing do not belong in it. Writing the two formats in PHP runs wherever the site runs, on macOS and Windows alike, and is tested without installing anything; the browser test reads a built file with the libraries the map uses.
+
+**Rejected.** Calling `tippecanoe`, which every site would have to install and which has no native Windows build. Calling Planetiler, which needs Java. A PHP package for either format, which adds a dependency. Accepted cost: no line simplification or feature dropping at low zooms, which campus-sized data does not need.
+
+**Companion.** `UAMS-Web/aether-campus-wayfinding#108`, `UAMS-Web/uams-operations#366`.
