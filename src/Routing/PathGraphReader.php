@@ -10,7 +10,8 @@ use JsonException;
  * Reads the campus walkways from a GeoJSON file into a graph.
  *
  * The file is a `FeatureCollection` of `LineString` and `MultiLineString`
- * features, one walkway each, drawn so that walkways meet at shared points.
+ * features, one walkway each, drawn so that walkways meet at shared points,
+ * and of `Point` connectors.
  * Each feature's properties may say:
  *
  * - `name`: what the walkway is called, used in the route's steps;
@@ -22,10 +23,23 @@ use JsonException;
  * A property of the wrong type is an error rather than a default, so a
  * walkway with steps is never read as step-free.
  *
+ * Indoors, a line also has a `level`, a whole number: its points join only
+ * lines on the same level. A line without one is outdoors. A connector is a
+ * `Point` with a `kind` (`stairs`, `elevator`, `escalator` or `ramp`) and
+ * `levels`, the two or more levels it serves; it joins them at that point.
+ * Stairs and escalators count as steps, and `closed` leaves a connector out.
+ *
  * @phpstan-import-type Edge from PathGraph
  */
 final class PathGraphReader
 {
+    /**
+     * The kinds of connector, each with whether it counts as steps.
+     *
+     * @var array<string, bool>
+     */
+    private const array CONNECTORS = ['stairs' => true, 'elevator' => false, 'escalator' => true, 'ramp' => false];
+
     /**
      * Read a path file.
      *
@@ -56,8 +70,14 @@ final class PathGraphReader
         $nodes = [];
         $edges = [];
         foreach ($data['features'] as $index => $feature) {
-            foreach ($this->stretches($feature, "feature {$index} of the path file {$path}") as [$a, $b, $properties]) {
-                $this->connect($nodes, $edges, $a, $b, $properties);
+            $where = "feature {$index} of the path file {$path}";
+            if (self::isConnector($feature)) {
+                $this->join($nodes, $edges, $feature, $where);
+
+                continue;
+            }
+            foreach ($this->stretches($feature, $where) as [$a, $b, $properties, $level]) {
+                $this->connect($nodes, $edges, $a, $b, $properties, $level);
             }
         }
 
@@ -70,7 +90,7 @@ final class PathGraphReader
      *
      * @param  mixed  $feature  The feature.
      * @param  string  $where  The feature, as an error message names it.
-     * @return list<array{0: array{lat: float, lng: float}, 1: array{lat: float, lng: float}, 2: array{steps: bool, name: ?string, surface: ?string, slope: ?string}}> The stretches.
+     * @return list<array{0: array{lat: float, lng: float}, 1: array{lat: float, lng: float}, 2: array{steps: bool, name: ?string, surface: ?string, slope: ?string}, 3: ?int}> The stretches, each with its level.
      */
     private function stretches(mixed $feature, string $where): array
     {
@@ -93,6 +113,10 @@ final class PathGraphReader
             'surface' => self::text($properties, 'surface', $where),
             'slope' => self::text($properties, 'slope', $where),
         ];
+        $level = $properties['level'] ?? null;
+        if ($level !== null && ! is_int($level)) {
+            throw new InvalidPathData("The {$where} has a \"level\" property that is not a whole number.");
+        }
 
         // Read its lines: one for a LineString, several for a MultiLineString
         $geometry = $feature['geometry'];
@@ -107,7 +131,7 @@ final class PathGraphReader
         foreach ($lines as $line) {
             $points = self::points($line, $where);
             for ($i = 1, $count = count($points); $i < $count; $i++) {
-                $stretches[] = [$points[$i - 1], $points[$i], $read];
+                $stretches[] = [$points[$i - 1], $points[$i], $read, $level];
             }
         }
 
@@ -115,26 +139,85 @@ final class PathGraphReader
     }
 
     /**
+     * Whether a feature is a connector: a `Point` that says what kind it is, or
+     * which levels it serves. Any other point is refused as not a walkway.
+     *
+     * @param  mixed  $feature  The feature.
+     *
+     * @phpstan-assert-if-true array{geometry: array<array-key, mixed>, properties: array<array-key, mixed>} $feature
+     */
+    private static function isConnector(mixed $feature): bool
+    {
+        return is_array($feature) && ($feature['type'] ?? null) === 'Feature'
+            && is_array($feature['geometry'] ?? null) && ($feature['geometry']['type'] ?? null) === 'Point'
+            && is_array($feature['properties'] ?? null)
+            && (array_key_exists('kind', $feature['properties']) || array_key_exists('levels', $feature['properties']));
+    }
+
+    /**
+     * Join the levels a connector serves, at its point, with an edge each way
+     * between every two of them; none for a closed connector. The edges have no
+     * length: what a connector costs is for routing to decide.
+     *
+     * @param  array<string, array{lat: float, lng: float, level?: int}>  $nodes  The nodes so far.
+     * @param  array<string, list<Edge>>  $edges  The edges so far.
+     * @param  array{geometry: array<array-key, mixed>, properties: array<array-key, mixed>}  $feature  The connector.
+     * @param  string  $where  The feature, as an error message names it.
+     */
+    private function join(array &$nodes, array &$edges, array $feature, string $where): void
+    {
+        // Read what the connector is, and the levels it serves
+        $properties = $feature['properties'];
+        if (self::flag($properties, 'closed', $where)) {
+            return;
+        }
+        $kind = self::text($properties, 'kind', $where);
+        if ($kind === null || ! isset(self::CONNECTORS[$kind])) {
+            throw new InvalidPathData("The {$where} is a connector whose \"kind\" is not one of ".implode(', ', array_keys(self::CONNECTORS)).'.');
+        }
+        $levels = $properties['levels'] ?? null;
+        if (! is_array($levels) || ! array_is_list($levels) || array_filter($levels, is_int(...)) !== $levels || count(array_unique($levels)) < 2 || count(array_unique($levels)) !== count($levels)) {
+            throw new InvalidPathData("The {$where} is a connector whose \"levels\" is not a list of two or more different whole numbers.");
+        }
+        $name = self::text($properties, 'name', $where);
+        [$point] = self::positions([$feature['geometry']['coordinates'] ?? null], $where);
+
+        // Add the point on each level, and an edge each way between every two
+        foreach ($levels as $level) {
+            $nodes[PathGraph::key($point['lat'], $point['lng'], $level)] ??= $point + ['level' => $level];
+        }
+        foreach ($levels as $from) {
+            foreach ($levels as $to) {
+                if ($from !== $to) {
+                    $edges[PathGraph::key($point['lat'], $point['lng'], $from)][] = ['to' => PathGraph::key($point['lat'], $point['lng'], $to), 'meters' => 0.0, 'steps' => self::CONNECTORS[$kind], 'name' => $name, 'surface' => null, 'slope' => null, 'kind' => $kind];
+                }
+            }
+        }
+    }
+
+    /**
      * Join two points with an edge each way, adding them as nodes.
      *
-     * @param  array<string, array{lat: float, lng: float}>  $nodes  The nodes so far.
+     * @param  array<string, array{lat: float, lng: float, level?: int}>  $nodes  The nodes so far.
      * @param  array<string, list<Edge>>  $edges  The edges so far.
      * @param  array{lat: float, lng: float}  $a  One end.
      * @param  array{lat: float, lng: float}  $b  The other end.
      * @param  array{steps: bool, name: ?string, surface: ?string, slope: ?string}  $properties  The walkway's properties.
+     * @param  ?int  $level  The walkway's level, or null outdoors.
      */
-    private function connect(array &$nodes, array &$edges, array $a, array $b, array $properties): void
+    private function connect(array &$nodes, array &$edges, array $a, array $b, array $properties, ?int $level): void
     {
         // Skip a stretch whose ends share a node
-        $from = PathGraph::key($a['lat'], $a['lng']);
-        $to = PathGraph::key($b['lat'], $b['lng']);
+        $from = PathGraph::key($a['lat'], $a['lng'], $level);
+        $to = PathGraph::key($b['lat'], $b['lng'], $level);
         if ($from === $to) {
             return;
         }
 
         // Add both ends and an edge each way
-        $nodes[$from] ??= $a;
-        $nodes[$to] ??= $b;
+        $floor = $level === null ? [] : ['level' => $level];
+        $nodes[$from] ??= $a + $floor;
+        $nodes[$to] ??= $b + $floor;
         $meters = Geo::meters($a['lat'], $a['lng'], $b['lat'], $b['lng']);
         $edges[$from][] = ['to' => $to, 'meters' => $meters, ...$properties];
         $edges[$to][] = ['to' => $from, 'meters' => $meters, ...$properties];
@@ -154,7 +237,18 @@ final class PathGraphReader
             throw new InvalidPathData("The {$where} has a line with fewer than two points.");
         }
 
-        // Each position is a longitude and a latitude, in range
+        return self::positions($line, $where);
+    }
+
+    /**
+     * Read positions, each a longitude and a latitude, in range.
+     *
+     * @param  array<array-key, mixed>  $line  The positions.
+     * @param  string  $where  The feature, as an error message names it.
+     * @return list<array{lat: float, lng: float}> The points.
+     */
+    private static function positions(array $line, string $where): array
+    {
         $points = [];
         foreach ($line as $position) {
             $lng = is_array($position) ? ($position[0] ?? null) : null;
