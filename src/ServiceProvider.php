@@ -5,16 +5,20 @@ declare(strict_types=1);
 namespace UAMSWeb\Aether\CampusWayfinding;
 
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Console\Command;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
+use Statamic\Assets\AssetContainer;
 use Statamic\Events\EntryBlueprintFound;
 use Statamic\Facades\Blueprint;
 use Statamic\Fields\Blueprint as BlueprintObject;
 use Statamic\Providers\AddonServiceProvider;
+use Statamic\Statamic;
 use UAMSWeb\Aether\CampusWayfinding\Beacons\BeaconTable;
+use UAMSWeb\Aether\CampusWayfinding\FloorPlans\FloorPlanContainer;
 use UAMSWeb\Aether\CampusWayfinding\FloorPlans\FloorPlanDirectory;
 use UAMSWeb\Aether\CampusWayfinding\Http\Controllers\RouteController;
 use UAMSWeb\Aether\CampusWayfinding\Routing\RouteFailure;
@@ -24,13 +28,16 @@ use UAMSWeb\Aether\PageBuilder\BlockRegistry;
  * Service provider for the add-on.
  *
  * The host application discovers it through `extra.laravel.providers` in
- * `composer.json`. Statamic finds the `Tags` classes under this namespace by
- * itself, serves `resources/fieldsets/` as `aether-campus-wayfinding::<handle>`
- * and `resources/views/` under the same namespace, and `routes/actions.php`
- * under `/!/aether-campus-wayfinding/`, and `routes/web.php` from the site's
- * root. `bootAddon()` serves the block's page builder view, limits route
- * requests, serves the floor plans collection's blueprint, and registers the
- * Campus Map block, unless the host's config turns it off.
+ * `composer.json`. Statamic finds the `Tags`, `Actions` and `Listeners` classes
+ * under this namespace by itself, serves `resources/fieldsets/` as
+ * `aether-campus-wayfinding::<handle>` and `resources/views/` under the same
+ * namespace, and `routes/actions.php` under `/!/aether-campus-wayfinding/`, and
+ * `routes/web.php` from the site's root. `register()` adds the floor plans
+ * disk, and `bootAddon()` serves the block's page builder view and the QR code
+ * start points and beacons collections' blueprints, limits route, place and
+ * beacon requests, serves the floor plans collection's blueprint, creates the
+ * floor plans container after `statamic:install`, and registers the Campus Map
+ * block, unless the host's config turns it off.
  */
 class ServiceProvider extends AddonServiceProvider
 {
@@ -76,6 +83,17 @@ class ServiceProvider extends AddonServiceProvider
     ];
 
     /**
+     * Add the floor plans disk to the host's filesystems, unless the host defines one of that name.
+     */
+    #[\Override]
+    public function register(): void
+    {
+        parent::register();
+
+        FloorPlanContainer::registerDisk();
+    }
+
+    /**
      * Boot the add-on once Statamic has booted.
      */
     public function bootAddon(): void
@@ -106,6 +124,13 @@ class ServiceProvider extends AddonServiceProvider
         // Serve the floor plan blueprint as the floor plans collection's own, and point its plan field at the host's container
         Blueprint::addNamespace('collections.'.FloorPlanDirectory::COLLECTION, self::floorPlanBlueprintPath());
         Event::listen(EntryBlueprintFound::class, self::useFloorPlanContainer(...));
+
+        // Create the add-on's floor plans container after every statamic:install, which does nothing once it exists
+        Statamic::afterInstalled(static function (mixed $command): void {
+            if (FloorPlanContainer::ensure() instanceof AssetContainer && $command instanceof Command) {
+                $command->info('Created the '.FloorPlanContainer::HANDLE.' asset container for floor plans.');
+            }
+        });
 
         // Offer the block in the page builder, unless the host turned it off
         if (filter_var(config('aether-campus-wayfinding.map.block'), FILTER_VALIDATE_BOOLEAN)) {

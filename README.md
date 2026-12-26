@@ -161,7 +161,11 @@ Every answer, success or failure and the `429` included, carries `version`, the 
 
 The walkways come from a GeoJSON file the site provides: a `FeatureCollection` of `LineString` or `MultiLineString` features, one per walkway, drawn so that walkways meet at shared points. Each may have a `name`, which the steps use, `steps: true` for a walkway with steps, a `surface` and a `slope` in words (such as `brick` or `steep`), which the steps mention, and `closed: true` to leave it out of every route. A place joins the walkways at a point of a walkway (a vertex), never partway along a straight stretch, so draw a point within `routing.snap_distance` of every place and entrance a walkway serves. The file is parsed once per change and kept in the application cache.
 
-The same file can describe the inside of buildings. Give each indoor line a whole-number `level` (such as `1`, or `-1` for a basement): its points join only lines on the same level, and a line without one is outdoors. Join levels with a connector, a `Point` feature with a `kind` (`stairs`, `elevator`, `escalator` or `ramp`) and `levels`, the two or more levels it serves, drawn where a line on each of those levels has a point. A connector may have a `name`, and `closed: true` takes it out of use. Stairs and escalators count as steps. A route counts an elevator's wait, so it takes the stairs beside one for up to three levels and the elevator for more, and a step-free route never takes stairs or escalators. Routes do not yet go inside: they start and end on outdoor walkways. [`docs/INDOOR-AUTHORING.md`](docs/INDOOR-AUTHORING.md) says how to draw a building's corridors and connectors in a GIS tool, and `php artisan aether-campus-wayfinding:check-walkways [path]` checks a file before it is uploaded: it reports corridors no route reaches and connectors that join nothing, naming each feature, and exits non-zero when it finds one.
+The same file can describe the inside of buildings. Give each indoor line a whole-number `level` (such as `1`, or `-1` for a basement): its points join only lines on the same level, and a line without one is outdoors. Join levels with a connector, a `Point` feature with a `kind` (`stairs`, `elevator`, `escalator` or `ramp`) and `levels`, the two or more levels it serves, drawn where a line on each of those levels has a point. A connector may have a `name`, and `closed: true` takes it out of use. Stairs and escalators count as steps. A route counts an elevator's wait, so it takes the stairs beside one for up to three levels and the elevator for more, and a step-free route never takes stairs or escalators. Join a building to the walkways outside with a `Point` of kind `entrance`, with the `level` it opens onto, drawn where an outdoor line and a line on that level both have a point; set `steps: true` on one with a step. Draw it at the building's entrance point, so a step-free route avoids an entrance the building records as not step-free.
+
+A route goes inside to a point of interest that has its own map point and is on a floor plan (by its Building and Floor Label), when a line on that floor's level has a point within 30 meters of it. **The level is the floor plan's Order**, so number a building's floor plans with the same numbers as the levels in this file. Other places are reached outdoors. A route between two outdoor places never cuts through a building.
+
+[`docs/INDOOR-AUTHORING.md`](docs/INDOOR-AUTHORING.md) says how to draw a building's corridors, connectors and entrances in a GIS tool, and `php artisan aether-campus-wayfinding:check-walkways [path]` checks a file before it is uploaded: it reports corridors no route reaches and connectors and entrances that join nothing, naming each feature, and exits non-zero when it finds one.
 
 The rate limit counts requests by the visitor's address as Laravel reads it. Behind a load balancer or proxy, configure the application's trusted proxies, or every visitor shares the proxy's address and one limit.
 
@@ -222,11 +226,19 @@ On the page:
 | Key | Environment variable | Default | What it does |
 | --- | --- | --- | --- |
 | `floor_plans.url` | `AETHER_CAMPUS_WAYFINDING_FLOOR_PLANS_URL` | `campus/buildings` | The path the floor plan pages are served under. Empty serves no pages; the tag still renders, with every floor shown and the switcher linking to each floor's section. |
-| `floor_plans.container` | `AETHER_CAMPUS_WAYFINDING_FLOOR_PLANS_CONTAINER` | unset | The asset container plan files are uploaded to. The files are the site's own; the add-on ships none. |
+| `floor_plans.container` | `AETHER_CAMPUS_WAYFINDING_FLOOR_PLANS_CONTAINER` | `floor_plans` | The asset container plan files are uploaded to. The files are the site's own; the add-on ships none. |
 
 The switcher's script and stylesheet are published with the campus map's, by the same `vendor:publish` command.
 
 On a multisite host, localize the facilities and floor plan entries to each site. A localization holds only what differs, and every other field, including which building a floor or place is in, comes from its origin. The add-on's directory, floor plan and QR code pages are served at the root and, for a site whose address has a path prefix such as `/fr/`, under that prefix too, and the links on a site's pages stay on that site. A downloaded QR code holds the address of the anchor's own site. After changing the sites, clear a cached route list.
+
+### The floor plans container
+
+The add-on owns the asset container plan files are uploaded to, so a site has none to set up:
+
+- **The disk.** The add-on adds a disk named `aether-campus-wayfinding-floor-plans` to the site's filesystems, unless the site's `config/filesystems.php` already defines one of that name. Its files are under `storage/app/public/floor-plans` and served at `/storage/floor-plans`, so the site needs `php artisan storage:link` once, as for any public disk under `storage/app/public`. To keep the files elsewhere, define a disk of that name in the site's config.
+- **The container.** After each `statamic:install`, which a Statamic site runs from Composer's `post-autoload-dump`, the add-on creates the `floor_plans` container on that disk if it does not exist, writing `content/assets/floor_plans.yaml`. Commit that file with the site's content. When the container already exists, whatever its disk, nothing changes.
+- **Another container.** Set `AETHER_CAMPUS_WAYFINDING_FLOOR_PLANS_CONTAINER` to the handle of a container the site already has; the add-on then creates none and points the plan field at that one.
 
 ## License
 

@@ -18,6 +18,7 @@ final readonly class FloorPlan
      * @param  string  $description  The text description of the floor.
      * @param  ?PlanDrawing  $drawing  The plan, or null when the floor has none or it cannot be drawn.
      * @param  bool  $planFailed  Whether the floor names a plan file that could not be drawn.
+     * @param  int  $order  Where the floor comes in the building, lowest first; routes read it as the floor's level.
      * @param  list<Place>  $places  The points of interest on this floor, by title.
      */
     public function __construct(
@@ -27,6 +28,7 @@ final readonly class FloorPlan
         public string $description,
         public ?PlanDrawing $drawing,
         public bool $planFailed,
+        public int $order,
         public array $places = [],
     ) {}
 
@@ -37,7 +39,7 @@ final readonly class FloorPlan
      */
     public function withPlaces(array $places): self
     {
-        return new self($this->id, $this->label, $this->slug, $this->description, $this->drawing, $this->planFailed, $places);
+        return new self($this->id, $this->label, $this->slug, $this->description, $this->drawing, $this->planFailed, $this->order, $places);
     }
 
     /**

@@ -18,11 +18,16 @@ namespace UAMSWeb\Aether\CampusWayfinding\Routing;
  * - a corridor's end that stops short of a point of another corridor or
  *   connector on its level, within `NEAR_MISS` meters, without sharing it;
  * - a connector serving a level that has no corridors;
- * - a connector that is not on a point of a corridor on a level it serves.
+ * - a connector that is not on a point of a corridor on a level it serves;
+ * - an entrance whose level has no corridors, or that is not on a point of a
+ *   corridor on its level or of an outdoor line;
+ * - corridors joined to each other that reach no entrance, so no route goes
+ *   in, reported once at the first of them unless that one feature is
+ *   already reported as joining nothing.
  *
  * Closed features are checked like open ones: closing one is temporary, and
- * its drawing has to be right when it opens again. Outdoor lines are not
- * checked; they never join a level.
+ * its drawing has to be right when it opens again. Outdoor lines are read
+ * only as where an entrance stands; they never join a level.
  */
 final readonly class WalkwaysCheck
 {
@@ -52,7 +57,7 @@ final readonly class WalkwaysCheck
         }
 
         // The reader has checked every feature's shape, so read the indoor features as they are
-        [$lines, $connectors] = self::indoorFeatures($path);
+        [$lines, $connectors, $outdoors] = self::indoorFeatures($path);
 
         // Which features touch each point of each level
         $touching = [];
@@ -75,7 +80,19 @@ final readonly class WalkwaysCheck
             $problems[$index] = $this->lineProblems($index, $line, $lines, $connectors, $touching);
         }
         foreach ($connectors as $index => $connector) {
-            $problems[$index] = $this->connectorProblems($index, $connector, $lines, $touching);
+            $problems[$index] = $this->connectorProblems($index, $connector, $lines, $outdoors, $touching);
+        }
+
+        // Each group of joined corridors that no entrance opens onto
+        foreach (self::groups($touching) as $group) {
+            $first = min($group);
+            $hasLine = array_intersect_key($lines, array_flip($group)) !== [];
+            $hasEntrance = array_filter($group, static fn (int $index): bool => isset($connectors[$index]) && $connectors[$index]['entrance']) !== [];
+            if (! $hasLine || $hasEntrance || (count($group) === 1 && $problems[$first] !== [])) {
+                continue;
+            }
+            $named = isset($lines[$first]) ? self::name($first, $lines[$first]['name']).' on level '.$lines[$first]['level'] : self::name($first, $connectors[$first]['name']);
+            $problems[$first][] = $named.(count($group) === 1 ? ' reaches' : ', and the '.(count($group) - 1).' '.(count($group) === 2 ? 'feature' : 'features').' joined to it, reach').' no entrance, so no route goes in. Join them to the walkways outside with a Point of kind "entrance".';
         }
         ksort($problems);
 
@@ -121,7 +138,7 @@ final readonly class WalkwaysCheck
      * @param  int  $index  The feature's index.
      * @param  array{level: int, name: ?string, parts: list<list<array{lat: float, lng: float}>>}  $line  The corridor.
      * @param  array<int, array{level: int, name: ?string, parts: list<list<array{lat: float, lng: float}>>}>  $lines  Every corridor.
-     * @param  array<int, array{levels: list<int>, name: ?string, point: array{lat: float, lng: float}}>  $connectors  Every connector.
+     * @param  array<int, array{levels: list<int>, name: ?string, point: array{lat: float, lng: float}, entrance: bool}>  $connectors  Every connector.
      * @param  array<string, array<int, true>>  $touching  The features at each point.
      * @return list<string> The problems.
      */
@@ -163,12 +180,13 @@ final readonly class WalkwaysCheck
      * The problems of one connector.
      *
      * @param  int  $index  The feature's index.
-     * @param  array{levels: list<int>, name: ?string, point: array{lat: float, lng: float}}  $connector  The connector.
+     * @param  array{levels: list<int>, name: ?string, point: array{lat: float, lng: float}, entrance: bool}  $connector  The connector.
      * @param  array<int, array{level: int, name: ?string, parts: list<list<array{lat: float, lng: float}>>}>  $lines  Every corridor.
+     * @param  array<int, array{name: ?string, points: list<array{lat: float, lng: float}>}>  $outdoors  Every outdoor line, with its points.
      * @param  array<string, array<int, true>>  $touching  The features at each point.
      * @return list<string> The problems.
      */
-    private function connectorProblems(int $index, array $connector, array $lines, array $touching): array
+    private function connectorProblems(int $index, array $connector, array $lines, array $outdoors, array $touching): array
     {
         $problems = [];
         $point = $connector['point'];
@@ -176,7 +194,7 @@ final readonly class WalkwaysCheck
             // A level with no corridors at all
             $corridors = array_filter($lines, static fn (array $line): bool => $line['level'] === $level);
             if ($corridors === []) {
-                $problems[] = self::name($index, $connector['name'])." serves level {$level}, which has no corridors.";
+                $problems[] = self::name($index, $connector['name']).($connector['entrance'] ? ' opens onto' : ' serves')." level {$level}, which has no corridors.";
 
                 continue;
             }
@@ -190,7 +208,71 @@ final readonly class WalkwaysCheck
             }
         }
 
+        // An entrance off every outdoor line
+        if ($connector['entrance'] && ! self::onAny($point, $outdoors)) {
+            $near = self::nearest($point, $outdoors);
+            $hint = $near === null ? '' : ' The nearest is a point of '.self::name($near['index'], $near['name']).', '.self::distance($near['meters']).' away.';
+            $problems[] = self::name($index, $connector['name'])." is not on a point of any outdoor walkway, so no route enters through it.{$hint}";
+        }
+
         return $problems;
+    }
+
+    /**
+     * Whether a point is a point of any of some features, as the reader keys it.
+     *
+     * @param  array{lat: float, lng: float}  $point  The point.
+     * @param  array<int, array{name: ?string, points: list<array{lat: float, lng: float}>}>  $features  The features, by index.
+     */
+    private static function onAny(array $point, array $features): bool
+    {
+        $key = PathGraph::key($point['lat'], $point['lng']);
+        foreach ($features as $feature) {
+            foreach ($feature['points'] as $other) {
+                if (PathGraph::key($other['lat'], $other['lng']) === $key) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The groups of indoor features joined through shared points, each a list
+     * of feature indices.
+     *
+     * @param  array<string, array<int, true>>  $touching  The features at each point.
+     * @return list<non-empty-list<int>> The groups.
+     */
+    private static function groups(array $touching): array
+    {
+        // Join the features at each point, each to the first of them
+        $parent = [];
+        $root = static function (int $index) use (&$parent): int {
+            while ($parent[$index] !== $index) {
+                $index = $parent[$index];
+            }
+
+            return $index;
+        };
+        foreach ($touching as $indices) {
+            $indices = array_keys($indices);
+            foreach ($indices as $index) {
+                $parent[$index] ??= $index;
+            }
+            foreach ($indices as $index) {
+                $parent[$root($index)] = $root($indices[0]);
+            }
+        }
+
+        // Gather each feature under its group's root
+        $groups = [];
+        foreach (array_keys($parent) as $index) {
+            $groups[$root($index)][] = $index;
+        }
+
+        return array_values($groups);
     }
 
     /**
@@ -199,7 +281,7 @@ final readonly class WalkwaysCheck
      * @param  int  $index  The feature to leave out.
      * @param  int  $level  The level.
      * @param  array<int, array{level: int, name: ?string, parts: list<list<array{lat: float, lng: float}>>}>  $lines  Every corridor.
-     * @param  array<int, array{levels: list<int>, name: ?string, point: array{lat: float, lng: float}}>  $connectors  Every connector.
+     * @param  array<int, array{levels: list<int>, name: ?string, point: array{lat: float, lng: float}, entrance: bool}>  $connectors  Every connector.
      * @return array<int, array{name: ?string, points: list<array{lat: float, lng: float}>}> The features, by index.
      */
     private static function othersOnLevel(int $index, int $level, array $lines, array $connectors): array
@@ -242,10 +324,11 @@ final readonly class WalkwaysCheck
     }
 
     /**
-     * The indoor lines and connectors of a file the reader has accepted.
+     * The indoor lines, the connectors and entrances, and the outdoor lines of
+     * a file the reader has accepted.
      *
      * @param  string  $path  The file's path.
-     * @return array{0: array<int, array{level: int, name: ?string, parts: list<list<array{lat: float, lng: float}>>}>, 1: array<int, array{levels: list<int>, name: ?string, point: array{lat: float, lng: float}}>} The corridors and the connectors, by feature index.
+     * @return array{0: array<int, array{level: int, name: ?string, parts: list<list<array{lat: float, lng: float}>>}>, 1: array<int, array{levels: list<int>, name: ?string, point: array{lat: float, lng: float}, entrance: bool}>, 2: array<int, array{name: ?string, points: list<array{lat: float, lng: float}>}>} The corridors, the connectors and entrances, and the outdoor lines, by feature index.
      */
     private static function indoorFeatures(string $path): array
     {
@@ -254,32 +337,37 @@ final readonly class WalkwaysCheck
 
         $lines = [];
         $connectors = [];
+        $outdoors = [];
         foreach ($data['features'] as $index => $feature) {
             $properties = $feature['properties'] ?? [];
             $name = is_string($properties['name'] ?? null) && trim($properties['name']) !== '' ? trim($properties['name']) : null;
             $geometry = $feature['geometry'];
 
-            // A connector: the reader accepted its point and levels
+            // A connector or an entrance: the reader accepted its point and levels, or its level
             if ($geometry['type'] === 'Point') {
                 /** @var array{0: float|int, 1: float|int} $position */
                 $position = $geometry['coordinates'];
+                $entrance = ($properties['kind'] ?? null) === PathGraphReader::ENTRANCE;
                 /** @var list<int> $levels */
-                $levels = $properties['levels'];
-                $connectors[$index] = ['levels' => $levels, 'name' => $name, 'point' => self::point($position)];
+                $levels = $entrance ? [$properties['level']] : $properties['levels'];
+                $connectors[$index] = ['levels' => $levels, 'name' => $name, 'point' => self::point($position), 'entrance' => $entrance];
 
                 continue;
             }
 
-            // A corridor: a line with a level
+            // A corridor is a line with a level, and an outdoor line has none
+            /** @var list<list<array{0: float|int, 1: float|int}>> $parts */
+            $parts = $geometry['type'] === 'LineString' ? [$geometry['coordinates']] : $geometry['coordinates'];
+            $parts = array_map(static fn (array $part): array => array_map(self::point(...), $part), $parts);
             $level = $properties['level'] ?? null;
             if (is_int($level)) {
-                /** @var list<list<array{0: float|int, 1: float|int}>> $parts */
-                $parts = $geometry['type'] === 'LineString' ? [$geometry['coordinates']] : $geometry['coordinates'];
-                $lines[$index] = ['level' => $level, 'name' => $name, 'parts' => array_map(static fn (array $part): array => array_map(self::point(...), $part), $parts)];
+                $lines[$index] = ['level' => $level, 'name' => $name, 'parts' => $parts];
+            } else {
+                $outdoors[$index] = ['name' => $name, 'points' => array_merge(...$parts)];
             }
         }
 
-        return [$lines, $connectors];
+        return [$lines, $connectors, $outdoors];
     }
 
     /**

@@ -2,7 +2,7 @@
 
 <!-- cspell:words QGIS EPSG jqlang -->
 
-This guide is for whoever draws and keeps a building's walkways indoors: its corridors, the rooms reached from them, and the stairs, elevators, escalators and ramps between floors. The drawing goes in the same walkways file as the outdoor paths, the GeoJSON file `routing.paths` names. The README's [route endpoint](../README.md#route-endpoint) section defines the file; this guide says how to draw one that routes well, and how to check it before uploading it.
+This guide is for whoever draws and keeps a building's walkways indoors: its entrances, its corridors, the rooms reached from them, and the stairs, elevators, escalators and ramps between floors. The drawing goes in the same walkways file as the outdoor paths, the GeoJSON file `routing.paths` names. The README's [route endpoint](../README.md#route-endpoint) section defines the file; this guide says how to draw one that routes well, and how to check it before uploading it.
 
 The steps use [QGIS](https://qgis.org/), which is free and runs on Windows, macOS and Linux. Any GIS tool that edits GeoJSON lines and points, snaps to vertices and exports GeoJSON in longitude and latitude can do the same.
 
@@ -12,16 +12,18 @@ The steps use [QGIS](https://qgis.org/), which is free and runs on Windows, macO
 | --- | --- | --- |
 | Corridor | `LineString` or `MultiLineString` | `level` (required indoors), `name`, `steps`, `surface`, `slope`, `closed` |
 | Connector | `Point` | `kind` (`stairs`, `elevator`, `escalator` or `ramp`), `levels`, `name`, `closed` |
+| Entrance | `Point` | `kind` (`entrance`), `level`, `name`, `steps`, `closed` |
 
-- **A level is a whole number**, the same on every corridor of that floor: `1`, `2`, and `-1` for a basement. It does not have to match the floor's label on signs, but keep one numbering for the whole campus, so a connector's levels mean the same floors in every building.
+- **A level is a whole number**, the same on every corridor of that floor: `1`, `2`, and `-1` for a basement. **It is the floor plan's Order**: a route finds a room's floor from its point of interest's Building and Floor Label, and reads that floor plan's Order as the level. So number each building's corridors with the Order of its Floor Plan entries, whatever the floor is called on signs.
 - **Two lines join only where they share a point and a level.** A corridor on level 2 drawn over one on level 1 never joins it, even where their points coincide. A line with no `level` is outdoors and joins only outdoor lines.
 - **A connector joins its levels at its point.** It has to sit exactly on a point of a corridor on each level it serves, or it joins nothing there.
+- **An entrance joins the outdoors to one level at its point.** It has to sit exactly on a point of an outdoor line and on a point of a corridor on its level. A building with no entrance has no way in, so no route reaches its rooms.
 
 ## Before drawing
 
 1. Create a project whose coordinate reference system is **WGS 84 (EPSG:4326)**, so coordinates are longitude and latitude as GeoJSON stores them.
 2. Add the building's floor plans as a background for each floor: the same `.geojson` plans uploaded to its Floor Plan entries, or the architect's drawings, georeferenced over a base map.
-3. Open the walkways file as a layer, or create a new GeoJSON line layer with the fields `level` (integer), `name` (text), `steps` (boolean) and `closed` (boolean). Create a GeoJSON point layer for connectors with `kind` (text), `levels` (a list of integers, or text, see below), `name` (text) and `closed` (boolean).
+3. Open the walkways file as a layer, or create a new GeoJSON line layer with the fields `level` (integer), `name` (text), `steps` (boolean) and `closed` (boolean). Create a GeoJSON point layer for connectors and entrances with `kind` (text), `levels` (a list of integers, or text, see below), `level` (integer), `name` (text), `steps` (boolean) and `closed` (boolean).
 4. Turn on snapping (**Project > Snapping Options**): snap to **vertex**, with a tolerance of about 10 pixels, on both layers. Turn on **topological editing**, so moving a shared point moves it in every line that has it.
 
 ## Drawing corridors
@@ -32,13 +34,20 @@ The steps use [QGIS](https://qgis.org/), which is free and runs on Windows, macO
 - **Mark what a step-free route must avoid**: `steps: true` on a stretch with even one step, and `surface` and `slope` in words where they matter ("carpet", "steep"). A stretch with steps is its own line.
 - **Close rather than delete**: set `closed: true` on a corridor shut for a while, and clear it when it opens. Its drawing stays in the file and is checked as if it were open, so it is right when it opens again. The same goes for the check's joins: a corridor whose only link to the rest runs through a closed one is not reported, although no route reaches it while the other stays closed.
 
+## Entrances
+
+- **Draw one point per door into the building**, exactly on the point where an outdoor walkway meets the corridor inside it. Draw the outdoor line and the corridor so both have a point there; the entrance joins them.
+- **`kind`** is `entrance`, and **`level`** is the level the door opens onto, a whole number: a door onto the ground floor of a building whose floor plans start at Order 1 is `1`.
+- **`steps: true`** marks a door with a step up or down, so a step-free route avoids it.
+- **Draw it at the building's own entrance point.** A building records its entrances with a map point and whether each is step-free; a step-free route avoids an entrance drawn within 2 meters of one the building records as not step-free.
+
 ## Rooms
 
 The file has no room features. A room is reached by its door:
 
 - **Draw a short line from the corridor through the door** into the room, ending at a point inside it, on the room's level. That end is where a route to the room arrives.
-- **Routes do not reach rooms yet.** Today a place joins only outdoor walkways; joining a place to the corridors of its floor is slice 2.3 of [`INDOOR-ROUTING.md`](INDOOR-ROUTING.md). Drawing the door lines now makes the file ready for it.
-- **A place joins the walkways at a point, never partway along a line**, within `routing.snap_distance` meters (75 by default) of the place's own point. Give the room's point of interest a map point near the end of its door line, so that once places join indoor points it joins there and not at a corridor point beyond a wall.
+- **A route goes inside to a room** whose point of interest has its own map point and is on a floor plan, when a corridor on that floor's level has a point within 30 meters of it. Other places are reached outdoors.
+- **A place joins the walkways at a point, never partway along a line.** Give the room's point of interest a map point near the end of its door line, so it joins there and not at a corridor point beyond a wall.
 - **A large room with several doors** gets a line through each door to the same inside point.
 
 ## Connectors
@@ -76,8 +85,11 @@ Without a path it checks the file `routing.paths` names. It prints each problem 
 | A corridor ends within 1 m of another feature's point without sharing it | Move the end onto that point. Each side of the gap is reported. |
 | A connector serves a level that has no corridors | Draw that floor's corridors, or take the level out of `levels`. |
 | A connector is not on a point of any corridor on a level it serves | Move it onto the corridor point the message names as nearest, or add a point to that floor's corridor where the connector is. |
+| An entrance opens onto a level that has no corridors | Correct its `level`, or draw that floor's corridors. |
+| An entrance is not on a point of any corridor on its level, or of any outdoor walkway | Move it onto the point the message names as nearest, or add a point there to the corridor or the outdoor line. |
+| Corridors reach no entrance | Draw an entrance where an outdoor walkway meets one of them. The message names the first corridor of the group and how many features are joined to it. |
 
-A corridor that is the only feature on its level is not reported, since it is that floor's whole network. The check does not test that a floor reaches the outdoor paths: routes do not go inside yet, and joining a building's entrances to its corridors is the next slice's work ([`INDOOR-ROUTING.md`](INDOOR-ROUTING.md), slice 2.3).
+A corridor that is the only feature on its level is reported only when it has no way in, since it is otherwise that floor's whole network. The check does not compare levels with the floor plans' Order; check that by hand when a building's floor plans change.
 
 ## Keeping it current
 

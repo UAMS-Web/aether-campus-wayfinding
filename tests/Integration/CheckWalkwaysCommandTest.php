@@ -35,14 +35,19 @@ it('prints each problem and fails', function (): void {
     ]);
 
     checkWalkways($this, ['path' => $path])
+        ->expectsOutput('- Feature 0 on level 1, and the 1 feature joined to it, reach no entrance, so no route goes in. Join them to the walkways outside with a Point of kind "entrance".')
         ->expectsOutput('- Feature 1 on level 1 shares no point with another corridor or connector on that level, so no route reaches it.')
         ->expectsOutput('- Feature 2 serves level 2, which has no corridors.')
-        ->expectsOutput("2 problems in {$path}.")
+        ->expectsOutput("3 problems in {$path}.")
         ->assertExitCode(1);
 });
 
 it('says so and succeeds when the file has no problem', function (): void {
-    $path = writePathFile([walkway([[10.05, -20.02], [10.0502, -20.02]], ['level' => 1])]);
+    $path = writePathFile([
+        walkway([[10.05, -20.02], [10.0502, -20.02]], ['level' => 1]),
+        walkway([[10.0499, -20.02], [10.05, -20.02]]),
+        connector([10.05, -20.02], ['kind' => 'entrance', 'level' => 1]),
+    ]);
 
     checkWalkways($this, ['path' => $path])
         ->expectsOutput("No problems in {$path}.")
