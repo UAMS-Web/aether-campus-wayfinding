@@ -38,9 +38,11 @@ final class Router
      * @param  array<string, float>  $starts  The meters to walk to each start node, by its key.
      * @param  array<string, float>  $ends  The meters to walk from each end node, by its key.
      * @param  bool  $stepFree  Whether to leave out every edge with steps.
+     * @param  bool  $indoors  Whether the way may go through entrances; a way between two outdoor places never cuts through a building.
+     * @param  array<string, mixed>  $closed  The outdoor node keys of entrances the way may not use, as keys.
      * @return array{nodes: list<string>, edges: list<Edge>, meters: float, wait: float}|null The nodes passed, in order, the edges between them, the distance walked, and the cost of the connectors taken in meters of walking; null when no way connects them.
      */
-    public function shortest(PathGraph $graph, array $starts, array $ends, bool $stepFree): ?array
+    public function shortest(PathGraph $graph, array $starts, array $ends, bool $stepFree, bool $indoors = true, array $closed = []): ?array
     {
         // Start from every start node at once, each at the walk to it
         /** @var array<string, float> $distance */
@@ -78,7 +80,8 @@ final class Router
 
             // Shorten the way to each neighbor this node reaches
             foreach ($graph->edges[$node] ?? [] as $edge) {
-                if ($stepFree && $edge['steps']) {
+                $door = ($edge['kind'] ?? null) === PathGraphReader::ENTRANCE;
+                if (($stepFree && $edge['steps']) || ($door && (! $indoors || isset($closed[$node]) || isset($closed[$edge['to']])))) {
                     continue;
                 }
                 $walked = $distance[$node] + $edge['meters'] + self::connectorCost($graph, $node, $edge);

@@ -120,7 +120,7 @@ it('refuses an invalid level or connector, naming the feature', function (array 
 })->with([
     'a level that is text' => [walkway([[10.0, 20.0], [10.001, 20.0]], ['level' => '2']), 'has a "level" property that is not a whole number'],
     'a level with a fraction' => [walkway([[10.0, 20.0], [10.001, 20.0]], ['level' => 1.5]), 'has a "level" property that is not a whole number'],
-    'an unknown kind' => [connector([10.0, 20.0], ['kind' => 'lift', 'levels' => [1, 2]]), 'is a connector whose "kind" is not one of stairs, elevator, escalator, ramp'],
+    'an unknown kind' => [connector([10.0, 20.0], ['kind' => 'lift', 'levels' => [1, 2]]), 'is a connector whose "kind" is not one of stairs, elevator, escalator, ramp, entrance'],
     'no kind' => [connector([10.0, 20.0], ['levels' => [1, 2]]), 'is a connector whose "kind" is not one of'],
     'no levels' => [connector([10.0, 20.0], ['kind' => 'stairs']), 'is a connector whose "levels" is not a list'],
     'one level' => [connector([10.0, 20.0], ['kind' => 'stairs', 'levels' => [1]]), 'is a connector whose "levels" is not a list'],
@@ -128,3 +128,24 @@ it('refuses an invalid level or connector, naming the feature', function (array 
     'a level that is not a number' => [connector([10.0, 20.0], ['kind' => 'stairs', 'levels' => [1, '2']]), 'is a connector whose "levels" is not a list'],
     'a point out of range' => [connector([95.0, 20.0], ['kind' => 'stairs', 'levels' => [1, 2]]), 'has a point that is not a longitude and latitude in range'],
 ]);
+
+it('joins the outdoor point of an entrance to its level', function (): void {
+    $graph = (new PathGraphReader)->read(writePathFile([
+        walkway([[10.0, 20.0], [10.001, 20.0]]),
+        walkway([[10.001, 20.0], [10.002, 20.0]], ['level' => 1]),
+        connector([10.001, 20.0], ['kind' => 'entrance', 'level' => 1, 'steps' => true, 'name' => 'North door']),
+    ]));
+
+    $outside = PathGraph::key(10.001, 20.0);
+    $inside = PathGraph::key(10.001, 20.0, 1);
+
+    expect($graph->edges[$outside][1])->toBe(['to' => $inside, 'meters' => 0.0, 'steps' => true, 'name' => 'North door', 'surface' => null, 'slope' => null, 'kind' => 'entrance'])
+        ->and(array_keys($graph->entrances()))->toBe([$outside]);
+});
+
+it('refuses an entrance without a level', function (): void {
+    $path = writePathFile([connector([10.0, 20.0], ['kind' => 'entrance'])]);
+
+    expect(fn (): PathGraph => (new PathGraphReader)->read($path))
+        ->toThrow(InvalidPathData::class, "feature 0 of the path file {$path} is an entrance without a \"level\"");
+});

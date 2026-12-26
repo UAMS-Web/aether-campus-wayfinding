@@ -186,7 +186,7 @@ final readonly class FloorPlanDirectory
             }
             $slugs[$slug] = true;
             [$drawing, $failed] = $this->drawing($entry);
-            $floors[] = new FloorPlan($id, $label, $slug, $this->description($entry), $drawing, $failed);
+            $floors[] = new FloorPlan($id, $label, $slug, $this->description($entry), $drawing, $failed, self::order($entry));
         }
 
         return $floors;
