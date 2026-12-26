@@ -6,6 +6,7 @@ namespace UAMSWeb\Aether\CampusWayfinding\FloorPlans;
 
 use Illuminate\Support\Facades\Route;
 use UAMSWeb\Aether\CampusWayfinding\Http\SitePath;
+use UAMSWeb\Aether\CampusWayfinding\Routing\Route as PlannedRoute;
 
 /**
  * The add-on's floor plan pages: one per building, at
@@ -60,6 +61,12 @@ final class FloorPlanPage
         // Answer an unknown building as a page that is not there
         $floors = app(FloorPlanDirectory::class)->building($building, $floor);
         abort_if($floors === null, 404);
+
+        // A route asked for without a floor opens on its first floor
+        $route = $floor === null ? app(RouteOnFloors::class)->requested() : null;
+        if ($route instanceof PlannedRoute) {
+            $floors = $floors->showing(RouteOnFloors::firstFloor($route, $floors));
+        }
 
         // Title the page with the floor shown, when the building has floors
         $shown = $floors->currentFloor();

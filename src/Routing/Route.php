@@ -18,6 +18,8 @@ final readonly class Route
      * @param  int  $seconds  The estimated walking time, in seconds.
      * @param  list<array{instruction: string, meters: int, coordinate: int}>  $steps  What to do, in order, each with the index of the point of the line where it begins.
      * @param  list<string>  $notes  What a person should know before setting out.
+     * @param  list<array{level: int, points: list<array{lat: float, lng: float}>}>  $floorLegs  The parts walked on a floor, in order.
+     * @param  ?string  $floorPlansUrl  The address of the floor plans with the route drawn, when it goes inside.
      */
     public function __construct(
         public RouteEnd $from,
@@ -28,6 +30,8 @@ final readonly class Route
         public int $seconds,
         public array $steps,
         public array $notes,
+        public array $floorLegs = [],
+        public ?string $floorPlansUrl = null,
     ) {}
 
     /**
@@ -74,6 +78,7 @@ final readonly class Route
             'geometry' => ['type' => 'LineString', 'coordinates' => $this->coordinates],
             'steps' => $this->steps,
             'notes' => $this->notes,
+            'floor_plans_url' => $this->floorPlansUrl,
         ];
     }
 

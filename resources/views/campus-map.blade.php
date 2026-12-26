@@ -47,6 +47,7 @@
             <h3 id="{{ $id }}-route-summary" class="campus-map__route-summary" data-campus-map-route-summary></h3>
             <ul class="campus-map__route-notes" data-campus-map-route-notes hidden></ul>
             <ol class="campus-map__route-steps" aria-label="Steps" data-campus-map-route-steps></ol>
+            <p class="campus-map__route-floors" data-campus-map-route-floors hidden><a href="">See this route on the floor plans</a></p>
             <p class="campus-map__route-tools" data-campus-map-route-tools hidden>
                 <button type="button" data-campus-map-route-print>Print the route</button>
                 <button type="button" data-campus-map-route-copy>Copy the steps</button>

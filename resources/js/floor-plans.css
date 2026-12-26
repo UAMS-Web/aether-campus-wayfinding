@@ -47,6 +47,15 @@
     stroke-width: 3;
 }
 
+.floor-plans__route-line {
+    fill: none;
+    stroke: #9d2235;
+    stroke-width: 9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 18 12;
+}
+
 .floor-plans__marker circle {
     fill: #1d1d1d;
     stroke: #fff;

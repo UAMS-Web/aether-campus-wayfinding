@@ -13,6 +13,7 @@ use UAMSWeb\Aether\Campus\Services\BuildingEntranceService;
 use UAMSWeb\Aether\CampusWayfinding\FloorPlans\BuildingFloors;
 use UAMSWeb\Aether\CampusWayfinding\FloorPlans\FloorPlan;
 use UAMSWeb\Aether\CampusWayfinding\FloorPlans\FloorPlanDirectory;
+use UAMSWeb\Aether\CampusWayfinding\FloorPlans\RouteOnFloors;
 use UAMSWeb\Aether\CampusWayfinding\Places\Place;
 use UAMSWeb\Aether\CampusWayfinding\Places\PlaceDirectory;
 
@@ -414,6 +415,9 @@ final readonly class RoutePlanner
         $steps = $describe ? Directions::steps($start, $destination, $this->legs($graph, $way['nodes'], $way['edges'], $doors, $start, $destination), $toPath, $fromPath, $this->landmarks($start, $destination)) : [];
         $steps = array_map(static fn (array $step): array => ['instruction' => $step['instruction'], 'meters' => $step['meters'], 'coordinate' => $at[$step['coordinate']]], $steps);
 
+        // The building whose floor plans the route is first drawn on: the start's when it starts inside
+        $inside = $start->level !== null ? $start : ($destination->level !== null ? $destination : null);
+
         return new Route(
             from: $start,
             to: $destination,
@@ -423,6 +427,8 @@ final readonly class RoutePlanner
             seconds: (int) ceil(($meters + $way['wait']) / $speed),
             steps: $steps,
             notes: $describe ? [...self::notes($start, $destination, $way['edges']), ...($stepFree ? self::doorNotes($way['nodes'], $way['edges'], $doors) : [])] : [],
+            floorLegs: self::floorLegs($graph, $way['nodes'], $start, $destination),
+            floorPlansUrl: $describe && $inside?->building !== null ? RouteOnFloors::url($inside->building, $start->id, $destination->id, $stepFree) : null,
         );
     }
 
@@ -467,6 +473,42 @@ final readonly class RoutePlanner
         }
 
         return $notes;
+    }
+
+    /**
+     * The parts of a way walked on a floor: each run of points on one level,
+     * with an end's own point where the way starts or ends inside.
+     *
+     * @param  PathGraph  $graph  The walkways.
+     * @param  list<string>  $nodes  The nodes passed, in order.
+     * @param  RouteEnd  $start  Where the route starts.
+     * @param  RouteEnd  $destination  Where it ends.
+     * @return list<array{level: int, points: list<array{lat: float, lng: float}>}> The legs, each with at least two points.
+     */
+    private static function floorLegs(PathGraph $graph, array $nodes, RouteEnd $start, RouteEnd $destination): array
+    {
+        $walked = [['lat' => $start->lat, 'lng' => $start->lng, 'level' => $start->level]];
+        foreach ($nodes as $key) {
+            $walked[] = ['lat' => $graph->nodes[$key]['lat'], 'lng' => $graph->nodes[$key]['lng'], 'level' => $graph->nodes[$key]['level'] ?? null];
+        }
+        $walked[] = ['lat' => $destination->lat, 'lng' => $destination->lng, 'level' => $destination->level];
+
+        // Group the points by level, and keep the groups that make a line; the point added after the last one closes the last group
+        $legs = [];
+        $level = null;
+        $points = [];
+        foreach ([...$walked, ['lat' => 0.0, 'lng' => 0.0, 'level' => null]] as $point) {
+            if ($point['level'] !== $level) {
+                if ($level !== null && count($points) > 1) {
+                    $legs[] = ['level' => $level, 'points' => $points];
+                }
+                $level = $point['level'];
+                $points = [];
+            }
+            $points[] = ['lat' => $point['lat'], 'lng' => $point['lng']];
+        }
+
+        return $legs;
     }
 
     /**

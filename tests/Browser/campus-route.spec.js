@@ -314,3 +314,27 @@ test('asks for a route and reads its steps from the keyboard alone', async ({ pa
     await expect(result(page).locator('[data-campus-map-route-steps] li').last()).toHaveText('Arrive at Pharmacy.')
     await tabTo(page, page.getByRole('button', { name: 'Copy the steps' }))
 })
+
+test('links to the floor plans only for a route that goes inside', async ({ page }) => {
+    const address = '/campus/buildings/building-1?route_from=poi-cafe&route_to=poi-pharmacy'
+    await serveRoutes(page)
+    await page.goto('/route.html')
+    const link = result(page).getByRole('link', { name: 'See this route on the floor plans' })
+
+    await ask(page, 'Cafe 10', 'Pharmacy')
+    await expect(result(page).locator('[data-campus-map-route-steps] li').first()).toHaveText('Start at Cafe 10.')
+    await expect(link).toBeHidden()
+
+    // The same answer, saying it goes inside
+    await page.route(
+        (url) => url.pathname === '/!/aether-campus-wayfinding/route',
+        async (route) => {
+            const recorded = await (await page.request.get('/routes/poi-cafe.poi-pharmacy.0.json')).json()
+            recorded.body.route.floor_plans_url = address
+            await route.fulfill({ status: recorded.status, json: recorded.body })
+        },
+    )
+    await page.getByRole('button', { name: 'Show route' }).click()
+
+    await expect(link).toHaveAttribute('href', address)
+})

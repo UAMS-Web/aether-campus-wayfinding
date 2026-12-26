@@ -131,7 +131,19 @@ final readonly class PlanDrawing
             return null;
         }
 
-        return self::toDrawing($bounds, $this->scale(), $lng, $lat);
+        return $this->point($lat, $lng);
+    }
+
+    /**
+     * A point in the drawing's units, whether or not it lies on the plan.
+     *
+     * @param  float  $lat  The latitude.
+     * @param  float  $lng  The longitude.
+     * @return array{x: float, y: float} The point.
+     */
+    public function point(float $lat, float $lng): array
+    {
+        return self::toDrawing($this->bounds, $this->scale(), $lng, $lat);
     }
 
     /**
