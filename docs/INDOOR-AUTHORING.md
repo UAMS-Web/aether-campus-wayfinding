@@ -39,7 +39,7 @@ The steps use [QGIS](https://qgis.org/), which is free and runs on Windows, macO
 - **Draw one point per door into the building**, exactly on the point where an outdoor walkway meets the corridor inside it. Draw the outdoor line and the corridor so both have a point there; the entrance joins them.
 - **`kind`** is `entrance`, and **`level`** is the level the door opens onto, a whole number: a door onto the ground floor of a building whose floor plans start at Order 1 is `1`.
 - **`steps: true`** marks a door with a step up or down, so a step-free route avoids it.
-- **Draw it at the building's own entrance point.** A building records its entrances with a map point and whether each is step-free; a step-free route avoids an entrance drawn within 2 meters of one the building records as not step-free.
+- **Draw it at the building's own entrance point.** A building records its entrances with a map point and whether each is step-free. Routing counts an entrance drawn within 2 meters of one on record as that building's door: a room joins the corridors reached through its own building's doors, and a step-free route avoids a door the building records as not step-free. An entrance further than that from every record is no building's door. `check-walkways --entrances` reports one.
 
 ## Rooms
 
@@ -90,6 +90,14 @@ Without a path it checks the file `routing.paths` names. It prints each problem 
 | Corridors reach no entrance | Draw an entrance where an outdoor walkway meets one of them. The message names the first corridor of the group and how many features are joined to it. |
 
 A corridor that is the only feature on its level is reported only when it has no way in, since it is otherwise that floor's whole network. The check does not compare levels with the floor plans' Order; check that by hand when a building's floor plans change.
+
+On the site itself, add `--entrances` to check each entrance point against the entrances the site's buildings record, from its content:
+
+```bash
+php artisan aether-campus-wayfinding:check-walkways path/to/walkways.geojson --entrances
+```
+
+It reports an entrance point more than 2 meters from every entrance on record, with the nearest one, its building and how far it is. Move the point onto that entrance, or correct the map point the building records. A recorded entrance with no map point matches nothing. Run it after any change to a building's entrances as well as to the file.
 
 ## Keeping it current
 

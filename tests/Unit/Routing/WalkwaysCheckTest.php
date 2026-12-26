@@ -162,3 +162,45 @@ it('reports a corridor end that stops just short of a connector', function (): v
         'Feature 7 on level 3 ends 0.50 m from a point of Feature 6 ("Stair B") without sharing it; move the end onto that point.',
     ]);
 });
+
+/**
+ * A building entrance on record, at a point.
+ *
+ * @param  float  $lat  Its latitude.
+ * @param  float  $lng  Its longitude.
+ * @param  string  $label  Its label.
+ * @return array{building: string, label: string, lat: float, lng: float} The record.
+ */
+function entranceRecord(float $lat, float $lng, string $label = 'North door'): array
+{
+    return ['building' => 'Central Building', 'label' => $label, 'lat' => $lat, 'lng' => $lng];
+}
+
+it('matches an entrance point to a building entrance on record within 2 m, and reports one further', function (): void {
+    $path = writePathFile(checkedBuilding());
+    $check = new WalkwaysCheck;
+
+    // The Front door is at 10.05, -20.02; a record 1.90 m and then 2.10 m north of it
+    expect($check->entranceProblems($path, [entranceRecord(10.05, -20.02)]))->toBe([])
+        ->and($check->entranceProblems($path, [entranceRecord(10.0500171, -20.02)]))->toBe([])
+        ->and($check->entranceProblems($path, [entranceRecord(10.0500189, -20.02)]))->toBe([
+            'Feature 5 ("Front door") is 2.10 m from the nearest building entrance on record, North door of Central Building, so routing counts it as no building\'s door. Move it within 2.00 m of that entrance, or correct the map point the building records.',
+        ]);
+});
+
+it('names the nearest of several records, an unnamed one by its building, and says when there are none', function (): void {
+    $path = writePathFile(checkedBuilding());
+    $check = new WalkwaysCheck;
+
+    expect($check->entranceProblems($path, [entranceRecord(10.0502, -20.02, 'Side door'), entranceRecord(10.0501, -20.02, '')]))->toBe([
+        'Feature 5 ("Front door") is 11.12 m from the nearest building entrance on record, an entrance of Central Building, so routing counts it as no building\'s door. Move it within 2.00 m of that entrance, or correct the map point the building records.',
+    ])
+        ->and($check->entranceProblems($path, []))->toBe([
+            'Feature 5 ("Front door") matches no building\'s entrance, since no building records an entrance with a map point.',
+        ]);
+});
+
+it('checks only entrances against the records, and nothing in a file routing cannot read', function (): void {
+    expect((new WalkwaysCheck)->entranceProblems(writePathFile(array_slice(checkedBuilding(), 0, 5)), []))->toBe([])
+        ->and((new WalkwaysCheck)->entranceProblems(writePathFile('not json'), []))->toBe([]);
+});
