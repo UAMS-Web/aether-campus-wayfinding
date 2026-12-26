@@ -35,9 +35,9 @@ final readonly class RoutePlanner
 
     /**
      * The shape of a cached graph, part of its cache key: raise it whenever an
-     * edge gains or loses a key, so a graph cached in the old shape is read again.
+     * edge or node gains or loses a key, or a file is read into another graph, so a graph cached in the old shape is read again.
      */
-    private const int GRAPH_FORMAT = 2;
+    private const int GRAPH_FORMAT = 3;
 
     /**
      * @param  PlaceDirectory  $places  The places a route may start or end at.
@@ -121,7 +121,7 @@ final readonly class RoutePlanner
             return new RouteFailure(RouteFailure::NO_COORDINATE, "{$place->title} has no location on the map yet, so no route can {$this->verb($role)} there.");
         }
         $note = $stepFree && $place->kind === self::BUILDING
-            ? self::noStepFreeEntrance($place->title, $role, $this->entrances->resolveEntrances($found['entry']) ?? [])
+            ? self::noStepFreeEntrance($place->title, $role, $this->entrances->resolveEntrances(PlaceDirectory::entrancesSource($found['entry'])) ?? [])
             : null;
 
         return new RouteEnd($place->id, $place->title, $place->lat, $place->lng, null, $note);
@@ -140,7 +140,7 @@ final readonly class RoutePlanner
     private function entrance(Entry $building, string $title, string $role, bool $stepFree): ?array
     {
         // Read the entrances, step-free first, then main ones, and keep those that have a point
-        $all = $this->entrances->resolveEntrances($building) ?? [];
+        $all = $this->entrances->resolveEntrances(PlaceDirectory::entrancesSource($building)) ?? [];
         $entrances = array_values(array_filter($all, static fn (array $entrance): bool => $entrance['map'] !== null));
 
         // A step-free route takes the first step-free entrance
@@ -229,7 +229,7 @@ final readonly class RoutePlanner
         // Rebuild the graph unless the cache holds this version
         $stored = Cache::get($key);
         if (is_array($stored) && is_array($stored['nodes'] ?? null) && is_array($stored['edges'] ?? null)) {
-            /** @var array{nodes: array<string, array{lat: float, lng: float}>, edges: array<string, list<Edge>>} $stored */
+            /** @var array{nodes: array<string, array{lat: float, lng: float, level?: int}>, edges: array<string, list<Edge>>} $stored */
             return new PathGraph($stored['nodes'], $stored['edges']);
         }
         $graph = $this->reader->read($path);
@@ -324,8 +324,8 @@ final readonly class RoutePlanner
         $legs = [];
         foreach ($edges as $index => $edge) {
             $legs[] = [
-                'from' => $graph->nodes[$nodes[$index]],
-                'to' => $graph->nodes[$nodes[$index + 1]],
+                'from' => ['lat' => $graph->nodes[$nodes[$index]]['lat'], 'lng' => $graph->nodes[$nodes[$index]]['lng']],
+                'to' => ['lat' => $graph->nodes[$nodes[$index + 1]]['lat'], 'lng' => $graph->nodes[$nodes[$index + 1]]['lng']],
                 'meters' => $edge['meters'],
                 'name' => $edge['name'],
                 'steps' => $edge['steps'],

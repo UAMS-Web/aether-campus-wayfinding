@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace UAMSWeb\Aether\CampusWayfinding\Anchors;
 
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
+use Statamic\Sites\Site as SiteObject;
+use UAMSWeb\Aether\CampusWayfinding\Http\SitePath;
 
 /**
  * The page a QR code start point opens, at `/<prefix>/{code}`, where the
@@ -67,9 +70,15 @@ final class AnchorPage
      * when the pages are turned off.
      *
      * @param  string  $code  The code.
+     * @param  ?SiteObject  $site  The site the anchor belongs to, or null for the current one.
      */
-    public static function url(string $code): ?string
+    public static function url(string $code, ?SiteObject $site = null): ?string
     {
-        return Route::has(self::ROUTE) ? route(self::ROUTE, ['code' => $code]) : null;
+        if (! Route::has(self::ROUTE)) {
+            return null;
+        }
+        $path = route(self::ROUTE, ['code' => $code], false);
+
+        return Str::replaceLast($path, SitePath::prefixed($path, $site), route(self::ROUTE, ['code' => $code]));
     }
 }

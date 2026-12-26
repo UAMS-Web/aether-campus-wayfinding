@@ -61,3 +61,70 @@ it('refuses a path file that does not exist', function (): void {
     expect(fn (): PathGraph => (new PathGraphReader)->read(sys_get_temp_dir().DIRECTORY_SEPARATOR.'missing-'.uniqid().'.geojson'))
         ->toThrow(InvalidPathData::class, 'cannot be read');
 });
+
+it('joins two floors only at the connector', function (): void {
+    $corridor = [[10.0, 20.0], [10.001, 20.0]];
+    $graph = (new PathGraphReader)->read(writePathFile([
+        walkway($corridor, ['level' => 1]),
+        walkway($corridor, ['level' => 2]),
+        connector([10.001, 20.0], ['kind' => 'elevator', 'levels' => [1, 2], 'name' => 'North lift']),
+    ]));
+
+    $first = PathGraph::key(10.001, 20.0, 1);
+    $second = PathGraph::key(10.001, 20.0, 2);
+    $across = [];
+    foreach ($graph->edges as $from => $edges) {
+        foreach ($edges as $edge) {
+            if (($graph->nodes[$from]['level'] ?? null) !== ($graph->nodes[$edge['to']]['level'] ?? null)) {
+                $across[] = [$from, $edge['to']];
+            }
+        }
+    }
+
+    expect($graph->nodes)->toHaveCount(4)
+        ->and($across)->toEqualCanonicalizing([[$first, $second], [$second, $first]])
+        ->and($graph->edges[$first][1])->toBe(['to' => $second, 'meters' => 0.0, 'steps' => false, 'name' => 'North lift', 'surface' => null, 'slope' => null, 'kind' => 'elevator']);
+});
+
+it('keeps a floor apart from the walkway outside under the same points', function (): void {
+    $graph = (new PathGraphReader)->read(writePathFile([
+        walkway([[10.0, 20.0], [10.001, 20.0]]),
+        walkway([[10.0, 20.0], [10.001, 20.0]], ['level' => 0]),
+    ]));
+
+    expect($graph->nodes)->toHaveCount(4)
+        ->and($graph->nodes[PathGraph::key(10.0, 20.0)])->toBe(['lat' => 10.0, 'lng' => 20.0])
+        ->and(array_keys($graph->near(10.0, 20.0, 1.0, false)))->toBe([PathGraph::key(10.0, 20.0)]);
+});
+
+it('counts a connector as steps by its kind', function (string $kind, bool $steps): void {
+    $graph = (new PathGraphReader)->read(writePathFile([connector([10.0, 20.0], ['kind' => $kind, 'levels' => [1, 2, 3]])]));
+
+    $edges = $graph->edges[PathGraph::key(10.0, 20.0, 1)];
+
+    expect($edges)->toHaveCount(2)
+        ->and(array_unique(array_column($edges, 'steps')))->toBe([$steps]);
+})->with([['stairs', true], ['escalator', true], ['elevator', false], ['ramp', false]]);
+
+it('leaves a closed connector out', function (): void {
+    $graph = (new PathGraphReader)->read(writePathFile([connector([10.0, 20.0], ['kind' => 'elevator', 'levels' => [1, 2], 'closed' => true])]));
+
+    expect($graph->nodes)->toBe([])->and($graph->edges)->toBe([]);
+});
+
+it('refuses an invalid level or connector, naming the feature', function (array $feature, string $message): void {
+    $path = writePathFile([walkway([[10.0, 20.0], [10.001, 20.0]]), $feature]);
+
+    expect(fn (): PathGraph => (new PathGraphReader)->read($path))
+        ->toThrow(InvalidPathData::class, "feature 1 of the path file {$path} {$message}");
+})->with([
+    'a level that is text' => [walkway([[10.0, 20.0], [10.001, 20.0]], ['level' => '2']), 'has a "level" property that is not a whole number'],
+    'a level with a fraction' => [walkway([[10.0, 20.0], [10.001, 20.0]], ['level' => 1.5]), 'has a "level" property that is not a whole number'],
+    'an unknown kind' => [connector([10.0, 20.0], ['kind' => 'lift', 'levels' => [1, 2]]), 'is a connector whose "kind" is not one of stairs, elevator, escalator, ramp'],
+    'no kind' => [connector([10.0, 20.0], ['levels' => [1, 2]]), 'is a connector whose "kind" is not one of'],
+    'no levels' => [connector([10.0, 20.0], ['kind' => 'stairs']), 'is a connector whose "levels" is not a list'],
+    'one level' => [connector([10.0, 20.0], ['kind' => 'stairs', 'levels' => [1]]), 'is a connector whose "levels" is not a list'],
+    'a repeated level' => [connector([10.0, 20.0], ['kind' => 'stairs', 'levels' => [1, 2, 2]]), 'is a connector whose "levels" is not a list'],
+    'a level that is not a number' => [connector([10.0, 20.0], ['kind' => 'stairs', 'levels' => [1, '2']]), 'is a connector whose "levels" is not a list'],
+    'a point out of range' => [connector([95.0, 20.0], ['kind' => 'stairs', 'levels' => [1, 2]]), 'has a point that is not a longitude and latitude in range'],
+]);

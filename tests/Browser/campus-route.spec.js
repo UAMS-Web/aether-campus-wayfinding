@@ -6,41 +6,8 @@
 // tests/Browser/CampusMapPagesTest.php; the static server has no endpoint, so each test serves
 // the recorded answer in its place.
 import { expect, test } from '@playwright/test'
-
-/**
- * Answer the route endpoint with the recorded answer for each question, or abort it.
- *
- * @param {import('@playwright/test').Page} page The page.
- * @param {{abort?: boolean, answer?: string, body?: string}} options Whether the endpoint cannot be
- *     reached, a recorded answer to give whatever is asked, or a body that is not JSON.
- * @returns {Promise<string[]>} The URLs the page asked, filled in as it asks.
- */
-async function serveRoutes(page, options = {}) {
-    const asked = []
-    await page.route(
-        (url) => url.pathname === '/!/aether-campus-wayfinding/route',
-        async (route) => {
-            const url = new URL(route.request().url())
-            asked.push(url.pathname + url.search)
-            if (options.abort) {
-                await route.abort()
-
-                return
-            }
-            if (options.body !== undefined) {
-                await route.fulfill({ status: 500, contentType: 'text/html', body: options.body })
-
-                return
-            }
-            const name = options.answer ?? `${url.searchParams.get('from')}.${url.searchParams.get('to')}.${url.searchParams.get('step_free') === '1' ? '1' : '0'}`
-            const file = `/routes/${name}.json`
-            const recorded = await (await page.request.get(file)).json()
-            await route.fulfill({ status: recorded.status, json: recorded.body })
-        },
-    )
-
-    return asked
-}
+import { tabTo } from './support/accessibility.js'
+import { serveRoutes } from './support/routes.js'
 
 /**
  * Choose two places and ask for a route.
@@ -329,4 +296,21 @@ test.describe('printing and copying', () => {
             ].join('\n'),
         )
     })
+})
+
+test('asks for a route and reads its steps from the keyboard alone', async ({ page }) => {
+    await serveRoutes(page)
+    await page.goto('/route-list.html')
+
+    // Choose each place by typing its name on the focused list, as a keyboard user does
+    await tabTo(page, page.getByLabel('From', { exact: true }))
+    await page.keyboard.type('Cafe 10')
+    await tabTo(page, page.getByLabel('To', { exact: true }))
+    await page.keyboard.type('Pharmacy')
+    await tabTo(page, page.getByRole('button', { name: 'Show route' }))
+    await page.keyboard.press('Enter')
+
+    await expect(page.getByRole('status').filter({ hasText: 'Route found.' })).toHaveText('Route found. Cafe 10 to Pharmacy: 156 m, about 3 minutes on foot')
+    await expect(result(page).locator('[data-campus-map-route-steps] li').last()).toHaveText('Arrive at Pharmacy.')
+    await tabTo(page, page.getByRole('button', { name: 'Copy the steps' }))
 })

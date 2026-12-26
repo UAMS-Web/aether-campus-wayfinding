@@ -20,8 +20,41 @@ uses(PreventsSavingStacheItemsToDisk::class);
  * @command  vendor/bin/pest --testsuite=Browser
  */
 
+/**
+ * The port Playwright serves the pages on, recorded in `storage/browser-port` for
+ * `playwright.config.js`. Each working copy gets its own, so two can run at once:
+ * `BROWSER_TEST_PORT` when set, else the one recorded before, else a free one.
+ */
+function browserPort(): int
+{
+    $record = dirname(__DIR__, 2).'/storage/browser-port';
+    $port = getenv('BROWSER_TEST_PORT') ?: (is_file($record) ? trim((string) file_get_contents($record)) : '');
+
+    // Ask the system for a free port when neither names one
+    if ($port === '') {
+        $socket = stream_socket_server('tcp://127.0.0.1:0');
+        $name = $socket === false ? false : stream_socket_get_name($socket, false);
+        $port = $name === false ? '' : substr((string) strrchr($name, ':'), 1);
+    }
+
+    if (! ctype_digit($port) || (int) $port < 1 || (int) $port > 65535) {
+        throw new RuntimeException("No usable port for the browser tests: '{$port}'. Set BROWSER_TEST_PORT, or delete storage/browser-port.");
+    }
+
+    // A fresh checkout has no storage directory yet
+    if (! is_dir(dirname($record))) {
+        mkdir(dirname($record), 0o755, true);
+    }
+
+    if (file_put_contents($record, $port) === false) {
+        throw new RuntimeException("Cannot record the browser tests' port in {$record}.");
+    }
+
+    return (int) $port;
+}
+
 /** The origin Playwright serves the pages from, which the tag's asset URLs must name. */
-const BROWSER_ORIGIN = 'http://127.0.0.1:8765';
+define('BROWSER_ORIGIN', 'http://127.0.0.1:'.browserPort());
 
 /**
  * Wrap a rendered block in a page, with a link before and after it so a
@@ -174,4 +207,27 @@ it('writes the place directory pages the browser tests open', function (): void 
     File::ensureDirectoryExists($pages.'/campus/directory/poi-pharmacy');
     File::put($pages.'/campus/directory/poi-pharmacy/index.html', (string) $this->get('/campus/directory/poi-pharmacy')->assertOk()->getContent());
     expect(File::get($pages.'/campus/directory/poi-pharmacy/index.html'))->toContain('Pharmacy');
+});
+
+it('writes the QR code start point pages the browser tests open', function (): void {
+    $pages = dirname(__DIR__, 2).'/storage/browser-pages';
+    URL::forceRootUrl(BROWSER_ORIGIN);
+    config(['aether-campus-wayfinding.map.style_url' => BROWSER_ORIGIN.'/style.json']);
+    seedAnchors();
+
+    // A code in use, with the route form starting at its place, and a code not in use
+    $written = ['campus/at/k7m2p9qx/index.html' => '/campus/at/k7m2p9qx', 'campus/at/zzzzzzzz/index.html' => '/campus/at/zzzzzzzz'];
+    foreach ($written as $file => $address) {
+        File::ensureDirectoryExists(dirname($pages.'/'.$file));
+        File::put($pages.'/'.$file, (string) $this->get($address)->assertOk()->getContent());
+    }
+
+    // The endpoint's answer for the route the keyboard test asks, from the code's place
+    $response = $this->getJson('/!/aether-campus-wayfinding/route?'.http_build_query(['from' => 'poi-clinic', 'to' => 'building-1', 'step_free' => '0']));
+    File::put($pages.'/routes/poi-clinic.building-1.0.json', json_encode(['status' => $response->status(), 'body' => $response->json()], JSON_THROW_ON_ERROR));
+
+    // Expect the code's page to hold the block starting at its place, and the other page none
+    expect(File::get($pages.'/campus/at/k7m2p9qx/index.html'))->toContain('<h1>You are at Clinic</h1>')->toContain('data-campus-map')
+        ->and(File::get($pages.'/campus/at/zzzzzzzz/index.html'))->toContain('<h1>This code is not in use</h1>')->not->toContain('data-campus-map')
+        ->and($response->status())->toBe(200);
 });

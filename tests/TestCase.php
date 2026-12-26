@@ -7,6 +7,7 @@ namespace UAMSWeb\Aether\CampusWayfinding\Tests;
 use Illuminate\Foundation\Application;
 use Statamic\Addons\Manifest;
 use Statamic\Facades\Path;
+use Statamic\Facades\Site;
 use Statamic\Facades\Stache;
 use Statamic\Stache\Stores\Store;
 use Statamic\Testing\AddonTestCase;
@@ -35,6 +36,15 @@ abstract class TestCase extends AddonTestCase
      * @var string The directory.
      */
     protected string $fakeStacheDirectory = '';
+
+    /**
+     * The sites to set up before the add-on registers its routes, or null for
+     * the default single site. A test file sets it in `beforeAll()` and clears
+     * it in `afterAll()`.
+     *
+     * @var ?array<string, array<string, string>> The sites, by handle.
+     */
+    public static ?array $bootSites = null;
 
     /**
      * Give each parallel worker its own fake Stache directory.
@@ -200,6 +210,11 @@ abstract class TestCase extends AddonTestCase
      */
     protected function defineEnvironment($app): void
     {
+        // Put a file's sites in place while routes are still to be registered
+        if (self::$bootSites !== null) {
+            Site::setSites(self::$bootSites);
+        }
+
         // Set an encryption key for the session
         $app['config']->set('app.key', 'base64:'.base64_encode(str_repeat('k', 32)));
 
