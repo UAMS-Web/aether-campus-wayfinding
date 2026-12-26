@@ -12,7 +12,12 @@ namespace UAMSWeb\Aether\CampusWayfinding\Routing;
  * floors the route passes through in order, outdoors as null, so a route that
  * changes floors has two or more floors that are not null.
  *
+ * `closures` holds the name and geometry of each closed feature the route
+ * goes around, which `notes` also names.
+ *
  * @phpstan-type Floor array{level: int, label: string}
+ *
+ * @phpstan-import-type ClosedFeature from PathGraph
  */
 final readonly class Route
 {
@@ -29,6 +34,8 @@ final readonly class Route
      * @param  ?string  $floorPlansUrl  The address of the floor plans with the route drawn, when it goes inside.
      * @param  ?Floor  $fromFloor  The floor the start is on, or null outdoors.
      * @param  ?Floor  $toFloor  The floor the destination is on, or null outdoors.
+     * @param  list<ClosedFeature>  $closures  The closed features the route goes around.
+     * @param  list<string>  $closureNotes  Those of `$notes` that name them.
      */
     public function __construct(
         public RouteEnd $from,
@@ -43,6 +50,8 @@ final readonly class Route
         public ?string $floorPlansUrl = null,
         public ?array $fromFloor = null,
         public ?array $toFloor = null,
+        public array $closures = [],
+        public array $closureNotes = [],
     ) {}
 
     /**
@@ -65,7 +74,8 @@ final readonly class Route
 
         $access = match (true) {
             ! $this->stepFree => '',
-            $this->notes === [] => ', step-free',
+            // A closure gone around says nothing about steps at either end
+            array_diff($this->notes, $this->closureNotes) === [] => ', step-free',
             default => ', on step-free walkways',
         };
 
@@ -91,6 +101,7 @@ final readonly class Route
             'floors' => $this->floors(),
             'notes' => $this->notes,
             'floor_plans_url' => $this->floorPlansUrl,
+            'closures' => $this->closures,
         ];
     }
 

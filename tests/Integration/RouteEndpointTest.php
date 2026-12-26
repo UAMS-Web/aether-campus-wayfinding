@@ -165,7 +165,7 @@ it('names no floor anywhere on a route outdoors, and keeps every other field', f
 
     $route = (array) requestRoute($this, ['from' => 'poi-cafe', 'to' => 'poi-pharmacy'])->assertOk()->json('route');
 
-    expect(array_keys($route))->toBe(['from', 'to', 'step_free', 'distance', 'duration', 'summary', 'geometry', 'steps', 'floors', 'notes', 'floor_plans_url'])
+    expect(array_keys($route))->toBe(['from', 'to', 'step_free', 'distance', 'duration', 'summary', 'geometry', 'steps', 'floors', 'notes', 'floor_plans_url', 'closures'])
         ->and(array_keys((array) $route['from']))->toBe(['id', 'title', 'entrance', 'arrival', 'lat', 'lng', 'floor'])
         ->and(array_map(static fn (mixed $step): array => array_keys((array) $step), (array) $route['steps']))->each->toBe(['instruction', 'meters', 'coordinate', 'floor'])
         ->and([((array) $route['from'])['floor'], ((array) $route['to'])['floor']])->toBe([null, null])

@@ -16,6 +16,7 @@ namespace UAMSWeb\Aether\CampusWayfinding\Routing;
  * `withClosed()` joins it in, each of its edges naming its feature as `closed`.
  *
  * @phpstan-type Edge array{to: string, meters: float, steps: bool, name: ?string, surface: ?string, slope: ?string, kind?: string, closed?: int}
+ * @phpstan-type ClosedFeature array{name: ?string, geometry: array{type: 'LineString', coordinates: list<array{0: float, 1: float}>}|array{type: 'MultiLineString', coordinates: list<list<array{0: float, 1: float}>>}|array{type: 'Point', coordinates: array{0: float, 1: float}}}
  */
 final readonly class PathGraph
 {
@@ -25,6 +26,7 @@ final readonly class PathGraph
      * @param  array<string, array{lat: float, lng: float, level?: int}>  $closedNodes  The nodes of closed features, by key.
      * @param  array<string, list<Edge>>  $closedEdges  The edges of closed features, by the key of the node each leaves.
      * @param  list<string>  $closedFaults  Why each closed feature that could not be read was left out of those.
+     * @param  array<int, ClosedFeature>  $closures  The name and GeoJSON geometry of each closed feature read, by the `closed` of its edges.
      */
     public function __construct(
         public array $nodes,
@@ -32,6 +34,7 @@ final readonly class PathGraph
         public array $closedNodes = [],
         public array $closedEdges = [],
         public array $closedFaults = [],
+        public array $closures = [],
     ) {}
 
     /**

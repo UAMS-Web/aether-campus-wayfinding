@@ -33,6 +33,7 @@ use JsonException;
  * `level` it opens onto: it joins the outdoor walkway point there to the line
  * on that level there. It counts as steps only when it says `steps`.
  *
+ * @phpstan-import-type ClosedFeature from PathGraph
  * @phpstan-import-type Edge from PathGraph
  */
 final class PathGraphReader
@@ -92,6 +93,7 @@ final class PathGraphReader
         $closedNodes = [];
         $closedEdges = [];
         $faults = [];
+        $closures = [];
         foreach ($closed as $index => [$feature, $where]) {
             $own = [];
             try {
@@ -101,6 +103,7 @@ final class PathGraphReader
 
                 continue;
             }
+            $closures[$index] = self::closure($feature, $where);
             foreach ($own as $key => $leaving) {
                 foreach ($leaving as $edge) {
                     $closedEdges[$key][] = [...$edge, 'closed' => $index];
@@ -108,7 +111,34 @@ final class PathGraphReader
             }
         }
 
-        return new PathGraph($nodes, $edges, $closedNodes, $closedEdges, $faults);
+        return new PathGraph($nodes, $edges, $closedNodes, $closedEdges, $faults, $closures);
+    }
+
+    /**
+     * The name and geometry a route says of a closed feature, its positions as
+     * longitude and latitude.
+     *
+     * @param  mixed  $feature  The feature, which `add()` has read.
+     * @param  string  $where  The feature, as an error message names it.
+     * @return ClosedFeature
+     *
+     * @throws InvalidPathData When a position is not a longitude and latitude in range.
+     */
+    private static function closure(mixed $feature, string $where): array
+    {
+        $feature = is_array($feature) ? $feature : [];
+        $geometry = is_array($feature['geometry'] ?? null) ? $feature['geometry'] : [];
+        $coordinates = is_array($geometry['coordinates'] ?? null) ? $geometry['coordinates'] : [];
+        $positions = static fn (mixed $line): array => array_map(static fn (array $point): array => [$point['lng'], $point['lat']], self::positions(is_array($line) ? $line : [], $where));
+
+        return [
+            'name' => self::text(is_array($feature['properties'] ?? null) ? $feature['properties'] : [], 'name', $where),
+            'geometry' => match ($geometry['type'] ?? null) {
+                'Point' => ['type' => 'Point', 'coordinates' => $positions([$coordinates])[0]],
+                'MultiLineString' => ['type' => 'MultiLineString', 'coordinates' => array_values(array_map($positions, $coordinates))],
+                default => ['type' => 'LineString', 'coordinates' => $positions($coordinates)],
+            },
+        ];
     }
 
     /**
