@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Log;
 use Statamic\Testing\Concerns\PreventsSavingStacheItemsToDisk;
 
@@ -36,10 +37,10 @@ it('names the closed walkway a route detours around, and does not use it', funct
     walkwaysWithClosures('Stair Walk');
 
     // Twice, so the cached graph is shown to keep the closure too
-    foreach ([1, 2] as $ignored) {
+    foreach (['read from the file', 'from the cache'] as $graph) {
         $response = requestRoute($this, ['from' => 'poi-cafe', 'to' => 'poi-pharmacy'])->assertOk();
 
-        expect($response->json('route.notes'))->toBe(['This route goes around a closure: Stair Walk.'])
+        expect($response->json('route.notes'))->toBe(['This route goes around a closure: Stair Walk.'], $graph)
             ->and(instructions($response))->toBe(['Start at Cafe 10.', 'Head south along Ramp for 176 m.', 'Follow Ramp as it bends left, heading east, for 173 m.', 'Arrive at Pharmacy.']);
     }
 });
@@ -77,9 +78,12 @@ it('describes a closed walkway with no name without one', function (): void {
 it('still plans a route when a closed walkway cannot be read, and logs why', function (): void {
     seedRoutes();
     walkwaysWithClosures(more: [walkway([[10.052, -20.022]], ['name' => 'Broken', 'closed' => true])]);
-    Log::spy();
+    $warnings = [];
+    Log::listen(function (MessageLogged $logged) use (&$warnings): void {
+        $warnings[] = $logged->level;
+    });
 
     expect(requestRoute($this, ['from' => 'poi-cafe', 'to' => 'poi-pharmacy'])->assertOk()->json('route.notes'))
         ->toBe(['This route has steps; the steps below say where.']);
-    Log::shouldHaveReceived('warning')->once();
+    expect($warnings)->toBe(['warning']);
 });

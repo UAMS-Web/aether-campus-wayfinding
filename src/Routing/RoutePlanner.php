@@ -115,7 +115,6 @@ final readonly class RoutePlanner
         }
 
         // An end on a floor with no walkway drawn near it is reached outdoors
-        $ends = [$start, $destination];
         $start = self::placed($graph, $start);
         $destination = self::placed($graph, $destination);
         $same = self::samePoint($start, $destination);
@@ -124,9 +123,7 @@ final readonly class RoutePlanner
         }
 
         // Find the way, then explain a failure
-        $route = $this->walk($graph, $start, $destination, $stepFree, closures: $ends);
-
-        return $route ?? $this->failure($graph, $start, $destination, $stepFree);
+        return $this->walk($graph, $start, $destination, $stepFree) ?? $this->failure($graph, $start, $destination, $stepFree);
     }
 
     /**
@@ -368,9 +365,8 @@ final readonly class RoutePlanner
      * @param  RouteEnd  $destination  Where it ends.
      * @param  bool  $stepFree  Whether it must avoid steps.
      * @param  bool  $describe  Whether to write its steps and notes; a route only checked for leaves them empty.
-     * @param  ?array{0: RouteEnd, 1: RouteEnd}  $closures  The ends before they were placed, to note the closures the route goes around.
      */
-    private function walk(PathGraph $graph, RouteEnd $start, RouteEnd $destination, bool $stepFree, bool $describe = true, ?array $closures = null): ?Route
+    private function walk(PathGraph $graph, RouteEnd $start, RouteEnd $destination, bool $stepFree, bool $describe = true): ?Route
     {
         $found = $this->way($graph, $start, $destination, $stepFree);
         if ($found === null) {
@@ -412,7 +408,7 @@ final readonly class RoutePlanner
             meters: (int) round($meters),
             seconds: (int) ceil(($meters + $way['wait']) / $speed),
             steps: $steps,
-            notes: $describe ? [...self::notes($start, $destination, $way['edges']), ...($stepFree ? self::doorNotes($way['nodes'], $way['edges'], $doors) : []), ...($closures === null ? [] : $this->closureNotes($graph, $way['meters'] + $way['wait'], $closures[0], $closures[1], $stepFree))] : [],
+            notes: $describe ? [...self::notes($start, $destination, $way['edges']), ...($stepFree ? self::doorNotes($way['nodes'], $way['edges'], $doors) : []), ...$this->closureNotes($graph, $way['meters'] + $way['wait'], $start, $destination, $stepFree)] : [],
             floorLegs: self::floorLegs($graph, $way['nodes'], $start, $destination),
             floorPlansUrl: $describe && $inside?->building !== null ? RouteOnFloors::url($inside->building, $start->id, $destination->id, $stepFree) : null,
             fromFloor: $floors[0],
@@ -428,15 +424,16 @@ final readonly class RoutePlanner
      * @param  RouteEnd  $start  Where the route starts.
      * @param  RouteEnd  $destination  Where it ends.
      * @param  bool  $stepFree  Whether it must avoid steps.
+     * @param  ?PathGraph  $also  Walkways whose join point an end on a floor may use besides the nearest of `$graph`.
      * @return array{0: array{nodes: list<string>, edges: list<Edge>, meters: float, wait: float}, 1: array<string, Entrance>}|null The way and the entrances.
      */
-    private function way(PathGraph $graph, RouteEnd $start, RouteEnd $destination, bool $stepFree): ?array
+    private function way(PathGraph $graph, RouteEnd $start, RouteEnd $destination, bool $stepFree, ?PathGraph $also = null): ?array
     {
         // Join each end to every walkway point it may use, then take the shortest way between any of them
         // On a floor, an end joins only the nearest point of its level, of those
         // reached from its own building's entrances when the file has any
         $within = self::number(config('aether-campus-wayfinding.routing.snap_distance'), 75.0);
-        $join = function (RouteEnd $end) use ($graph, $within, $stepFree): array {
+        $join = function (PathGraph $graph, RouteEnd $end) use ($within, $stepFree): array {
             if ($end->level === null) {
                 return $graph->near($end->lat, $end->lng, $within, $stepFree);
             }
@@ -457,7 +454,8 @@ final readonly class RoutePlanner
         $indoors = $start->level !== null || $destination->level !== null;
         $doors = $indoors ? $this->doors($graph, array_map(static fn (Place $place): string => $place->id, $this->places->places([], [self::BUILDING]))) : [];
         $closed = $stepFree ? array_filter($doors, static fn (array $door): bool => $door['step_free'] === BuildingEntranceService::NO) : [];
-        $way = $this->router->shortest($graph, $join($start), $join($destination), $stepFree, $indoors, $closed);
+        $joins = static fn (RouteEnd $end): array => $join($graph, $end) + ($also instanceof PathGraph ? $join($also, $end) : []);
+        $way = $this->router->shortest($graph, $joins($start), $joins($destination), $stepFree, $indoors, $closed);
 
         return $way === null ? null : [$way, $doors];
     }
@@ -468,7 +466,7 @@ final readonly class RoutePlanner
      *
      * @param  PathGraph  $graph  The walkways.
      * @param  float  $cost  What the way taken costs, in meters of walking.
-     * @param  RouteEnd  $start  Where the route starts, before it is placed on the walkways.
+     * @param  RouteEnd  $start  Where the route starts, placed on the walkways as the way taken has it.
      * @param  RouteEnd  $destination  Where it ends, likewise.
      * @param  bool  $stepFree  Whether the route must avoid steps, so only closures usable without them count.
      * @return list<string> The notes.
@@ -479,7 +477,9 @@ final readonly class RoutePlanner
         if (! $open instanceof PathGraph) {
             return [];
         }
-        $found = $this->way($open, self::placed($open, $start), self::placed($open, $destination), $stepFree);
+        // Keep each end where the way taken has it, and offer the join it used too, so a
+        // closed corridor nearer to a place adds a choice instead of replacing one
+        $found = $this->way($open, $start, $destination, $stepFree, $graph);
         if ($found === null || $found[0]['meters'] + $found[0]['wait'] >= $cost - 0.01) {
             return [];
         }
