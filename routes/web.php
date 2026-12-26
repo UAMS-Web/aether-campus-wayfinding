@@ -7,6 +7,7 @@ use UAMSWeb\Aether\CampusWayfinding\Anchors\AnchorPage;
 use UAMSWeb\Aether\CampusWayfinding\Directory\DirectoryPage;
 use UAMSWeb\Aether\CampusWayfinding\FloorPlans\FloorPlanPage;
 use UAMSWeb\Aether\CampusWayfinding\Http\Middleware\EnsureSitePrefix;
+use UAMSWeb\Aether\CampusWayfinding\Http\Middleware\KeepRoutePagesUncached;
 use UAMSWeb\Aether\CampusWayfinding\Http\SitePath;
 
 /*
@@ -17,8 +18,9 @@ use UAMSWeb\Aether\CampusWayfinding\Http\SitePath;
 */
 
 foreach (['', ...SitePath::all()] as $site) {
-    $page = static function (string $path, string $view, array|Closure $data, string $name) use ($site): void {
+    $page = static function (string $path, string $view, array|Closure $data, string $name, array $middleware = []) use ($site): void {
         $route = Route::statamic($site === '' ? $path : $site.'/'.$path, $view, $data);
+        $route->middleware($middleware);
         if ($site === '') {
             $route->name($name);
         } else {
@@ -36,8 +38,8 @@ foreach (['', ...SitePath::all()] as $site) {
     // A building's floor plans, and one floor of them, unless the host turned the pages off
     $prefix = FloorPlanPage::prefix();
     if ($prefix !== null) {
-        $page($prefix.'/{building}', FloorPlanPage::VIEW, static fn (string $building): array => FloorPlanPage::data($building, null), FloorPlanPage::BUILDING_ROUTE);
-        $page($prefix.'/{building}/floors/{floor}', FloorPlanPage::VIEW, static fn (string $building, string $floor): array => FloorPlanPage::data($building, $floor), FloorPlanPage::FLOOR_ROUTE);
+        $page($prefix.'/{building}', FloorPlanPage::VIEW, static fn (string $building): array => FloorPlanPage::data($building, null), FloorPlanPage::BUILDING_ROUTE, [KeepRoutePagesUncached::class]);
+        $page($prefix.'/{building}/floors/{floor}', FloorPlanPage::VIEW, static fn (string $building, string $floor): array => FloorPlanPage::data($building, $floor), FloorPlanPage::FLOOR_ROUTE, [KeepRoutePagesUncached::class]);
     }
 
     // A QR code start point's page, unless the host turned the pages off

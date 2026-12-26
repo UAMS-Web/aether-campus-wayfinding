@@ -7,6 +7,10 @@ namespace UAMSWeb\Aether\CampusWayfinding\Tags;
 use Statamic\Tags\Tags;
 use UAMSWeb\Aether\CampusWayfinding\FloorPlans\FloorPlanDirectory;
 use UAMSWeb\Aether\CampusWayfinding\FloorPlans\FloorPlanPage;
+use UAMSWeb\Aether\CampusWayfinding\FloorPlans\RouteOnFloors;
+use UAMSWeb\Aether\CampusWayfinding\Places\PlaceDirectory;
+use UAMSWeb\Aether\CampusWayfinding\Routing\Route;
+use UAMSWeb\Aether\CampusWayfinding\Routing\RouteFailure;
 
 /**
  * The `{{ campus_floor_plans }}` tag: a building's floor plans, one floor at a
@@ -52,11 +56,28 @@ final class CampusFloorPlans extends Tags
             return '';
         }
 
-        // Link each floor to its page, or to its section when the pages are turned off
+        // Draw the route the address asks for, opening on its first floor unless a floor was asked for
+        $result = app(RouteOnFloors::class)->requested();
+        $route = $result instanceof Route ? $result : null;
+        if ($route instanceof Route && $floor === null) {
+            $floors = $floors->showing(RouteOnFloors::firstFloor($route, $floors));
+        }
+        $query = $route instanceof Route ? '?'.RouteOnFloors::query($route->from->id, $route->to->id, $route->stepFree) : '';
+
+        // Link each floor to its page, keeping the route, or to its section when the pages are turned off
         $id = 'floor-plans-'.(++self::$rendered);
         $links = [];
+        $lines = [];
         foreach ($floors->floors as $plan) {
-            $links[$plan->slug] = FloorPlanPage::url($floors->slug, $plan->slug) ?? '#'.$id.'-floor-'.$plan->slug;
+            $url = FloorPlanPage::url($floors->slug, $plan->slug);
+            $links[$plan->slug] = $url === null ? '#'.$id.'-floor-'.$plan->slug : $url.$query;
+            $lines[$plan->slug] = $route instanceof Route ? RouteOnFloors::lines($route, $plan) : [];
+        }
+
+        // A route into another building carries on over that building's plans
+        $onward = null;
+        if ($route instanceof Route && $route->to->level !== null && $route->to->building !== null && $route->to->building !== (PlaceDirectory::originId($floors->id) ?? $floors->id)) {
+            $onward = RouteOnFloors::url($route->to->building, $route->from->id, $route->to->id, $route->stepFree);
         }
 
         // Read the heading level, keeping room for the floors' headings below it
@@ -69,6 +90,10 @@ final class CampusFloorPlans extends Tags
             'links' => $links,
             'separatePages' => FloorPlanPage::url($floors->slug) !== null,
             'level' => $level,
+            'route' => $route,
+            'routeFailure' => $result instanceof RouteFailure ? $result->message : null,
+            'lines' => $lines,
+            'onward' => $onward,
             'script' => CampusMap::asset('floor-plans.js'),
             'stylesheet' => CampusMap::asset('floor-plans.css'),
         ])->render();

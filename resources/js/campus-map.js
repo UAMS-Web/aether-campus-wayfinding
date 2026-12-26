@@ -421,6 +421,7 @@ export function enhanceRoutes(root, map) {
     const steps = result.querySelector('[data-campus-map-route-steps]')
     const error = result.querySelector('[data-campus-map-route-error]')
     const tools = result.querySelector('[data-campus-map-route-tools]')
+    const floors = result.querySelector('[data-campus-map-route-floors]')
     const directoryUrl = form.dataset.directoryUrl ?? null
     const options = [...from.options].filter((option) => option.value !== '').map((option) => ({
         id: option.value,
@@ -463,6 +464,9 @@ export function enhanceRoutes(root, map) {
         steps.hidden = false
         error.hidden = true
         tools.hidden = false
+        // A route that goes inside links to the floor plans it is drawn on
+        floors.hidden = typeof route.floor_plans_url !== 'string'
+        floors.querySelector('a').setAttribute('href', floors.hidden ? '' : route.floor_plans_url)
         shown = route
         result.hidden = false
         status.textContent = `Route found. ${line}`
@@ -490,6 +494,7 @@ export function enhanceRoutes(root, map) {
         }
         error.hidden = false
         tools.hidden = true
+        floors.hidden = true
         shown = null
         result.hidden = false
         status.textContent = message

@@ -25,6 +25,8 @@ final readonly class Route
      * @param  int  $seconds  The estimated walking time, in seconds.
      * @param  list<array{instruction: string, meters: int, coordinate: int, floor: ?Floor}>  $steps  What to do, in order, each with the index of the point of the line where it begins and the floor it begins on.
      * @param  list<string>  $notes  What a person should know before setting out.
+     * @param  list<array{level: int, points: list<array{lat: float, lng: float}>}>  $floorLegs  The parts walked on a floor, in order.
+     * @param  ?string  $floorPlansUrl  The address of the floor plans with the route drawn, when it goes inside.
      * @param  ?Floor  $fromFloor  The floor the start is on, or null outdoors.
      * @param  ?Floor  $toFloor  The floor the destination is on, or null outdoors.
      */
@@ -37,6 +39,8 @@ final readonly class Route
         public int $seconds,
         public array $steps,
         public array $notes,
+        public array $floorLegs = [],
+        public ?string $floorPlansUrl = null,
         public ?array $fromFloor = null,
         public ?array $toFloor = null,
     ) {}
@@ -86,6 +90,7 @@ final readonly class Route
             'steps' => $this->steps,
             'floors' => $this->floors(),
             'notes' => $this->notes,
+            'floor_plans_url' => $this->floorPlansUrl,
         ];
     }
 

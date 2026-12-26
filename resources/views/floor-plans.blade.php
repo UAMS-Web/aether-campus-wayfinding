@@ -16,6 +16,26 @@
 <section class="floor-plans" id="{{ $id }}" aria-labelledby="{{ $id }}-heading" data-floor-plans data-building="{{ $building->title }}">
     <{{ $h }} id="{{ $id }}-heading" class="floor-plans__heading">{{ $building->title }} floor plans</{{ $h }}>
 
+    @if ($route !== null)
+        <section class="floor-plans__route" aria-labelledby="{{ $id }}-route-heading" data-floor-plans-route>
+            <{{ $sub }} id="{{ $id }}-route-heading" class="floor-plans__floor-heading">Your route from {{ $route->from->title }} to {{ $route->to->title }}</{{ $sub }}>
+            <p>{{ $route->summary() }}</p>
+            @foreach ($route->notes as $note)
+                <p>{{ $note }}</p>
+            @endforeach
+            <ol class="floor-plans__route-steps">
+                @foreach ($route->steps as $step)
+                    <li>{{ $step['instruction'] }}</li>
+                @endforeach
+            </ol>
+            @if ($onward !== null)
+                <p><a href="{{ $onward }}">See the floor plans of {{ $route->to->title }}'s building</a></p>
+            @endif
+        </section>
+    @elseif ($routeFailure !== null)
+        <p class="floor-plans__notice" data-floor-plans-route-failure>{{ $routeFailure }}</p>
+    @endif
+
     @if ($current === null)
         <p class="floor-plans__none" data-floor-plans-none>Floor plans are not available for this building. Its places are listed below.</p>
     @else
@@ -43,11 +63,18 @@
                 <{{ $sub }} id="{{ $id }}-floor-{{ $plan->slug }}-heading" class="floor-plans__floor-heading">{{ $plan->label }}</{{ $sub }}>
                 <div class="floor-plans__description">{!! nl2br(e($plan->description)) !!}</div>
 
+                @if ($lines[$plan->slug] !== [])
+                    <p class="floor-plans__route-here">Your route crosses this floor; it is drawn on the plan.</p>
+                @endif
+
                 @if ($plan->drawing !== null)
                     <figure class="floor-plans__plan">
                         <svg class="floor-plans__drawing" viewBox="{{ $plan->drawing->viewBox() }}" role="img" aria-label="Plan of {{ $plan->label }}, {{ $building->title }}. The text above describes it, and the list below names the numbered places.">
                             @foreach ($plan->drawing->shapes as $shape)
                                 <path class="floor-plans__{{ $shape['kind'] }}" d="{{ $shape['d'] }}">@if ($shape['name'] !== null)<title>{{ $shape['name'] }}</title>@endif</path>
+                            @endforeach
+                            @foreach ($lines[$plan->slug] as $points)
+                                <polyline class="floor-plans__route-line" points="{{ $points }}"></polyline>
                             @endforeach
                             @foreach ($markers as $marker)
                                 <g class="floor-plans__marker" transform="translate({{ round($marker['x'], 1) }} {{ round($marker['y'], 1) }})">
