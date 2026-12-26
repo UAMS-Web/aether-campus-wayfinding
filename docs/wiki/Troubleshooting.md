@@ -1,6 +1,12 @@
 One entry per symptom: the message or behavior, its cause, and the fix.
 
 - [Composer reports a missing `gd`, `zip` or `xmlreader` extension](#composer-reports-a-missing-gd-zip-or-xmlreader-extension)
+- [The Campus Map block shows the list but no map](#the-campus-map-block-shows-the-list-but-no-map)
+- [The block has no route form, or every route says routes are not available](#the-block-has-no-route-form-or-every-route-says-routes-are-not-available)
+- [Every visitor is told they asked for too many routes](#every-visitor-is-told-they-asked-for-too-many-routes)
+- [A floor plan page shows the text but no plan image](#a-floor-plan-page-shows-the-text-but-no-plan-image)
+- [A place is listed after the floors instead of on its floor](#a-place-is-listed-after-the-floors-instead-of-on-its-floor)
+- [A QR code opens a page saying it is not in use](#a-qr-code-opens-a-page-saying-it-is-not-in-use)
 - [Fixed](#fixed)
 
 ## Composer reports a missing `gd`, `zip` or `xmlreader` extension
@@ -17,6 +23,52 @@ or the same line naming another extension that library requires, such as `ext-zi
 **Cause:** the add-ons this one requires bring in a spreadsheet library that needs those three PHP extensions, and the PHP that runs Composer does not have one of them enabled. The PHP that ships on a Windows machine often lacks `gd` and `zip`.
 
 **Fix:** enable the extension named in the message in the `php.ini` that `php --ini` reports (on Windows, uncomment `extension=gd` or `extension=zip`), then run the command again.
+
+## The Campus Map block shows the list but no map
+
+**Cause:** one of three:
+
+- the site names no map style, so the block is the list alone by design;
+- the browser cannot draw the map (no WebGL, or a style that does not load), and the block then says so in a status message;
+- the front-end files were never published, or are from an older release, so the map's script does not load.
+
+**Fix:** set `AETHER_CAMPUS_WAYFINDING_MAP_STYLE_URL` to the style's address, check that the style and the tile file it names load in the browser, and run `php artisan vendor:publish --tag=aether-campus-wayfinding --force` after each update of the add-on.
+
+## The block has no route form, or every route says routes are not available
+
+The route form is missing from the Campus Map block, or the route endpoint answers `reason: unavailable` with status `503`.
+
+**Cause:** the site names no walkways file, or names one the add-on cannot read. A file that cannot be read is logged as an error naming the fault.
+
+**Fix:** set `AETHER_CAMPUS_WAYFINDING_ROUTING_PATHS` to the file, absolute or relative to the site's root, and run `php artisan aether-campus-wayfinding:check-walkways` to see what is wrong with it.
+
+## Every visitor is told they asked for too many routes
+
+Routes, the places list or the beacon table answer `reason: rate_limited` with status `429` for everyone at once.
+
+**Cause:** the limit counts requests by the visitor's address as Laravel reads it. Behind a load balancer or proxy that Laravel does not trust, every visitor has the proxy's address and shares one limit.
+
+**Fix:** configure the application's trusted proxies, so Laravel reads each visitor's own address.
+
+## A floor plan page shows the text but no plan image
+
+The floor's text description and places show, but its uploaded plan does not.
+
+**Cause:** the add-on could not draw the plan: its asset container cannot be found, the file is missing, or the file is not rooms and corridors it can draw. It logs a warning, `Campus wayfinding: a floor plan cannot be drawn, so its floor is shown as text.`, with the floor plan's id and the reason.
+
+**Fix:** read the warning's reason. For a container that cannot be found, set `AETHER_CAMPUS_WAYFINDING_FLOOR_PLANS_CONTAINER` to a container the site has, or leave it unset to use the add-on's own; otherwise upload the floor's plan again as a `.geojson` file of `Polygon`, `MultiPolygon`, `LineString` and `MultiLineString` features.
+
+## A place is listed after the floors instead of on its floor
+
+**Cause:** a point of interest is listed on a floor only when its Building is that floor's building and its own Floor Label matches the floor plan's, ignoring case and extra spaces. A place whose label matches no floor plan of its building is listed after the floors.
+
+**Fix:** set the place's Floor Label to the floor plan's, or its Building to the floor's building.
+
+## A QR code opens a page saying it is not in use
+
+**Cause:** the code's entry is retired or a draft, the place it names is one the directory does not list, or, on a multisite host, the site the code was scanned on has no localization of the anchor. The page answers the same way for each, so it never tells whether a code existed.
+
+**Fix:** check the anchor's entry in the Control Panel: turn **Retired** off for a code still posted, publish it, check that its place is published, and localize it to each site its printed code should work on.
 
 ## Fixed
 

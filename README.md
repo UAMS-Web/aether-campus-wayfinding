@@ -2,7 +2,7 @@
 
 A Statamic add-on for accessible campus wayfinding: a searchable, keyboard-friendly place directory, outdoor routes between places with a text description of each route, static floor plans with floor switching, and QR code anchors for indoor start points.
 
-The add-on is being built a feature at a time. So far it has the [campus map block](#campus-map-block), a list of places on campus with a map drawn over it and walking routes described in text; the [route endpoint](#route-endpoint), which plans a walking route between two places; the [beacons endpoint](#beacons-endpoint), which publishes the beacon table; and [floor plans](#floor-plans), a page per building with its floors one at a time. QR code anchors do not exist yet. Each has its own issue in this repository, and this README lists a feature only once it exists.
+It has the [place directory](#place-directory); the [campus map block](#campus-map-block), a list of places on campus with a map drawn over it and walking routes described in text; the [places](#places-endpoint), [beacons](#beacons-endpoint) and [route](#route-endpoint) endpoints for an app; [QR code start points](#qr-code-start-points); and [floor plans](#floor-plans), a page per building with its floors one at a time, which routes enter. This README lists a feature only once it exists.
 
 ## Requirements
 
