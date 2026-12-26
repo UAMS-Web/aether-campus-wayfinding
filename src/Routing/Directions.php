@@ -27,9 +27,9 @@ namespace UAMSWeb\Aether\CampusWayfinding\Routing;
  * repeated straight after itself.
  *
  * @phpstan-type Point array{lat: float, lng: float}
- * @phpstan-type Leg array{from: Point, to: Point, meters: float, name: ?string, steps: bool, surface: ?string, slope: ?string, branches: list<float>}
+ * @phpstan-type Leg array{from: Point, to: Point, meters: float, name: ?string, steps: bool, surface: ?string, slope: ?string, branches: list<float>, kind?: ?string, indoors?: bool}
  * @phpstan-type Landmark array{title: string, lat: float, lng: float}
- * @phpstan-type Stretch array{name: ?string, steps: bool, surface: ?string, slope: ?string, meters: float, bend: bool, legs: non-empty-list<Leg>}
+ * @phpstan-type Stretch array{name: ?string, steps: bool, surface: ?string, slope: ?string, meters: float, bend: bool, kind: ?string, legs: non-empty-list<Leg>}
  * @phpstan-type Step array{instruction: string, meters: int, coordinate: int}
  */
 final class Directions
@@ -185,7 +185,12 @@ final class Directions
         $current = null;
         foreach ($legs as $leg) {
             // Carry on in the same stretch while the walkway and its kind are unchanged, no junction asks for a choice and the way has not bent
-            $break = $current === null ? 'start' : self::breaks($current, $leg);
+            $kind = $leg['kind'] ?? null;
+            $break = match (true) {
+                $current === null => 'start',
+                $kind !== null || $current['kind'] !== null => 'step',
+                default => self::breaks($current, $leg),
+            };
             if ($current !== null && $break === null) {
                 $current['meters'] += $leg['meters'];
                 $current['legs'][] = $leg;
@@ -195,7 +200,7 @@ final class Directions
             if ($current !== null) {
                 $stretches[] = $current;
             }
-            $current = ['name' => $leg['name'], 'steps' => $leg['steps'], 'surface' => $leg['surface'], 'slope' => $leg['slope'], 'meters' => $leg['meters'], 'bend' => $break === 'bend', 'legs' => [$leg]];
+            $current = ['name' => $leg['name'], 'steps' => $leg['steps'], 'surface' => $leg['surface'], 'slope' => $leg['slope'], 'meters' => $leg['meters'], 'bend' => $break === 'bend', 'kind' => $kind, 'legs' => [$leg]];
         }
         $stretches[] = $current;
 
@@ -243,8 +248,13 @@ final class Directions
      */
     private static function describe(array $stretch, ?array $previous, int $meters, ?array $passed): string
     {
-        $sentences = [self::direction($stretch, $previous, $meters)];
-        if ($stretch['steps']) {
+        // A connector or an entrance has no heading or length to say; a way starts afresh after one
+        $sentences = [match (true) {
+            $stretch['kind'] === null => self::direction($stretch, $previous === null || $previous['kind'] !== null ? null : $previous, $meters),
+            $stretch['kind'] === PathGraphReader::ENTRANCE => 'Go through '.($stretch['name'] ?? 'the entrance').'.',
+            default => "Take the {$stretch['kind']}.",
+        }];
+        if ($stretch['steps'] && ($stretch['kind'] === null || $stretch['kind'] === PathGraphReader::ENTRANCE)) {
             $sentences[] = 'This part has steps.';
         }
         if ($stretch['surface'] !== null) {
@@ -314,6 +324,10 @@ final class Directions
             // Find the stretch this place is nearest, within reach
             $best = null;
             foreach ($stretches as $index => $stretch) {
+                // Places are matched by their point alone, so none is named indoors, where it may be on another floor
+                if ($stretch['kind'] !== null || ($stretch['legs'][0]['indoors'] ?? false)) {
+                    continue;
+                }
                 foreach ($stretch['legs'] as $leg) {
                     [$distance, $side] = self::offset($leg, $landmark);
                     if ($distance <= self::LANDMARK_DISTANCE && ($best === null || $distance < $best['distance'])) {

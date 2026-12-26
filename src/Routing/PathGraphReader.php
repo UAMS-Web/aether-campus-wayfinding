@@ -29,10 +29,19 @@ use JsonException;
  * `levels`, the two or more levels it serves; it joins them at that point.
  * Stairs and escalators count as steps, and `closed` leaves a connector out.
  *
+ * A building is entered through a `Point` with the kind `entrance` and the
+ * `level` it opens onto: it joins the outdoor walkway point there to the line
+ * on that level there. It counts as steps only when it says `steps`.
+ *
  * @phpstan-import-type Edge from PathGraph
  */
 final class PathGraphReader
 {
+    /**
+     * The kind of the point that joins a building's inside to the walkways outside.
+     */
+    public const string ENTRANCE = 'entrance';
+
     /**
      * The kinds of connector, each with whether it counts as steps.
      *
@@ -172,8 +181,13 @@ final class PathGraphReader
             return;
         }
         $kind = self::text($properties, 'kind', $where);
+        if ($kind === self::ENTRANCE) {
+            $this->enter($nodes, $edges, $feature, $where);
+
+            return;
+        }
         if ($kind === null || ! isset(self::CONNECTORS[$kind])) {
-            throw new InvalidPathData("The {$where} is a connector whose \"kind\" is not one of ".implode(', ', array_keys(self::CONNECTORS)).'.');
+            throw new InvalidPathData("The {$where} is a connector whose \"kind\" is not one of ".implode(', ', [...array_keys(self::CONNECTORS), self::ENTRANCE]).'.');
         }
         $levels = $properties['levels'] ?? null;
         if (! is_array($levels) || ! array_is_list($levels) || array_filter($levels, is_int(...)) !== $levels || count(array_unique($levels)) < 2 || count(array_unique($levels)) !== count($levels)) {
@@ -192,6 +206,37 @@ final class PathGraphReader
                     $edges[PathGraph::key($point['lat'], $point['lng'], $from)][] = ['to' => PathGraph::key($point['lat'], $point['lng'], $to), 'meters' => 0.0, 'steps' => self::CONNECTORS[$kind], 'name' => $name, 'surface' => null, 'slope' => null, 'kind' => $kind];
                 }
             }
+        }
+    }
+
+    /**
+     * Join the outdoor point of an entrance to the same point on the level it
+     * opens onto, with an edge each way.
+     *
+     * @param  array<string, array{lat: float, lng: float, level?: int}>  $nodes  The nodes so far.
+     * @param  array<string, list<Edge>>  $edges  The edges so far.
+     * @param  array{geometry: array<array-key, mixed>, properties: array<array-key, mixed>}  $feature  The entrance.
+     * @param  string  $where  The feature, as an error message names it.
+     */
+    private function enter(array &$nodes, array &$edges, array $feature, string $where): void
+    {
+        // Read the level it opens onto, and the point
+        $properties = $feature['properties'];
+        $level = $properties['level'] ?? null;
+        if (! is_int($level)) {
+            throw new InvalidPathData("The {$where} is an entrance without a \"level\" that is a whole number.");
+        }
+        $steps = self::flag($properties, 'steps', $where);
+        $name = self::text($properties, 'name', $where);
+        [$point] = self::positions([$feature['geometry']['coordinates'] ?? null], $where);
+
+        // Add the point outdoors and on the level, and an edge each way between them
+        $outside = PathGraph::key($point['lat'], $point['lng']);
+        $inside = PathGraph::key($point['lat'], $point['lng'], $level);
+        $nodes[$outside] ??= $point;
+        $nodes[$inside] ??= $point + ['level' => $level];
+        foreach ([[$outside, $inside], [$inside, $outside]] as [$from, $to]) {
+            $edges[$from][] = ['to' => $to, 'meters' => 0.0, 'steps' => $steps, 'name' => $name, 'surface' => null, 'slope' => null, 'kind' => self::ENTRANCE];
         }
     }
 

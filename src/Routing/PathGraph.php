@@ -43,20 +43,22 @@ final readonly class PathGraph
      * The nodes within a distance of a point, each with its distance. A place
      * joins the walkways only at a node, never partway along a stretch, so a
      * walkway needs a point within that distance of every place it serves. Only
-     * outdoor nodes are offered: places are not yet placed on a level.
+     * nodes on the asked level are offered, or outdoor ones when none is, and
+     * none that only an entrance leaves.
      *
      * @param  float  $lat  The point's latitude.
      * @param  float  $lng  The point's longitude.
      * @param  float  $within  The farthest a node may be, in meters.
      * @param  bool  $stepFree  Whether to consider only nodes a step-free edge leaves.
+     * @param  ?int  $level  The level indoors, or null outdoors.
      * @return array<string, float> The distance in meters to each node close enough, by the node's key.
      */
-    public function near(float $lat, float $lng, float $within, bool $stepFree): array
+    public function near(float $lat, float $lng, float $within, bool $stepFree, ?int $level = null): array
     {
         // Measure every node that a route of this kind could leave
         $near = [];
         foreach ($this->nodes as $key => $node) {
-            if (isset($node['level']) || ($stepFree && ! $this->hasStepFreeEdge($key))) {
+            if (($node['level'] ?? null) !== $level || ! $this->hasWalkableEdge($key, $stepFree)) {
                 continue;
             }
             $meters = Geo::meters($lat, $lng, $node['lat'], $node['lng']);
@@ -69,18 +71,53 @@ final readonly class PathGraph
     }
 
     /**
-     * Whether any edge without steps leaves a node.
+     * Whether an edge other than an entrance leaves a node, a step-free one
+     * when steps are to be avoided.
      *
      * @param  string  $key  The node's key.
+     * @param  bool  $stepFree  Whether steps are to be avoided.
      */
-    private function hasStepFreeEdge(string $key): bool
+    private function hasWalkableEdge(string $key, bool $stepFree): bool
     {
-        foreach ($this->edges[$key] ?? [] as $edge) {
-            if (! $edge['steps']) {
-                return true;
+        return array_any($this->edges[$key] ?? [], static fn (array $edge): bool => ($edge['kind'] ?? null) !== PathGraphReader::ENTRANCE && (! $stepFree || ! $edge['steps']));
+    }
+
+    /**
+     * The nodes that can be reached from some nodes without going through an
+     * entrance.
+     *
+     * @param  list<string>  $from  The node keys to start at.
+     * @return array<string, true> The nodes reached, those started at included, as keys.
+     */
+    public function reachable(array $from): array
+    {
+        $reached = array_fill_keys($from, true);
+        while ($from !== []) {
+            foreach ($this->edges[array_pop($from)] ?? [] as $edge) {
+                if (($edge['kind'] ?? null) !== PathGraphReader::ENTRANCE && ! isset($reached[$edge['to']])) {
+                    $reached[$edge['to']] = true;
+                    $from[] = $edge['to'];
+                }
             }
         }
 
-        return false;
+        return $reached;
+    }
+
+    /**
+     * The outdoor points of the entrances.
+     *
+     * @return array<string, array{lat: float, lng: float}> The points, by node key.
+     */
+    public function entrances(): array
+    {
+        $points = [];
+        foreach ($this->nodes as $key => $node) {
+            if (! isset($node['level']) && array_any($this->edges[$key] ?? [], static fn (array $edge): bool => ($edge['kind'] ?? null) === PathGraphReader::ENTRANCE)) {
+                $points[$key] = ['lat' => $node['lat'], 'lng' => $node['lng']];
+            }
+        }
+
+        return $points;
     }
 }
