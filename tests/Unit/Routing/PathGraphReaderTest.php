@@ -149,3 +149,23 @@ it('refuses an entrance without a level', function (): void {
     expect(fn (): PathGraph => (new PathGraphReader)->read($path))
         ->toThrow(InvalidPathData::class, "feature 0 of the path file {$path} is an entrance without a \"level\"");
 });
+
+it('keeps what closed features would add apart from the walkways', function (): void {
+    $graph = (new PathGraphReader)->read(writePathFile([
+        walkway([[10.0, 20.0], [10.001, 20.0]]),
+        walkway([[10.001, 20.0], [10.002, 20.0]], ['name' => 'Shut', 'closed' => true]),
+        walkway([[10.0, 20.0]], ['closed' => true]),
+    ]));
+    $open = $graph->withClosed();
+
+    expect(array_keys($graph->nodes))->toHaveCount(2)
+        ->and($open?->nodes)->toHaveCount(3)
+        ->and(array_column($open->edges[PathGraph::key(10.001, 20.0)] ?? [], 'closed'))->toBe([1])
+        ->and(array_column($graph->edges[PathGraph::key(10.001, 20.0)] ?? [], 'closed'))->toBe([])
+        ->and($graph->closedFaults)->toHaveCount(1)
+        ->and($graph->closedFaults[0])->toContain('feature 2');
+});
+
+it('has no graph with closures when nothing is closed', function (): void {
+    expect((new PathGraphReader)->read(writePathFile([walkway([[10.0, 20.0], [10.001, 20.0]])]))->withClosed())->toBeNull();
+});

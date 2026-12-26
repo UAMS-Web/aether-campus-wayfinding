@@ -78,19 +78,59 @@ final class PathGraphReader
         // Add each walkway's stretches to the graph
         $nodes = [];
         $edges = [];
+        $closed = [];
         foreach ($data['features'] as $index => $feature) {
             $where = "feature {$index} of the path file {$path}";
-            if (self::isConnector($feature)) {
-                $this->join($nodes, $edges, $feature, $where);
-
-                continue;
-            }
-            foreach ($this->stretches($feature, $where) as [$a, $b, $properties, $level]) {
-                $this->connect($nodes, $edges, $a, $b, $properties, $level);
+            $this->add($nodes, $edges, $feature, $where);
+            if (is_array($feature) && is_array($feature['properties'] ?? null) && ($feature['properties']['closed'] ?? false) === true) {
+                $closed[$index] = [array_replace($feature, ['properties' => array_diff_key($feature['properties'], ['closed' => true])]), $where];
             }
         }
 
-        return new PathGraph($nodes, $edges);
+        // Keep apart what each closed feature would add once open. One that cannot
+        // be read is left out of that, since no route follows it either way
+        $closedNodes = [];
+        $closedEdges = [];
+        $faults = [];
+        foreach ($closed as $index => [$feature, $where]) {
+            $own = [];
+            try {
+                $this->add($closedNodes, $own, $feature, $where);
+            } catch (InvalidPathData $invalidPathData) {
+                $faults[] = $invalidPathData->getMessage();
+
+                continue;
+            }
+            foreach ($own as $key => $leaving) {
+                foreach ($leaving as $edge) {
+                    $closedEdges[$key][] = [...$edge, 'closed' => $index];
+                }
+            }
+        }
+
+        return new PathGraph($nodes, $edges, $closedNodes, $closedEdges, $faults);
+    }
+
+    /**
+     * Add a feature's nodes and edges to a graph; none for a closed one.
+     *
+     * @param  array<string, array{lat: float, lng: float, level?: int}>  $nodes  The nodes so far.
+     * @param  array<string, list<Edge>>  $edges  The edges so far.
+     * @param  mixed  $feature  The feature.
+     * @param  string  $where  The feature, as an error message names it.
+     *
+     * @throws InvalidPathData When the feature is neither a walkway nor a connector.
+     */
+    private function add(array &$nodes, array &$edges, mixed $feature, string $where): void
+    {
+        if (self::isConnector($feature)) {
+            $this->join($nodes, $edges, $feature, $where);
+
+            return;
+        }
+        foreach ($this->stretches($feature, $where) as [$a, $b, $properties, $level]) {
+            $this->connect($nodes, $edges, $a, $b, $properties, $level);
+        }
     }
 
     /**
