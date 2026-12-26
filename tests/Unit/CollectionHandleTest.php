@@ -20,7 +20,17 @@ use UAMSWeb\Aether\CampusWayfinding\Places\PlaceDirectory;
  */
 function oldHandleLines(string $contents): array
 {
-    $pattern = '/([\'"`])facilities\1|^\s*-\s*facilities\s*$|collections?(\.|:|=["\']?)facilities\b|\bfacilities collection\b/';
+    $pattern = '/'.implode('|', [
+        // In quotes or backticks
+        '([\'"`])facilities\1',
+        // An item of a YAML list, with or without a comment
+        '^\s*-\s*facilities\s*(#.*)?$',
+        // The value of `collection(s)`, alone or in a list, or a path under it
+        'collection(?:s|-blueprints)?(?:\.|\/|\s*[:=]\s*["\'\[]?(?:[\w-]+["\']?\s*[,|]\s*["\']?)*)facilities\b',
+        // One of several collections of a tag
+        '\|facilities\b|\bfacilities\|',
+        '\bfacilities collection\b',
+    ]).'/';
 
     return array_values(array_filter(explode("\n", str_replace("\r", '', $contents)), static fn (string $line): bool => preg_match($pattern, $line) === 1));
 }
@@ -59,8 +69,19 @@ it('sees the old handle however a source file would name it', function (string $
     '{{ collection:facilities }}',
     '{{ collection from="facilities" }}',
     '// Read the facilities collection',
+    '        collections: [facilities]',
+    '        collections: [pages, facilities]',
+    'collection: facilities',
+    '        - facilities # places',
+    '{{ collection from="pages|facilities" }}',
+    '{{ collection:count in="facilities|pages" }}',
+    'resources/collection-blueprints/facilities/building.yaml',
 ]);
 
-it('allows the word where it does not name the collection', function (): void {
-    expect(oldHandleLines('parking facilities and areas'))->toBe([]);
-});
+it('allows the word where it does not name the collection', function (string $line): void {
+    expect(oldHandleLines($line))->toBe([]);
+})->with([
+    'parking facilities and areas',
+    'the collection: parking facilities and areas',
+    '- facilities and areas',
+]);
