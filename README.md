@@ -9,7 +9,7 @@ It has the [place directory](#place-directory); the [campus map block](#campus-m
 - PHP 8.4 or later, with the GD extension (for the PNG QR codes)
 - Statamic 6.43.2 or later
 - [`uams-web/aether-page-builder`](https://github.com/UAMS-Web/aether-page-builder) `0.9.1` or later (below `1.0`), installed with the add-on: the add-on's blocks register through its `BlockRegistry`
-- [`uams-web/aether-campus`](https://github.com/UAMS-Web/aether-campus) `0.4` or later (below `1.0`), installed with the add-on: it owns the buildings and points of interest this add-on points to, and the campus map block lists those points of interest. It asks the host for the `statamic-blueprint-namespace-slash` patch from [`UAMS-Web/patches-statamic-cms`](https://github.com/UAMS-Web/patches-statamic-cms); its README says why
+- [`uams-web/aether-campus`](https://github.com/UAMS-Web/aether-campus) `0.7` or later (below `1.0`), installed with the add-on: it owns the buildings and points of interest this add-on points to, and the campus map block lists those points of interest. It asks the host for the `statamic-blueprint-namespace-slash` patch from [`UAMS-Web/patches-statamic-cms`](https://github.com/UAMS-Web/patches-statamic-cms); its README says why
 
 ## What the neighboring add-ons keep
 
