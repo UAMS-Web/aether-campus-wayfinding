@@ -14,9 +14,10 @@ use JsonException;
 final readonly class CampusLayer
 {
     /**
-     * The largest data file read, in bytes.
+     * The largest data file read, in bytes. Reading a file takes about twenty
+     * times its size in memory.
      */
-    public const int MAX_BYTES = 20_000_000;
+    public const int MAX_BYTES = 5_000_000;
 
     /**
      * The latitude Web Mercator reaches.
@@ -122,7 +123,12 @@ final readonly class CampusLayer
                 }
                 $points = [];
                 foreach ($ring as $position) {
-                    $points[] = self::point($position, $where, $bounds);
+                    $point = self::point($position, $where, $bounds);
+                    // Half the world apart, two points are joined the wrong way round
+                    if ($type > 1 && $points !== [] && abs($point[0] - $points[count($points) - 1][0]) > 0.5) {
+                        throw new InvalidCampusData("{$where} crosses the 180th meridian. Split it into two features there.");
+                    }
+                    $points[] = $point;
                 }
                 $part[] = $points;
             }

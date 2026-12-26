@@ -10,14 +10,17 @@ namespace UAMSWeb\Aether\CampusWayfinding\Tiles;
 final class Varint
 {
     /**
-     * A number that is zero or more, seven bits to a byte, lowest first.
+     * A number read as unsigned, seven bits to a byte, lowest first. A
+     * negative integer is the unsigned one with its bits, as zigzag encoding
+     * of a very large value makes.
      */
     public static function encode(int $value): string
     {
         $out = '';
-        while ($value > 0x7F) {
+        while (($value & ~0x7F) !== 0) {
             $out .= chr(($value & 0x7F) | 0x80);
-            $value >>= 7;
+            // Shift in zeros, not the sign
+            $value = ($value >> 7) & (PHP_INT_MAX >> 6);
         }
 
         return $out.chr($value);

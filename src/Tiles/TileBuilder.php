@@ -91,42 +91,97 @@ final class TileBuilder
     private function reached(CampusLayer $layer, int $zoom): array
     {
         $scale = 1 << $zoom;
-        $margin = VectorTile::BUFFER / VectorTile::EXTENT;
         $tiles = [];
-        $count = 0;
         foreach ($layer->features as $feature) {
-            // The feature's box, in tiles, widened by the margin
-            $xs = [];
-            $ys = [];
-            foreach ($feature['parts'] as $rings) {
-                foreach ($rings as $ring) {
-                    foreach ($ring as [$x, $y]) {
-                        $xs[] = $x * $scale;
-                        $ys[] = $y * $scale;
-                    }
-                }
+            foreach (self::keys($feature, $scale) as $key => [$x, $y]) {
+                $tiles[$key] ??= [$x, $y, []];
+                $tiles[$key][2][] = $feature;
             }
-            if ($xs === []) {
-                continue;
-            }
-            $left = max(0, (int) floor(min($xs) - $margin));
-            $right = min($scale - 1, (int) floor(max($xs) + $margin));
-            $top = max(0, (int) floor(min($ys) - $margin));
-            $bottom = min($scale - 1, (int) floor(max($ys) + $margin));
-            $count += ($right - $left + 1) * ($bottom - $top + 1);
-            if ($count > self::MAX_TILES) {
+            if (count($tiles) > self::MAX_TILES) {
                 throw new InvalidCampusData('The data needs more than '.self::MAX_TILES.' tiles. Build a lower highest zoom, or less ground.');
-            }
-
-            for ($x = $left; $x <= $right; $x++) {
-                for ($y = $top; $y <= $bottom; $y++) {
-                    $tiles["{$x}/{$y}"] ??= [$x, $y, []];
-                    $tiles["{$x}/{$y}"][2][] = $feature;
-                }
             }
         }
 
         return array_values($tiles);
+    }
+
+    /**
+     * The tiles one feature may fall on: those near each point, those along
+     * each stretch of a line, and all those in the box of an area.
+     *
+     * @param  array{type: int, parts: list<list<list<array{0: float, 1: float}>>>, properties: array<string, bool|int|float|string>}  $feature  The feature.
+     * @param  int  $scale  The zoom's width in tiles.
+     * @return array<string, array{0: int, 1: int}> The column and row of each tile, by both.
+     *
+     * @throws InvalidCampusData When there are too many.
+     */
+    private static function keys(array $feature, int $scale): array
+    {
+        $keys = [];
+        foreach ($feature['parts'] as $rings) {
+            foreach ($rings as $ring) {
+                if ($feature['type'] === 3) {
+                    self::box($keys, $ring, $scale);
+
+                    continue;
+                }
+
+                // Cut each stretch of a line into pieces no longer than a tile, and take each piece's box
+                $previous = null;
+                foreach ($ring as $point) {
+                    if ($feature['type'] === 1 || $previous === null) {
+                        self::box($keys, [$point], $scale);
+                        $previous = $point;
+
+                        continue;
+                    }
+                    $steps = max(1, (int) ceil(max(abs($point[0] - $previous[0]), abs($point[1] - $previous[1])) * $scale));
+                    if ($steps > self::MAX_TILES) {
+                        throw new InvalidCampusData('The data needs more than '.self::MAX_TILES.' tiles. Build a lower highest zoom, or less ground.');
+                    }
+                    $from = $previous;
+                    for ($i = 1; $i <= $steps; $i++) {
+                        $to = [$previous[0] + ($point[0] - $previous[0]) * $i / $steps, $previous[1] + ($point[1] - $previous[1]) * $i / $steps];
+                        self::box($keys, [$from, $to], $scale);
+                        $from = $to;
+                    }
+                    $previous = $point;
+                }
+            }
+        }
+
+        return $keys;
+    }
+
+    /**
+     * Add the tiles in the box of some points, widened by the margin.
+     *
+     * @param  array<string, array{0: int, 1: int}>  $keys  The tiles so far.
+     * @param  list<array{0: float, 1: float}>  $points  The points.
+     * @param  int  $scale  The zoom's width in tiles.
+     *
+     * @throws InvalidCampusData When the box holds too many.
+     */
+    private static function box(array &$keys, array $points, int $scale): void
+    {
+        if ($points === []) {
+            return;
+        }
+        $margin = VectorTile::BUFFER / VectorTile::EXTENT;
+        $xs = array_column($points, 0);
+        $ys = array_column($points, 1);
+        $left = max(0, (int) floor(min($xs) * $scale - $margin));
+        $right = min($scale - 1, (int) floor(max($xs) * $scale + $margin));
+        $top = max(0, (int) floor(min($ys) * $scale - $margin));
+        $bottom = min($scale - 1, (int) floor(max($ys) * $scale + $margin));
+        if (($right - $left + 1) * ($bottom - $top + 1) > self::MAX_TILES) {
+            throw new InvalidCampusData('The data needs more than '.self::MAX_TILES.' tiles. Build a lower highest zoom, or less ground.');
+        }
+        for ($x = $left; $x <= $right; $x++) {
+            for ($y = $top; $y <= $bottom; $y++) {
+                $keys["{$x}/{$y}"] = [$x, $y];
+            }
+        }
     }
 
     /**

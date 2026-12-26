@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use UAMSWeb\Aether\CampusWayfinding\Tiles\PmTiles;
+use UAMSWeb\Aether\CampusWayfinding\Tiles\Varint;
 
 /*
  * The tile builder, run as a site runs it, over fictional campus data
@@ -87,6 +88,7 @@ it('refuses data it cannot draw, and writes nothing', function (string $data, st
     'no features' => ['{"type":"FeatureCollection","features":[]}', 'has no features'],
     'a geometry collection' => ['{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"GeometryCollection","geometries":[]}}]}', 'is not a Feature with'],
     'a latitude off the map' => ['{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[0,89]}}]}', 'not a longitude and latitude'],
+    'a line across the 180th meridian' => ['{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"LineString","coordinates":[[179.999,0],[-179.999,0]]}}]}', 'crosses the 180th meridian'],
     'a line of one point' => ['{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"LineString","coordinates":[[0,0]]}}]}', 'too few points'],
     'a property that is a list' => ['{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"tags":[1]},"geometry":{"type":"Point","coordinates":[0,0]}}]}', 'is a list or an object'],
 ]);
@@ -109,3 +111,29 @@ it('refuses a request it cannot meet', function (array $inputs, array $options, 
     'a zoom that is not a number' => [['FIXTURES/paths.geojson'], ['--min-zoom' => 'low'], '--min-zoom is a whole number'],
     'a directory that is not there' => [['FIXTURES/paths.geojson'], ['--output' => '/no-such-directory/campus.pmtiles'], 'There is no directory'],
 ]);
+
+it('writes the largest and smallest whole numbers as they are', function (): void {
+    // Zigzag of these sets the top bit, which PHP reads as a negative number
+    expect(bin2hex(Varint::encode(-1)))->toBe('ffffffffffffffffff01')
+        ->and(bin2hex(Varint::encode(PHP_INT_MIN)))->toBe('80808080808080808001')
+        ->and(bin2hex(Varint::encode(300)))->toBe('ac02');
+});
+
+it('counts the tiles a long line crosses, not the box around it', function (): void {
+    // At zoom 20 this line's box holds several hundred thousand tiles, and the line about a thousand
+    $directory = tileDirectory();
+    File::put($directory.'/roads.geojson', '{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"LineString","coordinates":[[-20.2,10.0],[-20.0,10.16]]}}]}');
+
+    [$code, $said] = buildTiles([$directory.'/roads.geojson'], ['--output' => $directory.'/roads.pmtiles', '--min-zoom' => '20', '--max-zoom' => '20']);
+
+    expect($code)->toBe(0)->and($said)->toContain('tiles to');
+});
+
+it('refuses an area that would need more tiles than a campus does', function (): void {
+    $directory = tileDirectory();
+    File::put($directory.'/land.geojson', '{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Polygon","coordinates":[[[-21,9],[-19,9],[-19,11],[-21,11],[-21,9]]]}}]}');
+
+    [$code, $said] = buildTiles([$directory.'/land.geojson'], ['--output' => $directory.'/land.pmtiles', '--min-zoom' => '18', '--max-zoom' => '18']);
+
+    expect($code)->toBe(1)->and($said)->toContain('needs more than 100000 tiles');
+});
