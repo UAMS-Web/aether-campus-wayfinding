@@ -2,7 +2,7 @@
 
 A Statamic add-on for accessible campus wayfinding: a searchable, keyboard-friendly place directory, outdoor routes between places with a text description of each route, static floor plans with floor switching, and QR code anchors for indoor start points.
 
-The add-on is being built a feature at a time. So far it has the [campus map block](#campus-map-block), a list of places on campus with a map drawn over it and walking routes described in text; the [route endpoint](#route-endpoint), which plans a walking route between two places; and [floor plans](#floor-plans), a page per building with its floors one at a time. QR code anchors do not exist yet. Each has its own issue in this repository, and this README lists a feature only once it exists.
+The add-on is being built a feature at a time. So far it has the [campus map block](#campus-map-block), a list of places on campus with a map drawn over it and walking routes described in text; the [route endpoint](#route-endpoint), which plans a walking route between two places; the [beacons endpoint](#beacons-endpoint), which publishes the beacon table; and [floor plans](#floor-plans), a page per building with its floors one at a time. QR code anchors do not exist yet. Each has its own issue in this repository, and this README lists a feature only once it exists.
 
 ## Requirements
 
@@ -109,6 +109,30 @@ When the site has walkways (`routing.paths`, see the [route endpoint](#route-end
 
 `kind` is the entry's blueprint handle (`building`, `point_of_interest` and the other facility blueprints). `category` is a point of interest's category term, or a facility's blueprint, and `null` when a place has neither. `floor`, `lat` and `lng` are `null` when the place has none. A site with no places answers an empty list. The endpoint has a rate limit of its own, of `routing.rate_limit` requests a minute from one address, and answers `429` with `reason: rate_limited` past it, like the route endpoint.
 
+## Beacons endpoint
+
+A phone that hears a Bluetooth beacon can learn which place the beacon marks without telling the site which beacon it heard. It downloads the whole beacon table and matches the beacon on the phone, so its position never leaves the phone.
+
+Create a collection with the handle `campus_beacons`; the add-on serves its blueprint, as it does for QR code start points. Each entry is one beacon:
+
+- **Name**: where the beacon is mounted, for editors. It is not published.
+- **Beacon identifier**: the identifier the beacon broadcasts, as the wayfinding app reads it, in lower-case letters and digits joined by hyphens, colons, dots or underscores. No two beacons of one site can share one.
+- **Place**: the place in the `facilities` collection the beacon marks.
+
+`GET /!/aether-campus-wayfinding/beacons?site=<handle>` returns every beacon in use, in identifier order. Its one parameter is `site`, as for the [places endpoint](#places-endpoint); it takes no parameter that names a beacon and ignores any other, so every caller of one site gets the same answer. It runs without the host's session and cookies, so no session records the request, and the add-on logs nothing about it. The rate limit below counts requests by address, so the cache holds each caller's address for a minute; the web server's own access log is the host's to configure.
+
+```json
+{
+    "version": 1,
+    "status": "ok",
+    "beacons": [
+        {"beacon": "0f0e0d0c-0b0a-4908-8706-050403020100-1-2", "place": "a1b2c3"}
+    ]
+}
+```
+
+`place` is the id the places endpoint gives the place, so the phone reads the place's name, floor and point from that list. A beacon is left out when its entry is a draft, scheduled or expired, or another site's, or when the place it marks is one the directory does not list. On a multisite host, localize a beacon to each site it should be listed on; `place` is then the id of that site's localization of the place. A host with no `campus_beacons` collection answers an empty list. The answer carries the route endpoint's `version`, and the endpoint has a rate limit of its own of `routing.rate_limit` requests a minute from one address, like the places endpoint.
+
 ## Route endpoint
 
 `GET /!/aether-campus-wayfinding/route?from=<id>&to=<id>&step_free=1&site=<handle>` plans a walking route between two places the directory lists, named by their entry ids. It never takes a free coordinate. A building is reached at an entrance from `uams-web/aether-campus`: a step-free one when `step_free` is on and the building has one, and its main one otherwise, with a note saying so when a step-free one was wanted.
@@ -133,7 +157,7 @@ The steps never depend on the map or on color. The first says where to start; ea
 | `unavailable` | 503 | No path file is set, or it cannot be read; a file that cannot be read is logged as an error naming the fault. |
 | `rate_limited` | 429 | One address asked for too many routes in a minute. |
 
-Every answer, success or failure and the `429` included, carries `version`, the version of this contract (now `1`), so an installed app can tell which shape a site serves. The places endpoint's answers carry the same version, and the same rule raises it for a change to either endpoint. The version is raised only by a change an existing client could misread: a field or a reason removed or renamed, a field's type or meaning changed, or a reason's status changed. It is not raised by a new field, a new reason, or new wording in `message`, `summary`, `notes` or the steps, so a client ignores fields it does not know and shows the `message` of a reason it does not know.
+Every answer, success or failure and the `429` included, carries `version`, the version of this contract (now `1`), so an installed app can tell which shape a site serves. The places and beacons endpoints' answers carry the same version, and the same rule raises it for a change to any of the three. The version is raised only by a change an existing client could misread: a field or a reason removed or renamed, a field's type or meaning changed, or a reason's status changed. It is not raised by a new field, a new reason, or new wording in `message`, `summary`, `notes` or the steps, so a client ignores fields it does not know and shows the `message` of a reason it does not know.
 
 The walkways come from a GeoJSON file the site provides: a `FeatureCollection` of `LineString` or `MultiLineString` features, one per walkway, drawn so that walkways meet at shared points. Each may have a `name`, which the steps use, `steps: true` for a walkway with steps, a `surface` and a `slope` in words (such as `brick` or `steep`), which the steps mention, and `closed: true` to leave it out of every route. A place joins the walkways at a point of a walkway (a vertex), never partway along a straight stretch, so draw a point within `routing.snap_distance` of every place and entrance a walkway serves. The file is parsed once per change and kept in the application cache.
 
@@ -146,7 +170,7 @@ The rate limit counts requests by the visitor's address as Laravel reads it. Beh
 | `routing.paths` | `AETHER_CAMPUS_WAYFINDING_ROUTING_PATHS` | unset | The walkways file, absolute or relative to the application. Unset, every request answers `unavailable`. |
 | `routing.snap_distance` | `AETHER_CAMPUS_WAYFINDING_ROUTING_SNAP_DISTANCE` | `75` | How far, in meters, a place may be from the nearest walkway point and still be routed from it. |
 | `routing.walking_speed` | `AETHER_CAMPUS_WAYFINDING_ROUTING_WALKING_SPEED` | `1.2` | The walking speed, in meters a second, behind the estimated time. |
-| `routing.rate_limit` | `AETHER_CAMPUS_WAYFINDING_ROUTING_RATE_LIMIT` | `30` | Route requests one address may make a minute, and, counted apart, requests to the places endpoint. |
+| `routing.rate_limit` | `AETHER_CAMPUS_WAYFINDING_ROUTING_RATE_LIMIT` | `30` | Route requests one address may make a minute, and, each counted apart, requests to the places and beacons endpoints. |
 | `routing.directory_url` | `AETHER_CAMPUS_WAYFINDING_DIRECTORY_URL` | unset | The place directory's page, which a failed route links to. |
 
 ## QR code start points
