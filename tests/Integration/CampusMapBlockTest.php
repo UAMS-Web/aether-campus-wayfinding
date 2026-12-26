@@ -56,7 +56,7 @@ it('reads the categories and starting building a page builder set passes as augm
 
     // Build the values as the block's fieldset makes them, so the tag receives what Antlers hands it
     $categories = new Field('categories', ['type' => 'terms', 'taxonomies' => ['point_of_interest_categories']]);
-    $building = new Field('start_building', ['type' => 'entries', 'collections' => ['facilities'], 'max_items' => 1]);
+    $building = new Field('start_building', ['type' => 'entries', 'collections' => ['points_of_interest'], 'max_items' => 1]);
     $html = renderCampusMap([
         'categories' => new Value(['food'], 'categories', $categories->fieldtype()),
         'start_building' => new Value(['building-1'], 'start_building', $building->fieldtype()),
@@ -70,7 +70,7 @@ it('reads the categories and starting building a page builder set passes as augm
     'augmented to queries' => [true],
 ]);
 
-it('lists nothing, without failing, on a site that has no facilities collection', function (): void {
+it('lists nothing, without failing, on a site that has no points of interest collection', function (): void {
     // Render with no collection at all
     expect(renderCampusMap())->toContain('No places to show.');
 });

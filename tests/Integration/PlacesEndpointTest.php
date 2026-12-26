@@ -50,7 +50,7 @@ it('leaves out a draft, and a dated place that is scheduled or expired', functio
     'expired' => ['public', 'private', 'poi-earlier', 'poi-later'],
 ]);
 
-it('lists no places, without failing, on a site that has no facilities collection', function (): void {
+it('lists no places, without failing, on a site that has no points of interest collection', function (): void {
     $this->getJson('/!/aether-campus-wayfinding/places')->assertOk()->assertExactJson(['version' => 1, 'status' => 'ok', 'places' => []]);
 });
 

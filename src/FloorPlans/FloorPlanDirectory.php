@@ -39,7 +39,7 @@ final readonly class FloorPlanDirectory
     public const string COLLECTION = 'floor_plans';
 
     /**
-     * The blueprint of a building in the facilities collection.
+     * The blueprint of a building in the campus collection.
      */
     public const string BUILDING = 'building';
 
@@ -119,18 +119,18 @@ final readonly class FloorPlanDirectory
 
     /**
      * The building a slug or id names: a published building of this site in the
-     * facilities collection.
+     * campus collection.
      *
      * @param  string  $key  The building's slug or entry id.
      */
     private function findBuilding(string $key): ?Entry
     {
-        // Nothing is found without a key or the facilities collection
+        // Nothing is found without a key or the campus collection
         if (trim($key) === '' || Collection::find(PlaceDirectory::COLLECTION) === null) {
             return null;
         }
 
-        // Look the key up as an id, then as a slug in the facilities collection
+        // Look the key up as an id, then as a slug in the campus collection
         $candidates = [Entries::find(PlaceDirectory::onThisSite($key))];
         foreach (Entries::whereCollection(PlaceDirectory::COLLECTION) as $entry) {
             if ($entry instanceof Entry && $entry->slug() === $key) {

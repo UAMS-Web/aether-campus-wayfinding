@@ -14,12 +14,12 @@ use UAMSWeb\Aether\CampusWayfinding\Tags\CampusMap;
 /*
  * Campus content for the tests that render the campus map block: the integration
  * tests of its tag, and the pages the browser tests open. Each seeds what
- * `uams-web/aether-campus` stores, in its `facilities` collection and
+ * `uams-web/aether-campus` stores, in its `points_of_interest` collection and
  * `point_of_interest_categories` taxonomy, against that add-on's own blueprints.
  */
 
 /**
- * Save one entry in the facilities collection.
+ * Save one entry in the `points_of_interest` collection.
  *
  * @param  string  $id  The entry id.
  * @param  string  $blueprint  The blueprint handle.
@@ -31,7 +31,7 @@ function saveFacility(string $id, string $blueprint, array $data, bool $publishe
 {
     /** @var StatamicEntry $entry */
     $entry = Entry::make();
-    $entry->collection('facilities');
+    $entry->collection('points_of_interest');
     $entry->blueprint($blueprint);
     $entry->id($id);
     $entry->slug($id);
@@ -49,12 +49,12 @@ function saveFacility(string $id, string $blueprint, array $data, bool $publishe
  */
 function seedCampus(?string $future = null, ?string $past = null): void
 {
-    // Serve stand-ins for the host fieldsets the aether-campus facilities blueprints import from
+    // Serve stand-ins for the host fieldsets the aether-campus campus blueprints import from
     Fieldset::setDirectory((string) realpath(__DIR__.'/../Fixtures/fieldsets'));
 
     // Make the collection and taxonomy findable; aether-campus serves their blueprints and `resolved_coordinate`
     $collection = new StatamicCollection;
-    $collection->handle('facilities');
+    $collection->handle('points_of_interest');
     if ($future !== null && $past !== null) {
         // A `private` side makes an entry dated on it scheduled (future) or expired (past), while it stays published
         $collection->dated(true);

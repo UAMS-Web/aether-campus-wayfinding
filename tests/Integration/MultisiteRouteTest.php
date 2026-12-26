@@ -27,7 +27,7 @@ beforeEach(function (): void {
     ]);
     seedRoutes();
     /** @var StatamicCollection $facilities */
-    $facilities = Collection::findByHandle('facilities');
+    $facilities = Collection::findByHandle('points_of_interest');
     $facilities->sites(['default', 'fr']);
     $facilities->save();
 
@@ -35,7 +35,7 @@ beforeEach(function (): void {
     foreach (['poi-fr-cafe' => ['Café', 10.0501, -20.0201], 'poi-fr-pharmacie' => ['Pharmacie', 10.052, -20.022]] as $id => [$title, $lat, $lng]) {
         /** @var StatamicEntry $entry */
         $entry = Entry::make();
-        $entry->collection('facilities');
+        $entry->collection('points_of_interest');
         $entry->blueprint('point_of_interest');
         $entry->locale('fr');
         $entry->id($id);

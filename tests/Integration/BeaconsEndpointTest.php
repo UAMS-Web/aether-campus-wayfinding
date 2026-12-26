@@ -84,7 +84,7 @@ it('returns the table of the site the request names, and refuses a site the host
         'fr' => ['name' => 'French', 'url' => '/fr/', 'locale' => 'fr_FR'],
     ]);
     seedBeacons();
-    foreach (['facilities', BeaconTable::COLLECTION] as $handle) {
+    foreach (['points_of_interest', BeaconTable::COLLECTION] as $handle) {
         /** @var StatamicCollection $collection */
         $collection = Collection::findByHandle($handle);
         $collection->sites(['default', 'fr']);
@@ -94,7 +94,7 @@ it('returns the table of the site the request names, and refuses a site the host
     // A place of the French site alone, and a beacon there
     /** @var StatamicEntry $place */
     $place = Entry::make();
-    $place->collection('facilities');
+    $place->collection('points_of_interest');
     $place->blueprint('point_of_interest');
     $place->locale('fr');
     $place->id('poi-fr-hall');
@@ -158,7 +158,7 @@ it("gives a localized beacon the id of its place's localization on that site", f
         'fr' => ['name' => 'French', 'url' => '/fr/', 'locale' => 'fr_FR'],
     ]);
     seedBeacons();
-    foreach (['facilities', BeaconTable::COLLECTION] as $handle) {
+    foreach (['points_of_interest', BeaconTable::COLLECTION] as $handle) {
         /** @var StatamicCollection $collection */
         $collection = Collection::findByHandle($handle);
         $collection->sites(['default', 'fr']);

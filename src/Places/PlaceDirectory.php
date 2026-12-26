@@ -16,7 +16,7 @@ use UAMSWeb\Aether\Campus\Contracts\ResolvesFacilityAddress;
 use UAMSWeb\Aether\Campus\Contracts\ResolvesFacilityParking;
 
 /**
- * Reads the places `uams-web/aether-campus` keeps in its `facilities`
+ * Reads the places `uams-web/aether-campus` keeps in its `points_of_interest`
  * collection, in one list and one shape, without copying any of them: every
  * facility (buildings, building complexes and divisions, parking facilities and
  * areas) and every point of interest.
@@ -33,9 +33,9 @@ use UAMSWeb\Aether\Campus\Contracts\ResolvesFacilityParking;
 final readonly class PlaceDirectory
 {
     /**
-     * The collection that holds every place: the facilities and the points of interest.
+     * The collection that holds every place: buildings, parking and points of interest.
      */
-    public const string COLLECTION = 'facilities';
+    public const string COLLECTION = 'points_of_interest';
 
     /**
      * The blueprint of a point of interest in that collection.
@@ -70,12 +70,12 @@ final readonly class PlaceDirectory
      */
     public function places(array $categories = [], array $kinds = []): array
     {
-        // A site without the facilities collection has no places
+        // A site without the campus collection has no places
         if (Collection::find(self::COLLECTION) === null) {
             return [];
         }
 
-        // Read the current site's live places from the facilities collection
+        // Read the current site's live places from the campus collection
         $places = [];
         foreach (Entries::whereCollection(self::COLLECTION) as $entry) {
             // Skip anything that is not a listed place, or not of the kinds asked for
@@ -104,7 +104,7 @@ final readonly class PlaceDirectory
      * One listed place, by its entry id.
      *
      * A place is found only when `places()` would list it: an entry of this
-     * site in the facilities collection, live now.
+     * site in the campus collection, live now.
      *
      * @param  string  $id  The place's entry id.
      * @return array{place: Place, entry: Entry}|null The place and its entry, or null when no listed place has that id.

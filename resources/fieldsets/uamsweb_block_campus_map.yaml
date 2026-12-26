@@ -23,7 +23,7 @@ fields:
     field:
       type: entries
       collections:
-        - facilities
+        - points_of_interest
       max_items: 1
       create: false
       mode: select
