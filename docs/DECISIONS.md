@@ -145,3 +145,13 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 **Rejected.** Holding every slice until a building has an owner. A no-go on both phases: no step-free indoor routes would be built.
 
 **Companion.** `UAMS-Web/aether-campus-wayfinding#54`.
+
+## 2026-12-25: The web team owns floor plan updates; the facilities export question is asked after the pilot (UAMS-Web/uams-operations#304)
+
+**Decision.** The web team owns updates to the hand-traced floor plans now. Whether facilities will supply CAD or BIM exports, and under what licensing terms, is asked after the pilot (`UAMS-Web/uams-operations#301`) reports, with its findings in hand. Until answered it is recorded as unknown, with the person asked named, on `UAMS-Web/uams-operations#364`.
+
+**Why.** Hand-traced plans drift from the building unless someone owns updating them, and the web team is the party that can start now. Moving to exports needs facilities' agreement and may involve drawing licensing, and the pilot shows what an export would have to supply.
+
+**Rejected.** Facilities owning updates now. Waiting for the pilot before deciding ownership.
+
+**Companion.** `UAMS-Web/uams-operations#304`.
