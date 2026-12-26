@@ -137,14 +137,20 @@ final readonly class RoutePlanner
     }
 
     /**
-     * An end on its floor when the walkways reach it there, otherwise outdoors.
+     * An end on its floor when the walkways reach it there, otherwise outdoors,
+     * saying so when the walkways go inside near it but not on its floor.
      *
      * @param  PathGraph  $graph  The walkways.
      * @param  RouteEnd  $end  The end.
      */
     private static function placed(PathGraph $graph, RouteEnd $end): RouteEnd
     {
-        return $end->level === null || $graph->near($end->lat, $end->lng, self::INDOOR_REACH, false, $end->level) !== [] ? $end : $end->outdoors();
+        if ($end->level === null || $graph->near($end->lat, $end->lng, self::INDOOR_REACH, false, $end->level) !== []) {
+            return $end;
+        }
+        $drawn = array_any($graph->nodes, static fn (array $node): bool => isset($node['level']) && Geo::meters($end->lat, $end->lng, $node['lat'], $node['lng']) <= self::INDOOR_REACH);
+
+        return $end->outdoors($drawn ? "The floor {$end->title} is on is not mapped yet, so the route does not go to that floor." : null);
     }
 
     /**
@@ -168,20 +174,20 @@ final readonly class RoutePlanner
     }
 
     /**
-     * The entrances of the path file that are entrances of the buildings the
-     * ends are in, matched by their point.
+     * The entrances of the path file that are entrances of some buildings,
+     * matched by their point. Where two buildings record one, the one that is
+     * not step-free is kept.
      *
      * @param  PathGraph  $graph  The walkways.
-     * @param  RouteEnd  $start  Where the route starts.
-     * @param  RouteEnd  $destination  Where it ends.
+     * @param  list<string>  $buildings  The buildings' entry ids.
      * @return array<string, Entrance> The building's entrance, by the outdoor node key.
      */
-    private function doors(PathGraph $graph, RouteEnd $start, RouteEnd $destination): array
+    private function doors(PathGraph $graph, array $buildings): array
     {
-        // Read the entrances of each building an indoor end is in
+        // Read the entrances of each building
         $entrances = [];
-        foreach ([$start, $destination] as $end) {
-            $building = $end->level === null || $end->building === null ? null : Entries::find(PlaceDirectory::onThisSite($end->building));
+        foreach ($buildings as $id) {
+            $building = Entries::find(PlaceDirectory::onThisSite($id));
             if ($building instanceof Entry) {
                 $entrances = [...$entrances, ...$this->entrances->resolveEntrances(PlaceDirectory::entrancesSource($building)) ?? []];
             }
@@ -191,7 +197,7 @@ final readonly class RoutePlanner
         $doors = [];
         foreach ($entrances === [] ? [] : $graph->entrances() as $key => $point) {
             foreach ($entrances as $entrance) {
-                if ($entrance['map'] !== null && Geo::meters($point['lat'], $point['lng'], $entrance['map']['lat'], $entrance['map']['lng']) <= self::SAME_DOOR) {
+                if ($entrance['map'] !== null && ($doors[$key]['step_free'] ?? null) !== BuildingEntranceService::NO && Geo::meters($point['lat'], $point['lng'], $entrance['map']['lat'], $entrance['map']['lng']) <= self::SAME_DOOR) {
                     $doors[$key] = $entrance;
                 }
             }
@@ -358,22 +364,31 @@ final readonly class RoutePlanner
     private function walk(PathGraph $graph, RouteEnd $start, RouteEnd $destination, bool $stepFree, bool $describe = true): ?Route
     {
         // Join each end to every walkway point it may use, then take the shortest way between any of them
-        // On a floor, an end joins only the nearest point of its level
+        // On a floor, an end joins only the nearest point of its level, of those
+        // reached from its own building's entrances when the file has any
         $within = self::number(config('aether-campus-wayfinding.routing.snap_distance'), 75.0);
-        $join = static function (RouteEnd $end) use ($graph, $within, $stepFree): array {
+        $join = function (RouteEnd $end) use ($graph, $within, $stepFree): array {
             if ($end->level === null) {
                 return $graph->near($end->lat, $end->lng, $within, $stepFree);
             }
             $near = $graph->near($end->lat, $end->lng, self::INDOOR_REACH, $stepFree, $end->level);
+            $inside = [];
+            foreach (array_keys($end->building === null ? [] : $this->doors($graph, [$end->building])) as $door) {
+                $inside = [...$inside, ...array_column(array_filter($graph->edges[$door] ?? [], static fn (array $edge): bool => ($edge['kind'] ?? null) === PathGraphReader::ENTRANCE), 'to')];
+            }
+            $own = array_intersect_key($near, $graph->reachable($inside));
+            $near = $own === [] ? $near : $own;
             asort($near);
 
             return array_slice($near, 0, 1, true);
         };
 
-        // A step-free route never uses an entrance its building records as not step-free
-        $doors = $this->doors($graph, $start, $destination);
+        // A step-free route never uses an entrance any building records as not
+        // step-free, its own or one it would pass through
+        $indoors = $start->level !== null || $destination->level !== null;
+        $doors = $indoors ? $this->doors($graph, array_map(static fn (Place $place): string => $place->id, $this->places->places([], [self::BUILDING]))) : [];
         $closed = $stepFree ? array_filter($doors, static fn (array $door): bool => $door['step_free'] === BuildingEntranceService::NO) : [];
-        $way = $this->router->shortest($graph, $join($start), $join($destination), $stepFree, $start->level !== null || $destination->level !== null, $closed);
+        $way = $this->router->shortest($graph, $join($start), $join($destination), $stepFree, $indoors, $closed);
         if ($way === null) {
             return null;
         }
@@ -422,7 +437,9 @@ final readonly class RoutePlanner
     private function failure(PathGraph $graph, RouteEnd $start, RouteEnd $destination, bool $stepFree): RouteFailure
     {
         if ($stepFree && $this->walk($graph, $start, $destination, false, false) instanceof Route) {
-            return new RouteFailure(RouteFailure::NO_STEP_FREE_ROUTE, "There is no step-free route from {$start->title} to {$destination->title}: every way between them has steps.");
+            $barrier = $start->level === null && $destination->level === null ? 'steps' : 'steps or an entrance recorded as not step-free';
+
+            return new RouteFailure(RouteFailure::NO_STEP_FREE_ROUTE, "There is no step-free route from {$start->title} to {$destination->title}: every way between them has {$barrier}.");
         }
 
         return new RouteFailure(RouteFailure::NO_ROUTE, "No route connects {$start->title} and {$destination->title}.");
@@ -473,6 +490,7 @@ final readonly class RoutePlanner
                 'meters' => $edge['meters'],
                 'name' => $edge['name'] ?? ($label === '' ? null : $label),
                 'kind' => $kind,
+                'indoors' => isset($graph->nodes[$nodes[$index]]['level']),
                 'steps' => $edge['steps'],
                 'surface' => $edge['surface'],
                 'slope' => $edge['slope'],

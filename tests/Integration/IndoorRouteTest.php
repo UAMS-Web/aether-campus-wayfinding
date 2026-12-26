@@ -137,3 +137,40 @@ it('reaches a room outdoors when no line on its floor is near', function (): voi
 
     expect($said)->toBe(['Start at Pharmacy.', 'Head east along Main Walk for 109 m.', 'Arrive at Blood draw lab.']);
 });
+
+it("never passes, on a step-free route, another building's entrance recorded as not step-free", function (): void {
+    seedIndoorRoutes();
+    saveFacility('building-2', 'building', [
+        'title' => 'Old Building',
+        'entrances' => [['id' => 'old', 'label' => 'Old door', 'is_main' => true, 'step_free' => 'no', 'map' => ['lat' => 10.0505, 'lng' => -20.021]]],
+    ]);
+
+    expect(requestRoute($this, ['from' => 'poi-pharmacy', 'to' => 'poi-lab', 'step_free' => '1'])->json('message'))
+        ->toBe('There is no step-free route from Pharmacy to Blood draw lab: every way between them has steps or an entrance recorded as not step-free.');
+});
+
+it("joins a room to its own building's corridor, not a nearer one it cannot enter", function (): void {
+    seedIndoorRoutes(walkways: [
+        ...indoorWalkways(),
+        walkway([[10.05101, -20.02], [10.05102, -20.02]], ['level' => 2]),
+    ]);
+
+    expect(instructions(requestRoute($this, ['from' => 'poi-pharmacy', 'to' => 'poi-lab'])->assertOk()))->toContain('Take the stairs.');
+});
+
+it('names no place on an indoor step, where it may be on another floor', function (): void {
+    seedIndoorRoutes();
+
+    $said = instructions(requestRoute($this, ['from' => 'poi-pharmacy', 'to' => 'poi-lab'])->assertOk());
+    $inside = array_slice($said, (int) array_search('Go through North door.', $said, true));
+
+    expect(implode(' ', $inside))->not->toContain('Pass ');
+});
+
+it('says when the floor of a room is not mapped, though the building is drawn', function (): void {
+    // The outdoor walkway, the entrance and the Level 1 corridor only
+    seedIndoorRoutes(walkways: [...array_slice(indoorWalkways(), 0, 3), walkway([[10.051, -20.021], [10.051, -20.02]], ['name' => 'East Walk'])]);
+    $response = requestRoute($this, ['from' => 'poi-pharmacy', 'to' => 'poi-lab'])->assertOk();
+
+    expect($response->json('route.notes'))->toBe(['The floor Blood draw lab is on is not mapped yet, so the route does not go to that floor.']);
+});

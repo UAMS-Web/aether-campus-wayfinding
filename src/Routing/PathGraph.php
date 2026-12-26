@@ -83,6 +83,28 @@ final readonly class PathGraph
     }
 
     /**
+     * The nodes that can be reached from some nodes without going through an
+     * entrance.
+     *
+     * @param  list<string>  $from  The node keys to start at.
+     * @return array<string, true> The nodes reached, those started at included, as keys.
+     */
+    public function reachable(array $from): array
+    {
+        $reached = array_fill_keys($from, true);
+        while ($from !== []) {
+            foreach ($this->edges[array_pop($from)] ?? [] as $edge) {
+                if (($edge['kind'] ?? null) !== PathGraphReader::ENTRANCE && ! isset($reached[$edge['to']])) {
+                    $reached[$edge['to']] = true;
+                    $from[] = $edge['to'];
+                }
+            }
+        }
+
+        return $reached;
+    }
+
+    /**
      * The outdoor points of the entrances.
      *
      * @return array<string, array{lat: float, lng: float}> The points, by node key.

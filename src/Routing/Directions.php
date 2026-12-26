@@ -27,7 +27,7 @@ namespace UAMSWeb\Aether\CampusWayfinding\Routing;
  * repeated straight after itself.
  *
  * @phpstan-type Point array{lat: float, lng: float}
- * @phpstan-type Leg array{from: Point, to: Point, meters: float, name: ?string, steps: bool, surface: ?string, slope: ?string, branches: list<float>, kind?: ?string}
+ * @phpstan-type Leg array{from: Point, to: Point, meters: float, name: ?string, steps: bool, surface: ?string, slope: ?string, branches: list<float>, kind?: ?string, indoors?: bool}
  * @phpstan-type Landmark array{title: string, lat: float, lng: float}
  * @phpstan-type Stretch array{name: ?string, steps: bool, surface: ?string, slope: ?string, meters: float, bend: bool, kind: ?string, legs: non-empty-list<Leg>}
  * @phpstan-type Step array{instruction: string, meters: int, coordinate: int}
@@ -324,7 +324,8 @@ final class Directions
             // Find the stretch this place is nearest, within reach
             $best = null;
             foreach ($stretches as $index => $stretch) {
-                if ($stretch['kind'] !== null) {
+                // Places are matched by their point alone, so none is named indoors, where it may be on another floor
+                if ($stretch['kind'] !== null || ($stretch['legs'][0]['indoors'] ?? false)) {
                     continue;
                 }
                 foreach ($stretch['legs'] as $leg) {

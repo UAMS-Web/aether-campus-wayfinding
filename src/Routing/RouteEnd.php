@@ -35,10 +35,12 @@ final readonly class RouteEnd
 
     /**
      * The same end, outdoors.
+     *
+     * @param  ?string  $note  What to say about that, when the end had no note of its own.
      */
-    public function outdoors(): self
+    public function outdoors(?string $note = null): self
     {
-        return new self($this->id, $this->title, $this->lat, $this->lng, $this->entrance, $this->note, $this->arrival, null, $this->building);
+        return new self($this->id, $this->title, $this->lat, $this->lng, $this->entrance, $this->note ?? $note, $this->arrival, null, $this->building);
     }
 
     /**
