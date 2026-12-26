@@ -151,7 +151,10 @@ it("never passes, on a step-free route, another building's entrance recorded as 
 
 it("joins a room to its own building's corridor, not a nearer one it cannot enter", function (): void {
     seedIndoorRoutes(walkways: [
-        ...indoorWalkways(),
+        ...array_slice(indoorWalkways(), 0, 3),
+        // Its own corridor stops 11 m short of the lab; a stretch nobody can reach lies 1 m from it
+        walkway([[10.0508, -20.0199], [10.0508, -20.02], [10.0509, -20.02]], ['level' => 2]),
+        ...array_slice(indoorWalkways(), 4),
         walkway([[10.05101, -20.02], [10.05102, -20.02]], ['level' => 2]),
     ]);
 
