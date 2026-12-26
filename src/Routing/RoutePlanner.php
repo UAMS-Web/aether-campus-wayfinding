@@ -49,7 +49,7 @@ final readonly class RoutePlanner
      * The shape of a cached graph, part of its cache key: raise it whenever an
      * edge or node gains or loses a key, or a file is read into another graph, so a graph cached in the old shape is read again.
      */
-    private const int GRAPH_FORMAT = 4;
+    private const int GRAPH_FORMAT = 5;
 
     /**
      * How far, in meters, a place on a floor may be from the walkway point it
@@ -115,6 +115,7 @@ final readonly class RoutePlanner
         }
 
         // An end on a floor with no walkway drawn near it is reached outdoors
+        $ends = [$start, $destination];
         $start = self::placed($graph, $start);
         $destination = self::placed($graph, $destination);
         $same = self::samePoint($start, $destination);
@@ -123,7 +124,9 @@ final readonly class RoutePlanner
         }
 
         // Find the way, then explain a failure
-        return $this->walk($graph, $start, $destination, $stepFree) ?? $this->failure($graph, $start, $destination, $stepFree);
+        $route = $this->walk($graph, $start, $destination, $stepFree, closures: $ends);
+
+        return $route ?? $this->failure($graph, $start, $destination, $stepFree);
     }
 
     /**
@@ -345,11 +348,14 @@ final readonly class RoutePlanner
         // Rebuild the graph unless the cache holds this version
         $stored = Cache::get($key);
         if (is_array($stored) && is_array($stored['nodes'] ?? null) && is_array($stored['edges'] ?? null)) {
-            /** @var array{nodes: array<string, array{lat: float, lng: float, level?: int}>, edges: array<string, list<Edge>>} $stored */
-            return new PathGraph($stored['nodes'], $stored['edges']);
+            /** @var array{nodes: array<string, array{lat: float, lng: float, level?: int}>, edges: array<string, list<Edge>>, closedNodes: array<string, array{lat: float, lng: float, level?: int}>, closedEdges: array<string, list<Edge>>} $stored */
+            return new PathGraph($stored['nodes'], $stored['edges'], $stored['closedNodes'], $stored['closedEdges']);
         }
         $graph = $this->reader->read($path);
-        Cache::forever($key, ['nodes' => $graph->nodes, 'edges' => $graph->edges]);
+        foreach ($graph->closedFaults as $fault) {
+            Log::warning('A closed feature of the campus path file cannot be read, so no route says it goes around it.', ['path' => $path, 'error' => $fault]);
+        }
+        Cache::forever($key, ['nodes' => $graph->nodes, 'edges' => $graph->edges, 'closedNodes' => $graph->closedNodes, 'closedEdges' => $graph->closedEdges]);
 
         return $graph;
     }
@@ -362,38 +368,15 @@ final readonly class RoutePlanner
      * @param  RouteEnd  $destination  Where it ends.
      * @param  bool  $stepFree  Whether it must avoid steps.
      * @param  bool  $describe  Whether to write its steps and notes; a route only checked for leaves them empty.
+     * @param  ?array{0: RouteEnd, 1: RouteEnd}  $closures  The ends before they were placed, to note the closures the route goes around.
      */
-    private function walk(PathGraph $graph, RouteEnd $start, RouteEnd $destination, bool $stepFree, bool $describe = true): ?Route
+    private function walk(PathGraph $graph, RouteEnd $start, RouteEnd $destination, bool $stepFree, bool $describe = true, ?array $closures = null): ?Route
     {
-        // Join each end to every walkway point it may use, then take the shortest way between any of them
-        // On a floor, an end joins only the nearest point of its level, of those
-        // reached from its own building's entrances when the file has any
-        $within = self::number(config('aether-campus-wayfinding.routing.snap_distance'), 75.0);
-        $join = function (RouteEnd $end) use ($graph, $within, $stepFree): array {
-            if ($end->level === null) {
-                return $graph->near($end->lat, $end->lng, $within, $stepFree);
-            }
-            $near = $graph->near($end->lat, $end->lng, self::INDOOR_REACH, $stepFree, $end->level);
-            $inside = [];
-            foreach (array_keys($end->building === null ? [] : $this->doors($graph, [$end->building])) as $door) {
-                $inside = [...$inside, ...array_column(array_filter($graph->edges[$door] ?? [], static fn (array $edge): bool => ($edge['kind'] ?? null) === PathGraphReader::ENTRANCE), 'to')];
-            }
-            $own = array_intersect_key($near, $graph->reachable($inside));
-            $near = $own === [] ? $near : $own;
-            asort($near);
-
-            return array_slice($near, 0, 1, true);
-        };
-
-        // A step-free route never uses an entrance any building records as not
-        // step-free, its own or one it would pass through
-        $indoors = $start->level !== null || $destination->level !== null;
-        $doors = $indoors ? $this->doors($graph, array_map(static fn (Place $place): string => $place->id, $this->places->places([], [self::BUILDING]))) : [];
-        $closed = $stepFree ? array_filter($doors, static fn (array $door): bool => $door['step_free'] === BuildingEntranceService::NO) : [];
-        $way = $this->router->shortest($graph, $join($start), $join($destination), $stepFree, $indoors, $closed);
-        if ($way === null) {
+        $found = $this->way($graph, $start, $destination, $stepFree);
+        if ($found === null) {
             return null;
         }
+        [$way, $doors] = $found;
         $first = $graph->nodes[$way['nodes'][0]];
         $last = $graph->nodes[$way['nodes'][count($way['nodes']) - 1]];
         $toPath = Geo::meters($start->lat, $start->lng, $first['lat'], $first['lng']);
@@ -429,12 +412,95 @@ final readonly class RoutePlanner
             meters: (int) round($meters),
             seconds: (int) ceil(($meters + $way['wait']) / $speed),
             steps: $steps,
-            notes: $describe ? [...self::notes($start, $destination, $way['edges']), ...($stepFree ? self::doorNotes($way['nodes'], $way['edges'], $doors) : [])] : [],
+            notes: $describe ? [...self::notes($start, $destination, $way['edges']), ...($stepFree ? self::doorNotes($way['nodes'], $way['edges'], $doors) : []), ...($closures === null ? [] : $this->closureNotes($graph, $way['meters'] + $way['wait'], $closures[0], $closures[1], $stepFree))] : [],
             floorLegs: self::floorLegs($graph, $way['nodes'], $start, $destination),
             floorPlansUrl: $describe && $inside?->building !== null ? RouteOnFloors::url($inside->building, $start->id, $destination->id, $stepFree) : null,
             fromFloor: $floors[0],
             toFloor: $floors[count($floors) - 1],
         );
+    }
+
+    /**
+     * The shortest way from one end to the other, with the buildings' entrances
+     * the search knew of, or null when no walkway connects them.
+     *
+     * @param  PathGraph  $graph  The walkways.
+     * @param  RouteEnd  $start  Where the route starts.
+     * @param  RouteEnd  $destination  Where it ends.
+     * @param  bool  $stepFree  Whether it must avoid steps.
+     * @return array{0: array{nodes: list<string>, edges: list<Edge>, meters: float, wait: float}, 1: array<string, Entrance>}|null The way and the entrances.
+     */
+    private function way(PathGraph $graph, RouteEnd $start, RouteEnd $destination, bool $stepFree): ?array
+    {
+        // Join each end to every walkway point it may use, then take the shortest way between any of them
+        // On a floor, an end joins only the nearest point of its level, of those
+        // reached from its own building's entrances when the file has any
+        $within = self::number(config('aether-campus-wayfinding.routing.snap_distance'), 75.0);
+        $join = function (RouteEnd $end) use ($graph, $within, $stepFree): array {
+            if ($end->level === null) {
+                return $graph->near($end->lat, $end->lng, $within, $stepFree);
+            }
+            $near = $graph->near($end->lat, $end->lng, self::INDOOR_REACH, $stepFree, $end->level);
+            $inside = [];
+            foreach (array_keys($end->building === null ? [] : $this->doors($graph, [$end->building])) as $door) {
+                $inside = [...$inside, ...array_column(array_filter($graph->edges[$door] ?? [], static fn (array $edge): bool => ($edge['kind'] ?? null) === PathGraphReader::ENTRANCE), 'to')];
+            }
+            $own = array_intersect_key($near, $graph->reachable($inside));
+            $near = $own === [] ? $near : $own;
+            asort($near);
+
+            return array_slice($near, 0, 1, true);
+        };
+
+        // A step-free route never uses an entrance any building records as not
+        // step-free, its own or one it would pass through
+        $indoors = $start->level !== null || $destination->level !== null;
+        $doors = $indoors ? $this->doors($graph, array_map(static fn (Place $place): string => $place->id, $this->places->places([], [self::BUILDING]))) : [];
+        $closed = $stepFree ? array_filter($doors, static fn (array $door): bool => $door['step_free'] === BuildingEntranceService::NO) : [];
+        $way = $this->router->shortest($graph, $join($start), $join($destination), $stepFree, $indoors, $closed);
+
+        return $way === null ? null : [$way, $doors];
+    }
+
+    /**
+     * The notes naming the closed features a way goes around: those on the
+     * shortest way there would be with nothing closed, when that way is shorter.
+     *
+     * @param  PathGraph  $graph  The walkways.
+     * @param  float  $cost  What the way taken costs, in meters of walking.
+     * @param  RouteEnd  $start  Where the route starts, before it is placed on the walkways.
+     * @param  RouteEnd  $destination  Where it ends, likewise.
+     * @param  bool  $stepFree  Whether the route must avoid steps, so only closures usable without them count.
+     * @return list<string> The notes.
+     */
+    private function closureNotes(PathGraph $graph, float $cost, RouteEnd $start, RouteEnd $destination, bool $stepFree): array
+    {
+        $open = $graph->withClosed();
+        if (! $open instanceof PathGraph) {
+            return [];
+        }
+        $found = $this->way($open, self::placed($open, $start), self::placed($open, $destination), $stepFree);
+        if ($found === null || $found[0]['meters'] + $found[0]['wait'] >= $cost - 0.01) {
+            return [];
+        }
+
+        $notes = [];
+        foreach ($found[0]['edges'] as $edge) {
+            if (isset($edge['closed'])) {
+                $what = $edge['name'] === null ? null : "a closure: {$edge['name']}";
+                $what ??= match ($edge['kind'] ?? null) {
+                    'stairs' => 'closed stairs',
+                    'elevator' => 'a closed elevator',
+                    'escalator' => 'a closed escalator',
+                    'ramp' => 'a closed ramp',
+                    PathGraphReader::ENTRANCE => 'a closed entrance',
+                    default => 'a closed walkway',
+                };
+                $notes[] = "This route goes around {$what}.";
+            }
+        }
+
+        return array_values(array_unique($notes));
     }
 
     /**

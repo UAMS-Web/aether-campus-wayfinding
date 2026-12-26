@@ -387,3 +387,30 @@ it('names the floor just inside a door by its label, at either end of the route'
         ->and($out->json('route.floors'))->toBe([$ground, null])
         ->and(array_combine(instructions($out), stepField($out, 'floor'))['Go through North door.'] ?? 'no such step')->toBe($ground);
 });
+
+it('says a route goes around closed stairs, or names a closed connector', function (array $properties, string $note): void {
+    $walkways = indoorWalkways();
+    $walkways[4] = connector([10.0508, -20.02], ['kind' => 'stairs', 'levels' => [1, 2], 'closed' => true, ...$properties]);
+    seedIndoorRoutes(walkways: $walkways);
+
+    $response = requestRoute($this, ['from' => 'poi-pharmacy', 'to' => 'poi-lab'])->assertOk();
+
+    expect(instructions($response))->toContain('Take the elevator to Level 2.')
+        ->and($response->json('route.notes'))->toBe([$note]);
+})->with([
+    'unnamed' => [[], 'This route goes around closed stairs.'],
+    'named' => [['name' => 'the west stairs'], 'This route goes around a closure: the west stairs.'],
+]);
+
+it('says a route goes around a closed entrance', function (): void {
+    seedIndoorRoutes(walkways: [
+        ...indoorWalkways(),
+        walkway([[10.051, -20.021], [10.0505, -20.0205]], ['level' => 1]),
+        connector([10.051, -20.021], ['kind' => 'entrance', 'level' => 1, 'closed' => true]),
+    ]);
+
+    $response = requestRoute($this, ['from' => 'poi-pharmacy', 'to' => 'poi-lab'])->assertOk();
+
+    expect(instructions($response))->toContain('Go through North door.')
+        ->and($response->json('route.notes'))->toBe(['This route has steps; the steps below say where.', 'This route goes around a closed entrance.']);
+});

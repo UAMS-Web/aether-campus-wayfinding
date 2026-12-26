@@ -12,18 +12,44 @@ namespace UAMSWeb\Aether\CampusWayfinding\Routing;
  * stored in both directions, with its length and what the path file says about
  * it, or a connector between two levels, which has its `kind`.
  *
- * @phpstan-type Edge array{to: string, meters: float, steps: bool, name: ?string, surface: ?string, slope: ?string, kind?: string}
+ * What closed features would add is kept apart, so no route follows it; only
+ * `withClosed()` joins it in, each of its edges naming its feature as `closed`.
+ *
+ * @phpstan-type Edge array{to: string, meters: float, steps: bool, name: ?string, surface: ?string, slope: ?string, kind?: string, closed?: int}
  */
 final readonly class PathGraph
 {
     /**
      * @param  array<string, array{lat: float, lng: float, level?: int}>  $nodes  The nodes, by key.
      * @param  array<string, list<Edge>>  $edges  The edges leaving each node, by the node's key.
+     * @param  array<string, array{lat: float, lng: float, level?: int}>  $closedNodes  The nodes of closed features, by key.
+     * @param  array<string, list<Edge>>  $closedEdges  The edges of closed features, by the key of the node each leaves.
+     * @param  list<string>  $closedFaults  Why each closed feature that could not be read was left out of those.
      */
     public function __construct(
         public array $nodes,
         public array $edges,
+        public array $closedNodes = [],
+        public array $closedEdges = [],
+        public array $closedFaults = [],
     ) {}
+
+    /**
+     * The walkways as they would be with nothing closed, to see what a route
+     * goes around; null when nothing is closed. Never a route's own graph.
+     */
+    public function withClosed(): ?self
+    {
+        if ($this->closedEdges === []) {
+            return null;
+        }
+        $edges = $this->edges;
+        foreach ($this->closedEdges as $key => $closed) {
+            $edges[$key] = [...$edges[$key] ?? [], ...$closed];
+        }
+
+        return new self($this->nodes + $this->closedNodes, $edges);
+    }
 
     /**
      * The key a node at a coordinate has, to seven decimal places (about a
