@@ -237,6 +237,112 @@ it('names a floor by its level when the way crosses into another building indoor
     expect(array_values(preg_grep('/^Take /', $said) ?: []))->toBe(['Take the stairs to Level 2.']);
 });
 
+/**
+ * The lines a floor's plan draws for the route on the page.
+ *
+ * @param  string  $html  The page.
+ * @param  string  $floor  The floor's slug.
+ */
+function routeLines(string $html, string $floor): int
+{
+    return substr_count(floorSection($html, $floor), 'class="floor-plans__route-line"');
+}
+
+it('draws each floor of a route on its own plan, and opens on the first', function (): void {
+    seedIndoorRoutes();
+
+    $url = requestRoute($this, ['from' => 'poi-pharmacy', 'to' => 'poi-lab'])->assertOk()->json('route.floor_plans_url');
+    expect($url)->toBe('/campus/buildings/building-1?route_from=poi-pharmacy&route_to=poi-lab');
+
+    $html = (string) $this->get(is_string($url) ? $url : '')->assertOk()->getContent();
+
+    expect(routeLines($html, 'level-1'))->toBe(1)
+        ->and(routeLines($html, 'level-2'))->toBe(1)
+        ->and(routeLines($html, 'basement'))->toBe(0)
+        ->and(floorSection($html, 'level-1'))->not->toMatch('/data-floor="level-1"\s*hidden/')
+        ->and(floorSection($html, 'level-2'))->toMatch('/data-floor="level-2"\s*hidden/')
+        ->and($html)->toContain('<title>Level 1, Central Building floor plans</title>')
+        ->toContain('Your route from Pharmacy to Blood draw lab', 'Take the stairs to Level 2.')
+        // The switcher's links keep the route
+        ->toContain('href="/campus/buildings/building-1/floors/level-2?route_from=poi-pharmacy&amp;route_to=poi-lab"')
+        ->not->toContain('floor plans of Blood draw lab');
+});
+
+it('opens on the floor a route starts from, and keeps a floor asked for', function (): void {
+    seedIndoorRoutes();
+    $query = '?route_from=poi-lab&route_to=poi-pharmacy&route_step_free=1';
+
+    $first = (string) $this->get('/campus/buildings/building-1'.$query)->assertOk()->getContent();
+    $asked = (string) $this->get('/campus/buildings/building-1/floors/basement'.$query)->assertOk()->getContent();
+
+    expect($first)->toContain('<title>Level 2, Central Building floor plans</title>', 'Take the elevator to Level 1.')
+        ->toContain('route_to=poi-pharmacy&amp;route_step_free=1"')
+        ->and($asked)->toContain('<title>Basement, Central Building floor plans</title>');
+});
+
+it('says on the floor plans why there is no route, and draws none', function (): void {
+    seedIndoorRoutes('no');
+
+    $html = (string) $this->get('/campus/buildings/building-1?route_from=poi-pharmacy&route_to=poi-lab&route_step_free=1')->assertOk()->getContent();
+
+    expect($html)->toContain('data-floor-plans-route-failure', 'There is no step-free route')
+        ->not->toContain('floor-plans__route-line');
+});
+
+it('limits the routes one address can have the floor plans plan', function (): void {
+    seedIndoorRoutes();
+    config()->set('aether-campus-wayfinding.routing.rate_limit', 1);
+
+    $this->get('/campus/buildings/building-1?route_from=poi-pharmacy&route_to=poi-lab')->assertOk()->assertSee('floor-plans__route-line', false);
+    $refused = (string) $this->get('/campus/buildings/building-1?route_from=poi-lab&route_to=poi-pharmacy')->assertOk()->getContent();
+
+    expect($refused)->toContain('Too many route requests.')
+        ->not->toContain('floor-plans__route-line');
+});
+
+it('gives no floor plans address to a route that stays outside', function (): void {
+    seedIndoorRoutes();
+
+    expect(requestRoute($this, ['from' => 'poi-pharmacy', 'to' => 'poi-cafe'])->json('route.floor_plans_url'))->toBeNull();
+});
+
+it('links to the destination building from the plans of the one a route starts in', function (): void {
+    seedIndoorRoutes(walkways: [
+        ...indoorWalkways(),
+        walkway([[10.051, -20.02], [10.0512, -20.02]], ['level' => 2]),
+    ]);
+    saveFloorPlan('floor-old-2', ['title' => 'Old mezzanine', 'building' => ['building-2'], 'order' => 2, 'description' => 'Across the bridge.']);
+    saveFacility('poi-annex', 'point_of_interest', ['title' => 'Records office', 'building' => ['building-2'], 'floor_label' => 'Old mezzanine', 'map' => ['lat' => 10.0512, 'lng' => -20.02]]);
+
+    $html = (string) $this->get('/campus/buildings/building-1?route_from=poi-lab&route_to=poi-annex')->assertOk()->getContent();
+
+    expect($html)->toContain('href="/campus/buildings/building-2?route_from=poi-lab&amp;route_to=poi-annex"');
+});
+
+it('keeps a page with a route on it out of the static cache', function (): void {
+    seedIndoorRoutes();
+
+    $this->get('/campus/buildings/building-1?route_from=poi-pharmacy&route_to=poi-lab')->assertOk()->assertHeader('X-Statamic-Uncacheable');
+    $this->get('/campus/buildings/building-1/floors/level-1?route_from=poi-pharmacy&route_to=poi-lab')->assertOk()->assertHeader('X-Statamic-Uncacheable');
+    $this->get('/campus/buildings/building-1')->assertOk()->assertHeaderMissing('X-Statamic-Uncacheable');
+});
+
+it('opens a building without drawings on the floor of its own end of the route', function (): void {
+    seedIndoorRoutes(walkways: [
+        ...indoorWalkways(),
+        walkway([[10.051, -20.02], [10.0512, -20.02]], ['level' => 2]),
+        connector([10.0512, -20.02], ['kind' => 'stairs', 'levels' => [1, 2]]),
+        walkway([[10.0512, -20.02], [10.0513, -20.02]], ['level' => 1]),
+    ]);
+    // Old Building, whose floors have no plan drawing, reached from Central's Level 2
+    saveFloorPlan('floor-old-2', ['title' => 'Level 2', 'building' => ['building-2'], 'order' => 2, 'description' => 'Upstairs.']);
+    saveFacility('poi-annex', 'point_of_interest', ['title' => 'Records office', 'building' => ['building-2'], 'floor_label' => 'Level 1', 'map' => ['lat' => 10.0513, 'lng' => -20.02]]);
+
+    $html = (string) $this->get('/campus/buildings/building-2?route_from=poi-lab&route_to=poi-annex')->assertOk()->getContent();
+
+    expect($html)->toContain('<title>Level 1, ', 'Your route from Blood draw lab to Records office');
+});
+
 it('names the floor of each end and of each step, by its level and label, and each change of floor', function (): void {
     seedIndoorRoutes(walkways: [
         ...array_slice(indoorWalkways(), 0, 3),

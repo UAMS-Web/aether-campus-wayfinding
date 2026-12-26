@@ -31,6 +31,16 @@ final readonly class BuildingFloors
     ) {}
 
     /**
+     * The same building showing another floor.
+     *
+     * @param  ?int  $index  The floor's index, or null to keep the floor shown.
+     */
+    public function showing(?int $index): self
+    {
+        return $index === null ? $this : new self($this->id, $this->title, $this->slug, $this->floors, $index, false, $this->elsewhere);
+    }
+
+    /**
      * The floor shown, or null when the building has no floor plans.
      */
     public function currentFloor(): ?FloorPlan
