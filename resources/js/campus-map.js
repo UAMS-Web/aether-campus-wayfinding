@@ -269,8 +269,11 @@ export function enhance(root) {
         if (fromList && canvas.hidden) {
             setOpen(true)
         }
-        // A map that failed on opening has said so, and focus is on the place
+        // A map that failed on opening has said so; focus the place here too, since Safari does not
+        // focus a button that is clicked, so `fail()` finds no focus to move
         if (failed) {
+            place.item.focus()
+
             return
         }
         if (map && place.lat !== null) {

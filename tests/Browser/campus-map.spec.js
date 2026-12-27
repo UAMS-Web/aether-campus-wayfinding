@@ -298,6 +298,17 @@ test.describe('when the map cannot be drawn', () => {
         await expect(block(page).getByRole('status')).toHaveText(FAILED)
     })
 
+    test('a place asked for without WebGL takes focus in a browser that does not focus a clicked button', async ({ page }) => {
+        await withoutWebGl(page)
+        await page.goto('/list.html')
+
+        // A click from a script leaves the focus where it is, as a click does in Safari
+        await page.getByRole('button', { name: 'Show Pharmacy on the map' }).evaluate((button) => button.click())
+
+        await expect(item(page, 'poi-pharmacy')).toBeFocused()
+        await expect(block(page).getByRole('status')).toHaveText(FAILED)
+    })
+
     test('a place asked for from a style that fails to load takes focus back from its marker', async ({ page }) => {
         await page.goto('/missing-style-list.html')
         await page.getByRole('button', { name: 'Show Pharmacy on the map' }).click()
