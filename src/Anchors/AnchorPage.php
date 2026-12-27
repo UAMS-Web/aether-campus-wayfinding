@@ -6,6 +6,7 @@ namespace UAMSWeb\Aether\CampusWayfinding\Anchors;
 
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
+use Statamic\Facades\Site;
 use Statamic\Sites\Site as SiteObject;
 use UAMSWeb\Aether\CampusWayfinding\Http\SitePath;
 
@@ -79,6 +80,22 @@ final class AnchorPage
         }
         $path = route(self::ROUTE, ['code' => $code], false);
 
-        return Str::replaceLast($path, SitePath::prefixed($path, $site), route(self::ROUTE, ['code' => $code]));
+        $url = Str::replaceLast($path, SitePath::prefixed($path, $site), route(self::ROUTE, ['code' => $code]));
+
+        // A site of its own domain is served there, whichever site's domain the code is downloaded from
+        $own = Site::hasMultiple() && $site instanceof SiteObject ? self::origin($site->absoluteUrl()) : null;
+        $here = self::origin($url);
+
+        return $own === null || $here === null ? $url : $own.substr($url, strlen($here));
+    }
+
+    /**
+     * The scheme, host and port an address starts with, or null when it names no host.
+     *
+     * @param  mixed  $url  The address.
+     */
+    private static function origin(mixed $url): ?string
+    {
+        return is_string($url) && preg_match('#^https?://[^/?\#]+#i', $url, $found) === 1 ? $found[0] : null;
     }
 }

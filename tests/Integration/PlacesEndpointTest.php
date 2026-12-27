@@ -81,6 +81,14 @@ it('lists no places, without failing, on a site that has no points of interest c
     $this->getJson('/!/aether-campus-wayfinding/places')->assertOk()->assertExactJson(['version' => 1, 'status' => 'ok', 'places' => []]);
 });
 
+it('gives a building with no point of its own the point of its main entrance', function (): void {
+    seedRoutes();
+    $places = array_column((array) $this->getJson('/!/aether-campus-wayfinding/places')->assertOk()->json('places'), null, 'id');
+
+    expect($places['building-5'] ?? null)->toMatchArray(['lat' => 10.0511, 'lng' => -20.0211])
+        ->and($places['building-1'] ?? null)->toMatchArray(['lat' => 10.0501, 'lng' => -20.0201]);
+});
+
 it('gives only ids the route endpoint takes as a start and a destination', function (): void {
     seedRoutes();
     $ids = array_column((array) $this->getJson('/!/aether-campus-wayfinding/places')->assertOk()->json('places'), 'id');
