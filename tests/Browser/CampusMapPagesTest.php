@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\URL;
+use Statamic\Facades\Entry;
 use Statamic\Testing\Concerns\PreventsSavingStacheItemsToDisk;
 
 uses(PreventsSavingStacheItemsToDisk::class);
@@ -107,6 +108,7 @@ it('writes the campus map pages the browser tests open', function (): void {
 
             return renderCampusMap(['heading' => 'Campus map']);
         })(),
+        'missing-style-list.html' => renderCampusMap(['heading' => 'Campus map', 'default_view' => 'list']),
     ];
     foreach ($written as $file => $block) {
         File::put($pages.'/'.$file, browserPage($block));
@@ -129,6 +131,12 @@ it('writes the campus map pages the browser tests open', function (): void {
         File::put($pages.'/'.$file, browserPage($block));
         $written[$file] = $block;
     }
+
+    // The route form over a place whose name is longer than a phone's screen is wide
+    saveFacility('poi-long', 'point_of_interest', ['title' => 'Center for the Study of Rehabilitation and Community Health Services', 'map' => ['lat' => 10.052, 'lng' => -20.022]]);
+    config(['aether-campus-wayfinding.map.style_url' => null]);
+    File::put($pages.'/route-long.html', browserPage(renderCampusMap(['heading' => 'Campus map'])));
+    Entry::find('poi-long')?->delete();
 
     // The endpoint's real answers, which the browser tests serve in its place: the static server has no endpoint
     File::ensureDirectoryExists($pages.'/routes');
@@ -175,6 +183,10 @@ it('writes the floor plan pages the browser tests open', function (): void {
         File::put($pages.'/'.$address.'/index.html', is_string($html) ? $html : '');
         $written[] = $pages.'/'.$address.'/index.html';
     }
+
+    // Two buildings' plans on one page, as a site's own template can show them
+    File::put($pages.'/two-floor-plans.html', browserPage(renderFloorPlans(['building' => 'building-1']).renderFloorPlans(['building' => 'building-2'])));
+    $written[] = $pages.'/two-floor-plans.html';
 
     // Expect each page to hold the view and the built switcher it loads
     foreach ($written as $file) {

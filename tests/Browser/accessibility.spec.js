@@ -83,7 +83,7 @@ test.describe('the QR code start point page', () => {
 })
 
 // Every view, for the checks that do not depend on its state
-const VIEWS = ['/map.html', '/list.html', '/route-list.html', '/campus/directory/', '/campus/directory/poi-pharmacy/', '/campus/buildings/building-1/floors/level-1/', '/campus/at/k7m2p9qx/', '/campus/at/zzzzzzzz/']
+const VIEWS = ['/map.html', '/list.html', '/route-list.html', '/route-long.html', '/campus/directory/', '/campus/directory/poi-pharmacy/', '/campus/buildings/building-1/floors/level-1/', '/campus/at/k7m2p9qx/', '/campus/at/zzzzzzzz/']
 
 test.describe('reflow and text spacing (1.4.10, 1.4.12)', () => {
     for (const view of ['/route.html', '/route-list.html']) {
@@ -99,6 +99,16 @@ test.describe('reflow and text spacing (1.4.10, 1.4.12)', () => {
             expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
         })
     }
+
+    test('the directory fits 320 CSS pixels with a long category name', async ({ page }) => {
+        await page.setViewportSize({ width: 320, height: 640 })
+        await page.goto('/campus/directory/')
+        await page.getByLabel('Category').evaluate((select) => {
+            select.options[1].textContent = 'Rehabilitation, community health and long-term support services'
+        })
+
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
+    })
 
     for (const view of VIEWS) {
         test(`${view} fits 320 CSS pixels and clips no text under wider spacing`, async ({ page }) => {

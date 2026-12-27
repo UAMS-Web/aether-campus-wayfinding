@@ -76,6 +76,22 @@ test.describe('with the map', () => {
         await expect(page.getByRole('button', { name: 'Pharmacy, Patient services', exact: true })).not.toHaveAttribute('aria-current')
     })
 
+    test('showing a place from far down the list brings the map into view', async ({ page }) => {
+        await page.setViewportSize({ width: 360, height: 480 })
+        await page.goto('/map.html')
+        await expect(block(page).locator('.campus-map__marker[tabindex="0"]')).toHaveCount(MARKERS.length)
+        // Stand in for a long list: push the places a screen and a half below the map
+        await page.addStyleTag({ content: '.campus-map__list { padding-block-start: 720px; }' })
+        await page.getByRole('button', { name: 'Show Pharmacy on the map' }).scrollIntoViewIfNeeded()
+        await expect(block(page).locator('[data-campus-map-canvas]')).not.toBeInViewport()
+
+        await page.getByRole('button', { name: 'Show Pharmacy on the map' }).click()
+
+        const marker = page.getByRole('button', { name: 'Pharmacy, Patient services', exact: true })
+        await expect(marker).toBeFocused()
+        await expect(marker).toBeInViewport()
+    })
+
     test('starts on the list when the block asks, and opens the map from a place', async ({ page }) => {
         await page.goto('/list.html')
 
@@ -256,14 +272,67 @@ test.describe('from the keyboard', () => {
     })
 })
 
+/**
+ * Take WebGL away from the page, as a browser without it has none.
+ *
+ * @param {import('@playwright/test').Page} page The page.
+ */
+async function withoutWebGl(page) {
+    await page.addInitScript(() => {
+        const getContext = HTMLCanvasElement.prototype.getContext
+        HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+            return /webgl/i.test(type) ? null : getContext.call(this, type, ...rest)
+        }
+    })
+}
+
 test.describe('when the map cannot be drawn', () => {
+    const FAILED = 'The map cannot be shown here. The list of places is complete.'
+
+    test('a place asked for without WebGL takes focus, and the message stays', async ({ page }) => {
+        await withoutWebGl(page)
+        await page.goto('/list.html')
+        await page.getByRole('button', { name: 'Show Pharmacy on the map' }).click()
+
+        await expect(item(page, 'poi-pharmacy')).toBeFocused()
+        await expect(block(page).getByRole('status')).toHaveText(FAILED)
+    })
+
+    test('a place asked for from a style that fails to load takes focus back from its marker', async ({ page }) => {
+        await page.goto('/missing-style-list.html')
+        await page.getByRole('button', { name: 'Show Pharmacy on the map' }).click()
+
+        await expect(block(page).getByRole('status')).toHaveText(FAILED)
+        await expect(item(page, 'poi-pharmacy')).toBeFocused()
+    })
+
+    test('the map opened from its toggle leaves focus on the list', async ({ page }) => {
+        await withoutWebGl(page)
+        await page.goto('/list.html')
+        await page.getByRole('button', { name: 'Show map' }).click()
+
+        await expect(block(page).getByRole('status')).toHaveText(FAILED)
+        await expect(block(page).locator('[data-campus-map-list]')).toBeFocused()
+    })
+
+    test('a map that fails while the page loads leaves focus alone', async ({ page }) => {
+        await page.goto('/missing-style.html')
+
+        await expect(block(page).getByRole('status')).toHaveText(FAILED)
+        await expect(page.locator('body')).toBeFocused()
+    })
+
+    test('a tile that fails while the map opens leaves the map, and says so', async ({ page }) => {
+        await page.route('**/tiles/**', (route) => route.fulfill({ status: 500, body: '' }))
+        await page.goto('/route-tiles.html')
+
+        await expect(block(page).locator('[data-campus-map-status]')).toHaveText('Part of the map could not be loaded. The list of places is complete.')
+        await expect(block(page).locator('[data-campus-map-canvas]')).toBeVisible()
+        await expect(page.getByRole('button', { name: 'Hide map' })).toBeVisible()
+    })
+
     test('a browser without WebGL keeps the whole list and loses the map controls', async ({ page }) => {
-        await page.addInitScript(() => {
-            const getContext = HTMLCanvasElement.prototype.getContext
-            HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
-                return /webgl/i.test(type) ? null : getContext.call(this, type, ...rest)
-            }
-        })
+        await withoutWebGl(page)
         await page.goto('/map.html')
 
         await expect(block(page).getByRole('status')).toHaveText('The map cannot be shown here. The list of places is complete.')

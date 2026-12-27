@@ -54,6 +54,7 @@
 }
 
 .campus-map button:focus-visible,
+.campus-map__list:focus-visible,
 .campus-map__place:focus-visible,
 .campus-map .maplibregl-canvas:focus-visible {
     outline: 3px solid #222;
@@ -89,6 +90,12 @@
 
 .campus-map__route-field label {
     min-inline-size: 4rem;
+}
+
+/* A select is as wide as its longest option, and would not shrink below it as a flex item (WCAG 1.4.10). */
+.campus-map__route-field select {
+    min-inline-size: 0;
+    max-inline-size: 100%;
 }
 
 .campus-map__route-actions {
