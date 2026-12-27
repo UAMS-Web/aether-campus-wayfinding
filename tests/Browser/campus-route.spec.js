@@ -175,8 +175,11 @@ test.describe('with the map', () => {
         await page.getByRole('button', { name: 'Show route' }).click()
         const response = page.waitForResponse((response) => response.url().includes('/route?'))
         release()
-        await response
+        // Give the page time to act on the late answer, if it were to
+        await (await response).finished()
+        await page.waitForTimeout(250)
 
+        await expect(result(page).locator('[data-campus-map-route-error]')).toBeVisible()
         await expect(result(page).locator('[data-campus-map-route-error]')).toHaveText('Choose a start and a destination from the list of places.')
         await expect(page.locator('[data-campus-map-route-status]')).toHaveText('Choose a start and a destination from the list of places.')
         await expect(page.getByRole('img', { name: /^(Start|Destination):/ })).toHaveCount(0)
@@ -234,6 +237,9 @@ test.describe('printing and copying', () => {
         await ask(page, 'Cafe 10', 'Pharmacy')
         await expect(result(page).locator('[data-campus-map-route-steps] li').first()).toHaveText('Start at Cafe 10.')
 
+        // A site's own text color, which the print styles set aside
+        await page.addStyleTag({ content: '.campus-map, .campus-map * { color: #c00; }' })
+        await expect(result(page).locator('[data-campus-map-route-summary]')).toHaveCSS('color', 'rgb(204, 0, 0)')
         await page.emulateMedia({ media: 'print' })
 
         await expect(page.locator('[data-campus-map-canvas]')).toBeHidden()

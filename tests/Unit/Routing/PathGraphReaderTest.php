@@ -26,7 +26,9 @@ it('reads each line of a MultiLineString and leaves a closed walkway out', funct
         walkway([[11.0, 21.0], [11.001, 21.0]], ['closed' => true]),
     ]));
 
-    expect($graph->nodes)->toHaveCount(4)->not->toHaveKey(PathGraph::key(11.0, 21.0));
+    expect($graph->nodes)->toHaveCount(4)->not->toHaveKey(PathGraph::key(11.0, 21.0))
+        // One edge at each end, so no way joins the end of one line to the start of the next
+        ->and(array_map(count(...), array_values($graph->edges)))->toBe([1, 1, 1, 1]);
 });
 
 it('skips a stretch whose two ends are one point', function (): void {

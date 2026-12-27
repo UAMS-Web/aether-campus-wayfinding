@@ -39,7 +39,19 @@ describe('readRouteAnswer', () => {
     })
 
     it('says the endpoint cannot be reached for anything it cannot read', () => {
-        for (const body of [null, 'oops', { status: 'ok' }, { status: 'ok', route: { ...route, steps: 'x' } }, { status: 'ok', route: { ...route, to: undefined } }, { status: 'ok', route: { ...route, from: { title: 3 } } }, { status: 'ok', route: { ...route, geometry: { coordinates: [[1, 2]] } } }, { status: 'failed', message: '  ' }]) {
+        // Each route lacks one thing the page draws or lists
+        const unreadable = [
+            { summary: undefined },
+            { from: { title: 3 } },
+            { to: undefined },
+            { steps: 'x' },
+            { steps: [{}] },
+            { geometry: { coordinates: 'x' } },
+            { geometry: { coordinates: [[1, 2]] } },
+            { geometry: { coordinates: [[1, 2], ['a', 2]] } },
+        ].map((fault) => ({ status: 'ok', route: { ...route, ...fault } }))
+
+        for (const body of [null, 'oops', { status: 'ok' }, ...unreadable, { status: 'failed', message: '  ' }]) {
             expect(readRouteAnswer(body, null)).toEqual({ ok: false, message: UNREACHABLE, directoryUrl: null })
         }
     })
@@ -70,6 +82,7 @@ describe('nearestPlace', () => {
             { id: 'far', lat: 10.06, lng: -20.03 },
             { id: 'none', lat: null, lng: null },
             { id: 'near', lat: 10.0511, lng: -20.0211 },
+            { id: 'farther', lat: 10.07, lng: -20.04 },
         ]
         expect(nearestPlace(places, 10.051, -20.021)).toBe('near')
         expect(nearestPlace([{ id: 'none', lat: null, lng: null }], 10, 20)).toBeNull()

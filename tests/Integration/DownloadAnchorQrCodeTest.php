@@ -27,9 +27,12 @@ it('is offered on one anchor with a code, and nowhere else', function (): void {
     $codeless = anchorEntry('anchor-clinic');
     $codeless->set('code', null);
 
+    $elsewhere = anchorEntry('poi-clinic');
+    $elsewhere->set('code', 'k7m2p9qx');
+
     expect($action->visibleTo(Entry::find('anchor-building')))->toBeTrue()
         ->and($action->visibleTo($codeless))->toBeFalse()
-        ->and($action->visibleTo(Entry::find('poi-clinic')))->toBeFalse()
+        ->and($action->visibleTo($elsewhere))->toBeFalse()
         ->and($action->visibleTo('anchor-building'))->toBeFalse()
         ->and($action->visibleToBulk(collect([Entry::find('anchor-building')])))->toBeFalse();
 });

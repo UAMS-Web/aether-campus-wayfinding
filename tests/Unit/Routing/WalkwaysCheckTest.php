@@ -192,7 +192,7 @@ it('names the nearest of several records, an unnamed one by its building, and sa
     $path = writePathFile(checkedBuilding());
     $check = new WalkwaysCheck;
 
-    expect($check->entranceProblems($path, [entranceRecord(10.0502, -20.02, 'Side door'), entranceRecord(10.0501, -20.02, '')]))->toBe([
+    expect($check->entranceProblems($path, [entranceRecord(10.0502, -20.02, 'Side door'), entranceRecord(10.0501, -20.02, ''), entranceRecord(10.0503, -20.02, 'Back door')]))->toBe([
         'Feature 5 ("Front door") is 11.12 m from the nearest building entrance on record, an entrance of Central Building, so routing counts it as no building\'s door. Move it within 2.00 m of that entrance, or correct the map point the building records.',
     ])
         ->and($check->entranceProblems($path, []))->toBe([
