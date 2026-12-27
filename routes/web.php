@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
+use Illuminate\Routing\Route as PageRoute;
 use Illuminate\Support\Facades\Route;
 use UAMSWeb\Aether\CampusWayfinding\Anchors\AnchorPage;
 use UAMSWeb\Aether\CampusWayfinding\Directory\DirectoryPage;
 use UAMSWeb\Aether\CampusWayfinding\FloorPlans\FloorPlanPage;
+use UAMSWeb\Aether\CampusWayfinding\Http\Controllers\PageController;
 use UAMSWeb\Aether\CampusWayfinding\Http\Middleware\EnsureSitePrefix;
 use UAMSWeb\Aether\CampusWayfinding\Http\Middleware\KeepRoutePagesUncached;
 use UAMSWeb\Aether\CampusWayfinding\Http\SitePath;
@@ -15,12 +17,15 @@ use UAMSWeb\Aether\CampusWayfinding\Http\SitePath;
 | ahead of its own pages, in the site's layout. A multisite host also serves
 | them under each site's path prefix. Only the root routes are named: a link
 | is the root address with the current site's prefix in front.
+|
+| A route's defaults hold strings and arrays only. A closure there cannot be
+| written to Laravel's route cache, so `PageController` works out the data of
+| a page that depends on its address.
 */
 
 foreach (['', ...SitePath::all()] as $site) {
-    $page = static function (string $path, string $view, array|Closure $data, string $name, array $middleware = []) use ($site): void {
-        $route = Route::statamic($site === '' ? $path : $site.'/'.$path, $view, $data);
-        $route->middleware($middleware);
+    $root = $site === '' ? '' : $site.'/';
+    $page = static function (PageRoute $route, string $name) use ($site): void {
         if ($site === '') {
             $route->name($name);
         } else {
@@ -31,20 +36,20 @@ foreach (['', ...SitePath::all()] as $site) {
     // The place directory, and a page for each place, unless the host turned the pages off
     $prefix = DirectoryPage::prefix();
     if ($prefix !== null) {
-        $page($prefix, DirectoryPage::LIST_VIEW, ['title' => DirectoryPage::TITLE], DirectoryPage::LIST_ROUTE);
-        $page($prefix.'/{place}', DirectoryPage::PLACE_VIEW, static fn (string $place): array => DirectoryPage::place($place), DirectoryPage::PLACE_ROUTE);
+        $page(Route::statamic($root.$prefix, DirectoryPage::LIST_VIEW, ['title' => DirectoryPage::TITLE]), DirectoryPage::LIST_ROUTE);
+        $page(Route::get($root.$prefix.'/{place}', [PageController::class, 'place'])->defaults('view', DirectoryPage::PLACE_VIEW), DirectoryPage::PLACE_ROUTE);
     }
 
     // A building's floor plans, and one floor of them, unless the host turned the pages off
     $prefix = FloorPlanPage::prefix();
     if ($prefix !== null) {
-        $page($prefix.'/{building}', FloorPlanPage::VIEW, static fn (string $building): array => FloorPlanPage::data($building, null), FloorPlanPage::BUILDING_ROUTE, [KeepRoutePagesUncached::class]);
-        $page($prefix.'/{building}/floors/{floor}', FloorPlanPage::VIEW, static fn (string $building, string $floor): array => FloorPlanPage::data($building, $floor), FloorPlanPage::FLOOR_ROUTE, [KeepRoutePagesUncached::class]);
+        $page(Route::get($root.$prefix.'/{building}', [PageController::class, 'building'])->defaults('view', FloorPlanPage::VIEW)->middleware(KeepRoutePagesUncached::class), FloorPlanPage::BUILDING_ROUTE);
+        $page(Route::get($root.$prefix.'/{building}/floors/{floor}', [PageController::class, 'floor'])->defaults('view', FloorPlanPage::VIEW)->middleware(KeepRoutePagesUncached::class), FloorPlanPage::FLOOR_ROUTE);
     }
 
     // A QR code start point's page, unless the host turned the pages off
     $prefix = AnchorPage::prefix();
     if ($prefix !== null) {
-        $page($prefix.'/{code}', AnchorPage::VIEW, static fn (string $code): array => AnchorPage::data($code), AnchorPage::ROUTE);
+        $page(Route::get($root.$prefix.'/{code}', [PageController::class, 'anchor'])->defaults('view', AnchorPage::VIEW), AnchorPage::ROUTE);
     }
 }

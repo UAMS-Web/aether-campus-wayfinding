@@ -13,8 +13,8 @@ use UAMSWeb\Aether\CampusWayfinding\Places\PlaceDirectory;
  * one page per place at `/<prefix>/{id}`, where the prefix is
  * `aether-campus-wayfinding.directory.url`.
  *
- * `routes/web.php` registers them with `Route::statamic()`, so they render in
- * the site's layout. The list renders `{{ campus_directory }}`, and a place's
+ * Both render in the site's layout: `routes/web.php` registers the list with
+ * `Route::statamic()`, and `PageController` serves a place's page. The list renders `{{ campus_directory }}`, and a place's
  * page `{{ campus_directory:place }}`. A place the directory does not list,
  * such as a draft, is a 404.
  */

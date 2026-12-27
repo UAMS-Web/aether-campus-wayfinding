@@ -32,7 +32,7 @@ php artisan vendor:publish --tag=aether-campus-wayfinding-config
 
 ## Place directory
 
-The add-on serves a searchable list of every place the directory holds at `/campus/directory`, A to Z, and a page for each place at `/campus/directory/{id}`. Both render in the site's layout, through `Route::statamic()`.
+The add-on serves a searchable list of every place the directory holds at `/campus/directory`, A to Z, and a page for each place at `/campus/directory/{id}`. Both render in the site's layout.
 
 - Search finds places whose name, search keywords or, for a facility, alternate names hold every word typed, in any order, ignoring case and accents. A place whose own name holds every word is listed before one that needs another name or a keyword. The category filter offers each point of interest category and each kind of facility. Both are one plain GET form (`?q=…&category=…`), so they work without JavaScript, and a search's address can be shared.
 - With JavaScript, a search replaces the results in place, keeps the address in step for the back button, and announces the new count ("2 places found.") in a status region. A search that cannot be fetched loads the page as it would without JavaScript.
