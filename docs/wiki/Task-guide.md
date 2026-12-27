@@ -55,7 +55,7 @@ A point of interest is listed on a floor when its Building is that floor's build
 You want a printed code at a known spot, such as a lobby, that opens a page saying where the person is standing.
 
 1. Create a collection with the handle `campus_anchors`. The add-on serves its blueprint.
-2. Add an entry: a Name for editors, and the Place the code is posted at. The eight-character Code is given when the entry is first saved and never changes.
+2. Add an entry: a Name for editors, and the Place the code is posted at. The eight-character Code is given when the entry is first saved and never changes. A duplicated entry gets a code of its own.
 3. In the Control Panel, open the entry's actions and choose **Download QR code**, then SVG or PNG and a width from 128 to 2400 pixels. Print it.
 4. When the printed code is taken down, turn on **Retired**. A retired code opens a page saying it is not in use.
 

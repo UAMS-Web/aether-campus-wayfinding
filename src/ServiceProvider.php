@@ -133,6 +133,9 @@ class ServiceProvider extends AddonServiceProvider
         Blueprint::addNamespace('collections.'.FloorPlanDirectory::COLLECTION, self::floorPlanBlueprintPath());
         Event::listen(EntryBlueprintFound::class, self::useFloorPlanContainer(...));
 
+        // Let the Control Panel upload the plan files the field asks for
+        FloorPlanContainer::allowUploads();
+
         // Create the add-on's floor plans container after every statamic:install, which does nothing once it exists
         Statamic::afterInstalled(static function (mixed $command): void {
             if (FloorPlanContainer::ensure() instanceof AssetContainer && $command instanceof Command) {

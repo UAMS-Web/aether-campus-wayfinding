@@ -55,6 +55,8 @@ final class DownloadAnchorQrCode extends Action
             'display' => 'Size (pixels)',
             'instructions' => 'The width of the code, from 128 to 2400. The name is printed in a band under it.',
             'default' => QrCode::DEFAULT_SIZE,
+            'min' => QrCode::MIN_SIZE,
+            'max' => QrCode::MAX_SIZE,
         ],
     ];
 
