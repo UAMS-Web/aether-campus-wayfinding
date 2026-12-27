@@ -39,10 +39,13 @@ final readonly class EntranceRecords
             if (! $entry instanceof Entry) {
                 continue;
             }
+            // Name the campus entry an editor would correct, not a name another package lists it under
+            $title = $entry->value('title');
+            $title = is_string($title) && trim($title) !== '' ? trim($title) : $building->title;
             foreach ($this->entrances->resolveEntrances(PlaceDirectory::entrancesSource($entry)) ?? [] as $entrance) {
                 // An entrance with no map point matches nothing
                 if ($entrance['map'] !== null) {
-                    $records[] = ['building' => $building->title, 'label' => $entrance['label'], 'lat' => $entrance['map']['lat'], 'lng' => $entrance['map']['lng']];
+                    $records[] = ['building' => $title, 'label' => $entrance['label'], 'lat' => $entrance['map']['lat'], 'lng' => $entrance['map']['lng']];
                 }
             }
         }

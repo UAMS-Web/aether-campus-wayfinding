@@ -36,7 +36,7 @@ Each answers JSON with `version` (now `1`) and `status`, and takes `site=<handle
 
 | Endpoint | Answers |
 | --- | --- |
-| `GET /!/aether-campus-wayfinding/places` | every place the directory lists, with its id, title, kind, category, floor and point |
+| `GET /!/aether-campus-wayfinding/places` | every place the directory lists, with its id, title, kind, category, floor and point, and the `url` of a place another package supplies with one |
 | `GET /!/aether-campus-wayfinding/route?from=<id>&to=<id>&step_free=1` | a walking route between two places, with its line, distance, time, steps, floors, notes and closures, or a `reason` it failed |
 | `GET /!/aether-campus-wayfinding/beacons` | every beacon in use and the place id it marks |
 | `GET /!/aether-campus-wayfinding/anchors` | every QR code in use and the place id it marks |
@@ -51,6 +51,15 @@ The README's [Route endpoint](https://github.com/UAMS-Web/aether-campus-wayfindi
 | any page with the Campus Map block | `{{ campus_map }}` | the list of places, the map and the route form |
 | `/campus/buildings/{building}`, `.../floors/{floor}` | `{{ campus_floor_plans }}` | a building's floors, one at a time |
 | `/campus/at/{code}` | none | where a QR code is posted, with a route starting there |
+
+## Extension points
+
+| Class | What another package does with it |
+| --- | --- |
+| `UAMSWeb\Aether\CampusWayfinding\Places\PlaceSources` | Registers a named source of places with `register(string $name, Closure $source)`. The closure gives the current site's `SuppliedPlace` objects. |
+| `UAMSWeb\Aether\CampusWayfinding\Places\SuppliedPlace` | Describes one place: `id`, `title`, and optionally `url`, `lat` and `lng`, and `coterminousBuilding`, the entry id of the campus building that is the same place. |
+
+[Add places from another package](Task-guide.md#add-places-from-another-package) has the steps.
 
 ## Commands
 

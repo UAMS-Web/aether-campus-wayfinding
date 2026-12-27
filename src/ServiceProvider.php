@@ -21,6 +21,7 @@ use UAMSWeb\Aether\CampusWayfinding\Beacons\BeaconTable;
 use UAMSWeb\Aether\CampusWayfinding\FloorPlans\FloorPlanContainer;
 use UAMSWeb\Aether\CampusWayfinding\FloorPlans\FloorPlanDirectory;
 use UAMSWeb\Aether\CampusWayfinding\Http\Controllers\RouteController;
+use UAMSWeb\Aether\CampusWayfinding\Places\PlaceSources;
 use UAMSWeb\Aether\CampusWayfinding\Routing\RouteFailure;
 use UAMSWeb\Aether\PageBuilder\BlockRegistry;
 
@@ -33,7 +34,7 @@ use UAMSWeb\Aether\PageBuilder\BlockRegistry;
  * `aether-campus-wayfinding::<handle>` and `resources/views/` under the same
  * namespace, and `routes/actions.php` under `/!/aether-campus-wayfinding/`, and
  * `routes/web.php` from the site's root. `register()` adds the floor plans
- * disk, and `bootAddon()` serves the block's page builder view and the QR code
+ * disk and the registry of place sources, and `bootAddon()` serves the block's page builder view and the QR code
  * start points and beacons collections' blueprints, limits route, place,
  * beacon and QR code requests, serves the floor plans collection's blueprint, creates the
  * floor plans container after `statamic:install`, and registers the Campus Map
@@ -88,7 +89,8 @@ class ServiceProvider extends AddonServiceProvider
     ];
 
     /**
-     * Add the floor plans disk to the host's filesystems, unless the host defines one of that name.
+     * Add the floor plans disk to the host's filesystems, unless the host defines
+     * one of that name, and hold the one registry other packages add places to.
      */
     #[\Override]
     public function register(): void
@@ -96,6 +98,7 @@ class ServiceProvider extends AddonServiceProvider
         parent::register();
 
         FloorPlanContainer::registerDisk();
+        $this->app->singleton(PlaceSources::class);
     }
 
     /**

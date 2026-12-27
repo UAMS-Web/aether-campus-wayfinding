@@ -189,3 +189,13 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 **Rejected.** Calling `tippecanoe`, which every site would have to install and which has no native Windows build. Calling Planetiler, which needs Java. A PHP package for either format, which adds a dependency. Accepted cost: no line simplification or feature dropping at low zooms, which campus-sized data does not need.
 
 **Companion.** `UAMS-Web/aether-campus-wayfinding#108`, `UAMS-Web/uams-operations#366`.
+
+## 2026-12-26: Other packages supply their own places to the directory (#132, #135)
+
+**Decision.** The place directory has an extension point, `PlaceSources`, through which another package registers a source of places. `uams-web/aether-clinical` supplies its clinical locations that way, and this add-on gains no dependency on it. A supplied place that names a campus building is listed once, under the building's id, with the supplied name and web page and the building's entrances and point; the supplied identifier also finds it. A supplied place is found by its name only.
+
+**Why.** A clinical location can take its building, floor and entrance from its parent location, and `aether-clinical` owns those rules. Keeping the building's id as the one listed keeps links, QR codes, beacons and floor plans working without a second lookup in each.
+
+**Rejected.** Reading `clinical_locations` here, a second copy of those rules that could drift and lead a patient to the wrong door. The host site supplying the places, which puts the connection in site code. Listing a building under the supplied identifier, which would change the ids that the places, beacons and anchors endpoints already give.
+
+**Companion.** `UAMS-Web/aether-clinical#340`, `UAMS-Web/aether-campus-wayfinding#136`.

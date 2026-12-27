@@ -9,7 +9,7 @@ It has the [place directory](#place-directory); the [campus map block](#campus-m
 - PHP 8.4 or later, with the GD extension (for the PNG QR codes)
 - Statamic 6.43.2 or later
 - [`uams-web/aether-page-builder`](https://github.com/UAMS-Web/aether-page-builder) `0.9.1` or later (below `1.0`), installed with the add-on: the add-on's blocks register through its `BlockRegistry`
-- [`uams-web/aether-campus`](https://github.com/UAMS-Web/aether-campus) `0.7` or later (below `1.0`), installed with the add-on: it owns the buildings and points of interest this add-on points to, and the campus map block lists those points of interest. It asks the host for the `statamic-blueprint-namespace-slash` patch from [`UAMS-Web/patches-statamic-cms`](https://github.com/UAMS-Web/patches-statamic-cms); its README says why
+- [`uams-web/aether-campus`](https://github.com/UAMS-Web/aether-campus) `0.7` or later (below `1.0`), installed with the add-on: it owns the buildings and points of interest this add-on points to, and the campus map block lists those points of interest, with any [places from another package](#places-from-another-package). It asks the host for the `statamic-blueprint-namespace-slash` patch from [`UAMS-Web/patches-statamic-cms`](https://github.com/UAMS-Web/patches-statamic-cms); its README says why
 
 ## What the neighboring add-ons keep
 
@@ -41,7 +41,43 @@ The add-on serves a searchable list of every place the directory holds at `/camp
 
 | Key | Environment variable | Default | What it does |
 | --- | --- | --- | --- |
-| `directory.url` | `AETHER_CAMPUS_WAYFINDING_DIRECTORY_PAGES_URL` | `campus/directory` | The path the directory's pages are served under. Set it empty to turn the pages off; the tag still lists places, without links. |
+| `directory.url` | `AETHER_CAMPUS_WAYFINDING_DIRECTORY_PAGES_URL` | `campus/directory` | The path the directory's pages are served under. Set it empty to turn the pages off; the tag still lists places, without links except to the web page of a [place from another package](#places-from-another-package). |
+
+### Places from another package
+
+Another package can add its own places, so they are listed, found by name and usable as a start or destination without this add-on reading their collection. It registers a source from its service provider:
+
+```php
+use UAMSWeb\Aether\CampusWayfinding\Places\PlaceSources;
+use UAMSWeb\Aether\CampusWayfinding\Places\SuppliedPlace;
+
+public function register(): void
+{
+    parent::register();
+
+    $this->callAfterResolving(PlaceSources::class, function (PlaceSources $sources): void {
+        $sources->register('clinics', static fn (): array => [
+            new SuppliedPlace(id: 'clinic-1', title: 'Heart Clinic', url: '/clinics/heart', lat: 10.05, lng: -20.02),
+            new SuppliedPlace(id: 'clinic-2', title: 'Emergency Department', url: '/emergency', coterminousBuilding: 'the-building-entry-id'),
+        ]);
+    });
+}
+```
+
+A package that only suggests this add-on needs no check first: the class name is not loaded, and the callback never runs, on a site without it.
+
+| `SuppliedPlace` | What it is |
+| --- | --- |
+| `id` | The place's identifier, the same on every read: letters, digits, `.`, `_`, `:` and `-`, such as an entry id, and not dots alone. |
+| `title` | The name it is listed and found by. |
+| `url` | Optional. Its own web page: an `http` or `https` address, or a path on this site that starts with one `/`. |
+| `lat`, `lng` | Optional. The point a route goes to. Without one the place is listed and has no marker, as a campus place is. |
+| `coterminousBuilding` | Optional. The entry id of the `points_of_interest` building that **is** this same place, sharing its whole footprint. Leave it out for a place that is only inside a building, and give that building's entrance as the point. |
+
+- A place that names a building is listed once, under the building's id, with the supplied name and web page and the building's entrances, address, category and point; the supplied point is used only when the building has none. Both ids find it, so links and QR codes made for the building keep working, and a search for the building's own name still finds it. Name a building on one place only: when two name it, the first is listed as the building, the other is listed on its own with the building's entrances, and a warning is logged. So a package whose places inherit a building from a parent names it only on the parent. A place whose building the directory does not list is listed on its own too.
+- The source is called when the directory is read, at most once a request for each site, and gives the places of `Site::current()`. A source that reads this add-on's `PlaceDirectory` fails, since that would call it again.
+- A source that throws, or gives anything but `SuppliedPlace` objects, adds no places; every other place stays, and the error is logged with the source's name. A place with no name, a name that is not valid UTF-8, or an identifier that is unusable or taken is left out with a warning.
+- Supplied places have no category, so a category filter leaves them out unless they are a building.
 
 ## Campus map block
 
@@ -54,7 +90,7 @@ The **Campus Map** block appears in the page builder's Interactive group. Its fi
 | Starting Building | The building the map opens on. Empty fits every place shown. |
 | Default View | Whether the map is open when the page loads (`map`) or starts closed (`list`). The list shows either way. |
 
-The block lists every published point of interest in the `points_of_interest` collection, sorted by title, with its category, floor and short description. The list is the content and always renders, so a page without JavaScript, or a site with no map, still shows every place. A template can render the same thing with the `{{ campus_map }}` tag, which takes `heading`, `categories`, `start_building`, `default_view` and `from`.
+The block lists every published point of interest in the `points_of_interest` collection, and every [place from another package](#places-from-another-package), sorted by title, with its category, floor and short description. The list is the content and always renders, so a page without JavaScript, or a site with no map, still shows every place. A template can render the same thing with the `{{ campus_map }}` tag, which takes `heading`, `categories`, `start_building`, `default_view` and `from`.
 
 The map is drawn over the list only when the site names a map style:
 
@@ -121,7 +157,7 @@ When the site has walkways (`routing.paths`, see the [route endpoint](#route-end
 }
 ```
 
-`kind` is the entry's blueprint handle (`building`, `point_of_interest` and the other facility blueprints). `category` is a point of interest's category term, or a facility's blueprint, and `null` when a place has neither. `floor`, `lat` and `lng` are `null` when the place has none. A site with no places answers an empty list. The endpoint has a rate limit of its own, of `routing.rate_limit` requests a minute from one address, and answers `429` with `reason: rate_limited` past it, like the route endpoint.
+`kind` is the entry's blueprint handle (`building`, `point_of_interest` and the other facility blueprints). `kind` is `supplied` for a [place from another package](#places-from-another-package) that is no campus building. `category` is a point of interest's category term, or a facility's blueprint, and `null` when a place has neither. A supplied place with a web page also has its address as `url`; no other place has the key. `floor`, `lat` and `lng` are `null` when the place has none. A site with no places answers an empty list. The endpoint has a rate limit of its own, of `routing.rate_limit` requests a minute from one address, and answers `429` with `reason: rate_limited` past it, like the route endpoint.
 
 ## Beacons endpoint
 

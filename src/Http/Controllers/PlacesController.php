@@ -48,7 +48,7 @@ final class PlacesController
      * One place as the endpoint returns it.
      *
      * @param  Place  $place  The place.
-     * @return array{id: string, title: string, kind: string, category: array{slug: ?string, title: ?string}|null, floor: ?string, lat: ?float, lng: ?float} The place.
+     * @return array{id: string, title: string, kind: string, category: array{slug: ?string, title: ?string}|null, floor: ?string, lat: ?float, lng: ?float, url?: string} The place, with `url` only when it has a web page.
      */
     private static function place(Place $place): array
     {
@@ -60,6 +60,6 @@ final class PlacesController
             'floor' => $place->floor,
             'lat' => $place->lat,
             'lng' => $place->lng,
-        ];
+        ] + ($place->url === null ? [] : ['url' => $place->url]);
     }
 }

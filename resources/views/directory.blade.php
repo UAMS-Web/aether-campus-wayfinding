@@ -54,6 +54,9 @@
                         @if ($place->description !== null)
                             <p class="campus-directory__description">{{ $place->description }}</p>
                         @endif
+                        @if ($place->url !== null && $place->url !== $links[$place->id])
+                            <p class="campus-directory__web"><a href="{{ $place->url }}">Web page of {{ $place->title }}</a></p>
+                        @endif
                     </li>
                 @endforeach
             </ul>

@@ -7,6 +7,7 @@ One section per task. Each says what you want, then the steps. The [README](http
 - [Print a QR code start point](#print-a-qr-code-start-point)
 - [List beacons for an app](#list-beacons-for-an-app)
 - [Build the map's tiles](#build-the-maps-tiles)
+- [Add places from another package](#add-places-from-another-package)
 
 ## Publish the configuration file
 
@@ -78,3 +79,13 @@ You want the Campus Map block to draw a map over its list, from the site's own c
 4. Set `AETHER_CAMPUS_WAYFINDING_MAP_STYLE_URL` to the style's address. The block now draws the map, with a marker for each place.
 
 The README's [Building the tile file](https://github.com/UAMS-Web/aether-campus-wayfinding#building-the-tile-file) section lists the command's options and limits.
+
+## Add places from another package
+
+You want places another package keeps, such as clinics, to be found in the directory and routed to, without copying them into `points_of_interest`.
+
+1. In that package's service provider, call `$this->callAfterResolving(PlaceSources::class, ...)` in `register()`, and register a named source on the `PlaceSources` it passes. The README's [Places from another package](https://github.com/UAMS-Web/aether-campus-wayfinding#places-from-another-package) section has the code. On a site without this add-on nothing runs.
+2. Return a `SuppliedPlace` for each published place of the current site: an `id` that never changes, a `title`, and its web page as `url`.
+3. Give `lat` and `lng` where a route should end, such as the main entrance of the building the place is in. A place without them is listed and has no marker.
+4. When a place is the same place as a campus building, give that building's entry id as `coterminousBuilding`, on that one place only. Never give it for a place that is only inside a building. The two are listed once, with your name and web page and the building's entrances, and links and QR codes made for the building keep working.
+5. Open `/campus/directory` and search for one of the places by name. If none is listed, see [Troubleshooting](Troubleshooting.md#places-from-another-package-are-missing).

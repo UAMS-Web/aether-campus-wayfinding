@@ -37,6 +37,10 @@
             <dt>Parking</dt>
             <dd>{{ $place->parking }}</dd>
         @endif
+        @if ($place->url !== null)
+            <dt>Web page</dt>
+            <dd><a href="{{ $place->url }}">{{ $place->title }}</a></dd>
+        @endif
         @if (! $place->hasCoordinate())
             <dt>Location</dt>
             <dd>Not yet on the campus map.</dd>

@@ -103,6 +103,11 @@ final readonly class RoutePlanner
             return $destination;
         }
 
+        // Refuse two ids of one place, such as a building's and the one another package supplies it under
+        if ($start->id === $destination->id) {
+            return new RouteFailure(RouteFailure::SAME_PLACE, 'The start and the destination are the same place. Choose a different destination.');
+        }
+
         // Refuse two places at one point, which leave nothing to walk
         $same = self::samePoint($start, $destination);
         if ($same instanceof RouteFailure) {
@@ -225,9 +230,10 @@ final readonly class RoutePlanner
         }
         $place = $found['place'];
 
-        // Use a building's entrance, when it has one with a point
-        if ($place->kind === self::BUILDING) {
-            $entrance = $this->entrance($found['entry'], $place->title, $role, $stepFree);
+        // Use a building's entrance, when it has one with a point; a supplied place's entry is the building it is
+        $building = in_array($place->kind, [self::BUILDING, PlaceDirectory::SUPPLIED], true) ? $found['entry'] : null;
+        if ($building instanceof Entry) {
+            $entrance = $this->entrance($building, $place->title, $role, $stepFree);
             if ($entrance !== null) {
                 return new RouteEnd($place->id, $place->title, $entrance['lat'], $entrance['lng'], $entrance['label'], $entrance['note'], $entrance['arrival']);
             }
@@ -237,8 +243,8 @@ final readonly class RoutePlanner
         if ($place->lat === null || $place->lng === null) {
             return new RouteFailure(RouteFailure::NO_COORDINATE, "{$place->title} has no location on the map yet, so no route can {$this->verb($role)} there.");
         }
-        $note = $stepFree && $place->kind === self::BUILDING
-            ? self::noStepFreeEntrance($place->title, $role, $this->entrances->resolveEntrances(PlaceDirectory::entrancesSource($found['entry'])) ?? [])
+        $note = $stepFree && $building instanceof Entry
+            ? self::noStepFreeEntrance($place->title, $role, $this->entrances->resolveEntrances(PlaceDirectory::entrancesSource($building)) ?? [])
             : null;
 
         return new RouteEnd($place->id, $place->title, $place->lat, $place->lng, null, $note, level: $this->level($place), building: $place->building);

@@ -7,6 +7,7 @@ One entry per symptom: the message or behavior, its cause, and the fix.
 - [A floor plan page shows the text but no plan image](#a-floor-plan-page-shows-the-text-but-no-plan-image)
 - [A place is listed after the floors instead of on its floor](#a-place-is-listed-after-the-floors-instead-of-on-its-floor)
 - [A QR code opens a page saying it is not in use](#a-qr-code-opens-a-page-saying-it-is-not-in-use)
+- [Places from another package are missing](#places-from-another-package-are-missing)
 - [Fixed](#fixed)
 
 ## Composer reports a missing `gd`, `zip` or `xmlreader` extension
@@ -69,6 +70,14 @@ The floor's text description and places show, but its uploaded plan does not.
 **Cause:** the code's entry is retired or a draft, the place it names is one the directory does not list, or, on a multisite host, the site the code was scanned on has no localization of the anchor. The page answers the same way for each, so it never tells whether a code existed.
 
 **Fix:** check the anchor's entry in the Control Panel: turn **Retired** off for a code still posted, publish it, check that its place is published, and localize it to each site its printed code should work on.
+
+## Places from another package are missing
+
+The campus's own places are listed, but some or all of those another package supplies are not.
+
+**Cause:** the package's source failed, which logs the error `Campus wayfinding: a source of places failed, so its places are not listed.` with the source's name, or one place could not be listed, which logs the warning `Campus wayfinding: a supplied place is not listed.` with its identifier and the reason. A place that names a campus building is not missing: it is listed once, under the supplied name.
+
+**Fix:** read the logged error or reason, and correct it in the package that supplies the places.
 
 ## Fixed
 
