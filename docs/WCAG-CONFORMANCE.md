@@ -27,8 +27,8 @@ Last reviewed 2026-12-25, against the browser pages `tests/Browser/CampusMapPage
 | 1.4.2 Audio Control | A | Not applicable | No audio. |
 | 1.4.3 Contrast (Minimum) | AA | Supported | The axe-core color contrast rule is clean on every view for the text the add-on draws. Labels drawn into the map come from the host's map style: manual check 6. |
 | 1.4.4 Resize Text | AA | Supported | Page zoom: the 320-pixel reflow check. Text-only zoom to 200 percent: manual check 2. |
-| 1.4.5 Images of Text | AA | Supported | The add-on draws no text as an image. A floor plan uploaded as an image is a diagram, and its places are also listed as text. |
-| 1.4.10 Reflow | AA | Supported | No browser page scrolls sideways at 320 pixels wide as first loaded, nor either route page with a route shown (`accessibility.spec.js`). A page after a place is selected is not checked. The map itself is two-dimensional content, which the criterion exempts. |
+| 1.4.5 Images of Text | AA | Supported | The add-on draws no text as an image. A floor plan is drawn from its GeoJSON file as a diagram, and its places are also listed as text. |
+| 1.4.10 Reflow | AA | Gap | A place or category name of about 45 characters or more makes its list wider than a 320-pixel page, unless the host's styles limit it (#159). Otherwise no browser page scrolls sideways at 320 pixels wide as first loaded, nor either route page with a route shown (`accessibility.spec.js`). A page after a place is selected is not checked. The map itself is two-dimensional content, which the criterion exempts. |
 | 1.4.11 Non-text Contrast | AA | Gap | Not yet measured: manual check 6. |
 | 1.4.12 Text Spacing | AA | Supported | No text is clipped under the criterion's spacing on any browser page as first loaded (`accessibility.spec.js`). |
 | 1.4.13 Content on Hover or Focus | AA | Not applicable | Nothing appears on hover or focus. A place's popup opens only when the place is selected. The zoom buttons' tooltips are the browser's own. |
@@ -44,7 +44,7 @@ Last reviewed 2026-12-25, against the browser pages `tests/Browser/CampusMapPage
 | 2.4.4 Link Purpose (In Context) | A | Supported | Every link says where it goes: "See the floor plan", "... in the campus directory", "Back to the campus directory". |
 | 2.4.5 Multiple Ways | AA | Supported | A place can be found from the directory's search, its category filter, the map block's list and markers, and a QR code. |
 | 2.4.6 Headings and Labels | AA | Supported | Fields are labeled "Name or keyword", "From" and "To". Headings name the place, the floor or the route. |
-| 2.4.7 Focus Visible | AA | Supported | Each view has a keyboard test, using `tabTo()`, that checks every Tab stop on its way for a focus outline, or a ring it does not have without focus. |
+| 2.4.7 Focus Visible | AA | Gap | "Show on the map" moves focus to a marker that can be off the screen (#156), and focus is lost when the map fails after a button press (#157). Otherwise each view has a keyboard test, using `tabTo()`, that checks every Tab stop on its way for a focus outline, or a ring it does not have without focus. |
 | 2.4.11 Focus Not Obscured (Minimum) | AA | Supported | After every move of the map, markers outside its view leave the Tab order, and a place's button brings its marker into view before focusing it (`campus-map.spec.js`, #81). The host's layout owns sticky headers that could cover focus: manual check 6. |
 | 2.5.1 Pointer Gestures | A | Supported | Pinch zoom has the zoom buttons as a single-pointer alternative. The map is kept north-up and flat: two-finger rotate and tilt, right-drag rotation and Shift-arrow rotation are off (`gestures.test.mjs`, and `campus-map.spec.js` for right-drag and Shift-arrow, #84). |
 | 2.5.2 Pointer Cancellation | A | Supported | Every control is a native button or link, or a marker that acts on click, so nothing acts on the down event. |

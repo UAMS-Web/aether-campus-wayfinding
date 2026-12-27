@@ -26,7 +26,7 @@ The list includes `uams-web/aether-campus-wayfinding`.
 php artisan vendor:publish --tag=aether-campus-wayfinding --force
 ```
 
-The map's, the route form's and the floor switcher's script and stylesheet are copied to `public/vendor/aether-campus-wayfinding/frontend`. Run it again after each update of the add-on.
+The scripts and stylesheets of the map, the route form, the place directory and the floor plans are copied to `public/vendor/aether-campus-wayfinding/frontend`. Run it again after each update of the add-on.
 
 ## 4. Open the place directory
 

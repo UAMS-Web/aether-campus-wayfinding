@@ -1,5 +1,7 @@
 # Indoor routing and positioning: scope of Phases 2 and 3
 
+**Indoor routing (Phase 2) has since been built.** This text describes the add-on before it, and what was planned. [`INDOOR-AUTHORING.md`](INDOOR-AUTHORING.md) and the README's [route endpoint](../README.md#route-endpoint) section describe it as it is.
+
 This document scopes the work after Phase 1 (#17). Phase 1 covers the place directory, outdoor routes with text directions, static floor plans, and QR anchors for indoor start points. Phase 2 would route people inside buildings, floor to floor. Phase 3 would find where a person is indoors without asking them.
 
 It lists the build slices each phase would need, the data someone must author and keep, what tracking a position means for privacy, and a go or no-go recommendation per phase. **The decision is left to a person**: nothing here starts any build.
