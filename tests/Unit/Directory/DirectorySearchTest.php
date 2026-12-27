@@ -75,7 +75,7 @@ it('puts a place whose own name matches before one that matches by a keyword', f
         searchPlace('Zoo', keywords: ['main', 'tower']),
     ];
 
-    expect(array_map(static fn (Place $place): string => $place->title, (new DirectorySearch('main tower'))->filter($places)))
+    expect(array_map(static fn (Place $place): string => $place->title, new DirectorySearch('main tower')->filter($places)))
         ->toBe(['Tower, Main', 'Annex', 'Main Lobby', 'Zoo']);
 });
 
