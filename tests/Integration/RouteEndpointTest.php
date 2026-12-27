@@ -90,6 +90,32 @@ it('says when a building has no step-free entrance and uses its main one', funct
         ->and($response->json('route.notes'))->toBe(['No step-free entrance is recorded for Annex, so the route ends at its main entrance.']);
 });
 
+it('reaches a place with no point of its own by a step-free entrance of its building on a step-free route', function (string $stepFree, array $last, array $notes, string $arrive): void {
+    seedRoutes();
+    saveFacility('poi-desk', 'point_of_interest', ['title' => 'Lobby Desk', 'building' => ['building-1']]);
+
+    $response = requestRoute($this, ['from' => 'poi-pharmacy', 'to' => 'poi-desk', 'step_free' => $stepFree])->assertOk();
+    $coordinates = $response->json('route.geometry.coordinates');
+    $steps = instructions($response);
+
+    expect(is_array($coordinates) ? end($coordinates) : null)->toBe($last)
+        ->and($response->json('route.notes'))->toBe($notes)
+        ->and(end($steps))->toBe($arrive);
+})->with([
+    'step-free' => ['1', [-20.02, 10.05], [], 'Arrive at Lobby Desk, East door. The east door opens by itself.'],
+    'any' => ['0', [-20.0201, 10.0501], [], 'Arrive at Lobby Desk.'],
+]);
+
+it('says when the building of a place with no point of its own has no step-free entrance', function (): void {
+    seedRoutes();
+    saveFacility('poi-desk', 'point_of_interest', ['title' => 'Annex Desk', 'building' => ['building-5']]);
+
+    $response = requestRoute($this, ['from' => 'poi-cafe', 'to' => 'poi-desk', 'step_free' => '1'])->assertOk();
+
+    expect($response->json('route.summary'))->toEndWith(', on step-free walkways')
+        ->and($response->json('route.notes'))->toBe(['No step-free entrance is recorded for Annex, so the route ends at its main entrance.']);
+});
+
 it('says when the step-free entrance of a building has no location yet', function (): void {
     seedRoutes();
     saveFacility('building-5', 'building', [

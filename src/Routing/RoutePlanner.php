@@ -22,7 +22,8 @@ use UAMSWeb\Aether\CampusWayfinding\Places\PlaceDirectory;
  *
  * Only places the directory lists can be a start or a destination, never a
  * free coordinate. A building is reached at an entrance: its step-free one
- * when the route must be step-free, its main one otherwise. Each end may join
+ * when the route must be step-free, its main one otherwise. A place inside a
+ * building with no map point of its own is reached the same way. Each end may join
  * the walkways at any walkway point (node) within the configured distance, and
  * the shortest way through any of them is taken. The walkways come from the
  * host's path file, read by `PathGraphReader`.
@@ -239,12 +240,26 @@ final readonly class RoutePlanner
             }
         }
 
+        // A place with no point of its own is reached at its building, by a step-free entrance when the route must be step-free
+        $name = $place->title;
+        if ($stepFree && $place->building !== null && ! $place->ownCoordinate) {
+            $around = Entries::find(PlaceDirectory::onThisSite($place->building));
+            if ($around instanceof Entry) {
+                $building = $around;
+                $name = $this->places->find(PlaceDirectory::onThisSite($place->building))['place']->title ?? $name;
+                $entrance = $this->entrance($around, $name, $role, true);
+                if ($entrance !== null) {
+                    return new RouteEnd($place->id, $place->title, $entrance['lat'], $entrance['lng'], $entrance['label'], $entrance['note'], $entrance['arrival'], building: $place->building);
+                }
+            }
+        }
+
         // Otherwise use the place's own point
         if ($place->lat === null || $place->lng === null) {
             return new RouteFailure(RouteFailure::NO_COORDINATE, "{$place->title} has no location on the map yet, so no route can {$this->verb($role)} there.");
         }
         $note = $stepFree && $building instanceof Entry
-            ? self::noStepFreeEntrance($place->title, $role, $this->entrances->resolveEntrances(PlaceDirectory::entrancesSource($building)) ?? [])
+            ? self::noStepFreeEntrance($name, $role, $this->entrances->resolveEntrances(PlaceDirectory::entrancesSource($building)) ?? [])
             : null;
 
         return new RouteEnd($place->id, $place->title, $place->lat, $place->lng, null, $note, level: $this->level($place), building: $place->building);
