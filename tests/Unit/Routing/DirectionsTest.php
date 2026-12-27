@@ -67,6 +67,8 @@ it('names a bearing by the nearest of the eight compass points', function (float
     'east' => [90.0, 'east'],
     'south-east' => [135.0, 'south-east'],
     'south' => [180.0, 'south'],
+    'south-west' => [225.0, 'south-west'],
+    'north-west' => [315.0, 'north-west'],
     'west' => [270.0, 'west'],
     'nearly north again' => [359.0, 'north'],
     'a negative bearing' => [-90.0, 'west'],
@@ -97,6 +99,11 @@ it('measures a bearing clockwise from north', function (float $lat, float $lng, 
     'west' => [10.0, 19.999, 270.0],
 ]);
 
+it('measures a diagonal bearing where a degree east is shorter than a degree north', function (): void {
+    // At 60 degrees north, 0.002 degrees east is as long as 0.001 degrees north
+    expect(Geo::bearing(60.0, 20.0, 60.001, 20.002))->toEqualWithDelta(45.0, 0.1);
+});
+
 it('heads off, then turns at each change of walkway with a heading, and arrives with the entrance description', function (): void {
     $legs = [
         leg([10.0, 20.0], [10.001, 20.0], ['name' => 'North Walk']),
@@ -124,6 +131,7 @@ it('starts a new step where a junction asks for a choice, even on the same walkw
         ->and($step === null ? null : $steps[2])->toBe($step);
 })->with([
     'a turn at a junction' => [10.001, 20.001, 'Turn right along Trail, heading east, for 110 m.', 0.0],
+    'a turn where the other way goes the opposite way' => [10.001, 20.001, 'Turn right along Trail, heading east, for 110 m.', 270.0],
     'a turn with no other way, a bend' => [10.001, 20.001, 'Follow Trail as it bends right, heading east, for 110 m.'],
     'straight on past a side way' => [10.002, 20.0001, null, 270.0],
     'straight on at a fork' => [10.002, 20.00005, 'Continue straight along Trail, heading north, for 112 m.', 335.0],
@@ -244,8 +252,9 @@ it('says which stretches have steps, and their surface and slope', function (): 
 
 it('names the nearest place of interest within reach of a stretch, on the side it is passed', function (float $lng, string $sentence): void {
     $legs = [leg([10.0, 20.0], [10.002, 20.0], ['name' => 'North Walk'])];
+    // The kiosk is within reach too, 27 m away, and listed first
     $landmarks = [
-        ['title' => 'Far Kiosk', 'lat' => 10.001, 'lng' => 20.0009],
+        ['title' => 'Far Kiosk', 'lat' => 10.001, 'lng' => 20.00025],
         ['title' => 'Fountain', 'lat' => 10.001, 'lng' => $lng],
     ];
 

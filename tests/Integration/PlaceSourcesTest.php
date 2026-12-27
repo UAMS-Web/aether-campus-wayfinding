@@ -133,7 +133,7 @@ it('routes to and from a supplied place, and says so when it has no point', func
     supply([new SuppliedPlace('clinic-1', 'Heart Clinic', lat: 10.051, lng: -20.021), new SuppliedPlace('clinic-2', 'Lung Clinic')]);
 
     requestRoute($this, ['from' => 'poi-cafe', 'to' => 'clinic-1'])->assertOk()->assertJson(['route' => ['to' => ['id' => 'clinic-1', 'title' => 'Heart Clinic'], 'distance' => 156]]);
-    requestRoute($this, ['from' => 'clinic-1', 'to' => 'poi-cafe', 'step_free' => '1'])->assertOk()->assertJson(['route' => ['notes' => []]]);
+    expect(requestRoute($this, ['from' => 'clinic-1', 'to' => 'poi-cafe', 'step_free' => '1'])->assertOk()->json('route.notes'))->toBe([]);
     requestRoute($this, ['from' => 'poi-cafe', 'to' => 'clinic-2'])->assertStatus(422)->assertJson(['reason' => 'no_coordinate']);
 });
 

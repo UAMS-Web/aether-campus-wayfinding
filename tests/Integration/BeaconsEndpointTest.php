@@ -21,6 +21,8 @@ uses(PreventsSavingStacheItemsToDisk::class);
  */
 it('returns every beacon in use, in identifier order, with the id the places endpoint gives its place', function (): void {
     seedBeacons();
+    // Saved last, and first by its identifier
+    saveBeacon('beacon-cafe', ['title' => 'Cafe door', 'identifier' => '00000000-0000-4000-8000-000000000009-1-1', 'place' => ['poi-cafe']]);
 
     $response = $this->getJson('/!/aether-campus-wayfinding/beacons')->assertOk();
     $places = array_column((array) $this->getJson('/!/aether-campus-wayfinding/places')->json('places'), 'id');
@@ -29,10 +31,11 @@ it('returns every beacon in use, in identifier order, with the id the places end
         'version' => 1,
         'status' => 'ok',
         'beacons' => [
+            ['beacon' => '00000000-0000-4000-8000-000000000009-1-1', 'place' => 'poi-cafe'],
             ['beacon' => '0f0e0d0c-0b0a-4908-8706-050403020100-1-2', 'place' => 'poi-pharmacy'],
             ['beacon' => 'a1b2c3d4-0000-4000-8000-000000000001-1-1', 'place' => 'building-1'],
         ],
-    ])->and($places)->toContain('building-1', 'poi-pharmacy');
+    ])->and($places)->toContain('building-1', 'poi-pharmacy', 'poi-cafe');
 });
 
 it('returns the same body whatever a request carries, a beacon identifier included', function (array $query): void {
