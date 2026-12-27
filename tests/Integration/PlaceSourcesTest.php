@@ -410,14 +410,14 @@ it('gives each site its own supplied places, and finds a building named by its e
         return [new SuppliedPlace('clinic', "Emergency {$handle}", coterminousBuilding: 'building-1'), new SuppliedPlace("only-{$handle}", 'Heart Clinic')];
     });
     Blink::flush();
-    $titles = static fn (): array => array_map(static fn (Place $place): string => $place->title, array_values(array_filter(app(PlaceDirectory::class)->places(), static fn (Place $place): bool => $place->supplied)));
+    $supplied = static fn (): array => array_map(static fn (Place $place): string => "{$place->id}: {$place->title}", array_values(array_filter(app(PlaceDirectory::class)->places(), static fn (Place $place): bool => $place->supplied)));
 
     // Read both sites in one request, as a queue or a rendered page could
-    $default = $titles();
+    $default = $supplied();
     Site::setCurrent('fr');
 
-    expect($default)->toBe(['Emergency default', 'Heart Clinic'])
-        ->and($titles())->toBe(['Emergency fr', 'Heart Clinic'])
+    expect($default)->toBe(['building-1: Emergency default', 'only-default: Heart Clinic'])
+        ->and($supplied())->toBe(['building-1-fr: Emergency fr', 'only-fr: Heart Clinic'])
         ->and(app(PlaceDirectory::class)->find('only-fr'))->not->toBeNull()
         ->and(app(PlaceDirectory::class)->find('only-default'))->toBeNull();
 });
