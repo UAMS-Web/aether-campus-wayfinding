@@ -2,9 +2,15 @@
 
 declare(strict_types=1);
 
+use Illuminate\Routing\RouteCollection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\ServiceProvider;
+use Statamic\Entries\Collection as StatamicCollection;
+use Statamic\Entries\Entry;
 use Statamic\Facades\Blink;
+use Statamic\Facades\Collection;
+use Statamic\Facades\Site;
+use Statamic\Sites\Site as SiteObject;
 use Statamic\Testing\Concerns\PreventsSavingStacheItemsToDisk;
 use UAMSWeb\Aether\CampusWayfinding\Places\Place;
 use UAMSWeb\Aether\CampusWayfinding\Places\PlaceDirectory;
@@ -110,7 +116,7 @@ it('shows supplied places on the campus map block, with a marker only for one wi
     supply([
         new SuppliedPlace('clinic-1', 'Heart Clinic', lat: 10.05, lng: -20.02),
         new SuppliedPlace('clinic-2', 'Lung Clinic'),
-        new SuppliedPlace('clinic-3', 'Emergency', building: 'building-1'),
+        new SuppliedPlace('clinic-3', 'Emergency', coterminousBuilding: 'building-1'),
     ]);
 
     $html = renderCampusMap();
@@ -156,7 +162,7 @@ it("lists a supplied place that is a campus building once, under the building's 
 
 it("finds the building by its own id and by the supplied one, at the building's entrances", function (string $id): void {
     seedRoutes();
-    supply([new SuppliedPlace('clinic-1', 'Emergency Department', building: 'building-1')]);
+    supply([new SuppliedPlace('clinic-1', 'Emergency Department', coterminousBuilding: 'building-1')]);
 
     requestRoute($this, ['from' => 'poi-pharmacy', 'to' => $id, 'step_free' => '1'])->assertOk()
         ->assertJson(['route' => ['to' => ['id' => 'building-1', 'title' => 'Emergency Department', 'entrance' => 'East door']]]);
@@ -165,7 +171,7 @@ it("finds the building by its own id and by the supplied one, at the building's 
 
 it('refuses a route between a building and itself under its supplied id', function (): void {
     seedRoutes();
-    supply([new SuppliedPlace('clinic-1', 'Emergency Department', building: 'building-1')]);
+    supply([new SuppliedPlace('clinic-1', 'Emergency Department', coterminousBuilding: 'building-1')]);
 
     requestRoute($this, ['from' => 'building-1', 'to' => 'clinic-1'])->assertStatus(422)->assertJson(['reason' => 'same_place']);
 });
@@ -173,7 +179,7 @@ it('refuses a route between a building and itself under its supplied id', functi
 it('keeps a QR code posted at the building working', function (): void {
     seedAnchors();
     $before = $this->getJson('/!/aether-campus-wayfinding/anchors')->assertOk()->json('anchors');
-    supply([new SuppliedPlace('clinic-1', 'Emergency Department', building: 'building-1')]);
+    supply([new SuppliedPlace('clinic-1', 'Emergency Department', coterminousBuilding: 'building-1')]);
 
     expect($before)->not->toBe([])
         ->and($this->getJson('/!/aether-campus-wayfinding/anchors')->assertOk()->json('anchors'))->toBe($before);
@@ -182,7 +188,7 @@ it('keeps a QR code posted at the building working', function (): void {
 it('uses the supplied point for a building that has none', function (): void {
     seedCampus();
     saveFacility('building-3', 'building', ['title' => 'New Building']);
-    supply([new SuppliedPlace('clinic-1', 'Eye Clinic', lat: 10.05, lng: -20.02, building: 'building-3')]);
+    supply([new SuppliedPlace('clinic-1', 'Eye Clinic', lat: 10.05, lng: -20.02, coterminousBuilding: 'building-3')]);
 
     expect(placeRows()['building-3'])->toMatchArray(['title' => 'Eye Clinic', 'lat' => 10.05, 'lng' => -20.02]);
 });
@@ -191,11 +197,11 @@ it('lists a supplied place on its own when the building it names is taken or is 
     seedCampus();
     saveFacility('building-9', 'building', ['title' => 'Draft Building'], published: false);
     supply([
-        new SuppliedPlace('first', 'First', building: 'building-1'),
-        new SuppliedPlace('second', 'Second', building: 'building-1'),
-        new SuppliedPlace('draft', 'In a draft', building: 'building-9'),
-        new SuppliedPlace('cafe', 'Not a building', building: 'poi-cafe'),
-        new SuppliedPlace('gone', 'Gone', building: 'no-such-entry'),
+        new SuppliedPlace('first', 'First', coterminousBuilding: 'building-1'),
+        new SuppliedPlace('second', 'Second', coterminousBuilding: 'building-1'),
+        new SuppliedPlace('draft', 'In a draft', coterminousBuilding: 'building-9'),
+        new SuppliedPlace('cafe', 'Not a building', coterminousBuilding: 'poi-cafe'),
+        new SuppliedPlace('gone', 'Gone', coterminousBuilding: 'no-such-entry'),
     ]);
 
     $rows = placeRows();
@@ -240,8 +246,10 @@ it('leaves out a supplied place that cannot be listed, and logs why', function (
     $log->shouldHaveReceived('warning')->once()->withArgs(static fn (string $message, array $context): bool => is_string($context['reason']) && str_contains($context['reason'], $reason));
 })->with([
     'no name' => [new SuppliedPlace('clinic-2', ' '), 'no name'],
-    'no identifier' => [new SuppliedPlace('', 'Lung Clinic'), 'identifier is empty'],
-    'an identifier with a slash' => [new SuppliedPlace('a/b', 'Lung Clinic'), 'identifier is empty or holds'],
+    'a name that is not valid text' => [new SuppliedPlace('clinic-2', "Caf\xE9"), 'not valid UTF-8'],
+    'an identifier of dots' => [new SuppliedPlace('..', 'Lung Clinic'), 'identifier cannot'],
+    'no identifier' => [new SuppliedPlace('', 'Lung Clinic'), 'identifier cannot'],
+    'an identifier with a slash' => [new SuppliedPlace('a/b', 'Lung Clinic'), 'identifier cannot'],
     'an identifier another has' => [new SuppliedPlace('clinic-1', 'Lung Clinic'), 'another place'],
     'an identifier a campus place has' => [new SuppliedPlace('poi-cafe', 'Lung Clinic'), 'a campus place'],
 ]);
@@ -252,6 +260,9 @@ it('lists a place without a web address no link may open, or a point off the glo
     expect(placeRows()['clinic-1'])->not->toHaveKey('url')->toMatchArray(['lat' => null, 'lng' => null]);
 })->with([
     'a script' => [new SuppliedPlace('clinic-1', 'Heart Clinic', 'javascript:alert(1)', 91.0, 0.0)],
+    'another host' => [new SuppliedPlace('clinic-1', 'Heart Clinic', '//example.org/x')],
+    'another host, by a backslash' => [new SuppliedPlace('clinic-1', 'Heart Clinic', '/\\example.org')],
+    'no host' => [new SuppliedPlace('clinic-1', 'Heart Clinic', 'https://')],
     'a relative path' => [new SuppliedPlace('clinic-1', 'Heart Clinic', 'clinics/heart', 0.0, -181.0)],
     'not a number' => [new SuppliedPlace('clinic-1', 'Heart Clinic', '', NAN, 0.0)],
     'half a point' => [new SuppliedPlace('clinic-1', 'Heart Clinic', null, 10.0)],
@@ -275,7 +286,7 @@ it('calls a source once for a request, however often the directory is read', fun
 
 it('marks only supplied places, and buildings listed under one, as supplied', function (): void {
     seedCampus();
-    supply([new SuppliedPlace('clinic-1', 'Emergency', building: 'building-1'), new SuppliedPlace('clinic-2', 'Lung Clinic')]);
+    supply([new SuppliedPlace('clinic-1', 'Emergency', coterminousBuilding: 'building-1'), new SuppliedPlace('clinic-2', 'Lung Clinic')]);
 
     $supplied = array_filter(app(PlaceDirectory::class)->places(), static fn (Place $place): bool => $place->supplied);
 
@@ -296,4 +307,117 @@ it('takes a source a service provider registers once the registry is first used'
     app()->register($provider);
 
     expect(array_keys(placeRows()))->toBe(['clinic-1']);
+});
+
+it('lists only the first of two places that name one building as it, and logs the other', function (): void {
+    seedRoutes();
+    supply([
+        new SuppliedPlace('first', 'First', coterminousBuilding: 'building-1'),
+        new SuppliedPlace('second', 'Second', coterminousBuilding: 'building-1'),
+    ]);
+    $log = Log::spy();
+
+    // The second still leads to the building's own doors
+    requestRoute($this, ['from' => 'poi-pharmacy', 'to' => 'second', 'step_free' => '1'])->assertOk()
+        ->assertJson(['route' => ['to' => ['id' => 'second', 'title' => 'Second', 'entrance' => 'East door']]]);
+
+    $log->shouldHaveReceived('warning')->once()->withArgs(static fn (string $message, array $context): bool => $context === ['building' => 'building-1', 'listed' => 'first', 'place' => 'second']);
+    expect(renderDirectoryTag('place', ['id' => 'second']))->toContain('Second')->toContain('East door');
+});
+
+it('serves the campus places when a supplied web address is not valid text', function (): void {
+    supply([new SuppliedPlace('clinic-1', 'Heart Clinic', "/caf\xE9")]);
+
+    expect(placeRows()['clinic-1'])->not->toHaveKey('url');
+});
+
+it('stops a source that reads the directory, and keeps the campus places', function (): void {
+    seedCampus();
+    $before = placeRows();
+    app(PlaceSources::class)->register('loop', static function (): array {
+        app(PlaceDirectory::class)->places();
+
+        return [];
+    });
+    Blink::flush();
+    $log = Log::spy();
+
+    expect(placeRows())->toBe($before);
+    $log->shouldHaveReceived('error')->once()->withArgs(static fn (string $message, array $context): bool => $context['source'] === 'loop' && $context['exception'] instanceof LogicException);
+});
+
+it("opens the map block at a building's supplied point, with the start chosen by either id", function (): void {
+    seedRoutes();
+    saveFacility('building-3', 'building', ['title' => 'New Building']);
+    supply([new SuppliedPlace('clinic-1', 'Eye Clinic', lat: 10.05, lng: -20.02, coterminousBuilding: 'building-3')]);
+    config()->set('aether-campus-wayfinding.map.style_url', 'https://example.org/style.json');
+
+    $html = renderCampusMap(['from' => 'clinic-1', 'start_building' => 'building-3']);
+
+    expect($html)->toContain('data-center-lat="10.05"')
+        ->and(preg_match('/<option value="building-3" selected/', $html))->toBe(1);
+});
+
+it("names a building's floor plans as the directory does, and the walkways check by its campus name", function (): void {
+    seedFloors();
+    saveFacility('building-1', 'building', ['title' => 'Central Building', 'entrances' => [['id' => 'main', 'label' => 'Main door', 'is_main' => true, 'step_free' => 'no', 'map' => ['lat' => 10.0501, 'lng' => -20.0201]]]]);
+    supply([new SuppliedPlace('clinic-1', 'Emergency Department', coterminousBuilding: 'building-1')]);
+
+    expect(renderFloorPlans(['building' => 'building-1']))->toContain('Emergency Department floor plans')
+        ->and(app(EntranceRecords::class)->all()[0]['building'])->toBe('Central Building');
+});
+
+it('lists a place whose identifier is a number or an entry of another collection', function (): void {
+    seedCampus();
+    $collection = Collection::make('clinics');
+    $collection->save();
+
+    $entry = new Entry;
+    $entry->collection('clinics');
+    $entry->id('clinic-entry');
+    $entry->slug('clinic-entry');
+    $entry->data(['title' => 'Entry title']);
+    $entry->save();
+    supply([new SuppliedPlace('123', 'Numbered'), new SuppliedPlace('clinic-entry', 'Heart Clinic')]);
+
+    expect(placeRows())->toHaveKeys(['123', 'clinic-entry'])
+        ->and(app(PlaceDirectory::class)->find('123')['place']->title ?? null)->toBe('Numbered')
+        ->and(app(PlaceDirectory::class)->find('clinic-entry')['place']->title ?? null)->toBe('Heart Clinic');
+});
+
+it('links a supplied place to its web page alone when the directory pages are off', function (): void {
+    supply([new SuppliedPlace('clinic-1', 'Heart Clinic', '/clinics/heart')]);
+    app('router')->setRoutes(new RouteCollection);
+
+    expect(substr_count(renderDirectoryTag(), 'href="/clinics/heart"'))->toBe(1);
+});
+
+it('gives each site its own supplied places, and finds a building named by its entry in another site', function (): void {
+    Site::setSites([
+        'default' => ['name' => 'English', 'url' => '/', 'locale' => 'en_US'],
+        'fr' => ['name' => 'French', 'url' => '/fr/', 'locale' => 'fr_FR'],
+    ]);
+    seedCampus();
+    /** @var StatamicCollection $campus */
+    $campus = Collection::findByHandle('points_of_interest');
+    $campus->sites(['default', 'fr']);
+    $campus->save();
+    localizeFr('building-1');
+    app(PlaceSources::class)->register('clinics', static function (): array {
+        $site = Site::current();
+        $handle = $site instanceof SiteObject && $site->handle() === 'fr' ? 'fr' : 'default';
+
+        return [new SuppliedPlace('clinic', "Emergency {$handle}", coterminousBuilding: 'building-1'), new SuppliedPlace("only-{$handle}", 'Heart Clinic')];
+    });
+    Blink::flush();
+    $titles = static fn (): array => array_map(static fn (Place $place): string => $place->title, array_values(array_filter(app(PlaceDirectory::class)->places(), static fn (Place $place): bool => $place->supplied)));
+
+    // Read both sites in one request, as a queue or a rendered page could
+    $default = $titles();
+    Site::setCurrent('fr');
+
+    expect($default)->toBe(['Emergency default', 'Heart Clinic'])
+        ->and($titles())->toBe(['Emergency fr', 'Heart Clinic'])
+        ->and(app(PlaceDirectory::class)->find('only-fr'))->not->toBeNull()
+        ->and(app(PlaceDirectory::class)->find('only-default'))->toBeNull();
 });

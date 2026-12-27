@@ -84,7 +84,7 @@ final readonly class PlaceDirectory
      * blueprint handle, such as `building`, matches both.
      *
      * @param  list<string>  $categories  Category slugs to keep; empty keeps every place.
-     * @param  list<string>  $kinds  Kinds to keep, each a blueprint handle or `SUPPLIED`; empty keeps every kind.
+     * @param  list<string>  $kinds  Kinds to keep, each a blueprint handle or `SUPPLIED` for every supplied place, the buildings listed under one included; empty keeps every kind.
      * @return list<Place> The places, in list order.
      */
     public function places(array $categories = [], array $kinds = []): array
@@ -94,7 +94,7 @@ final readonly class PlaceDirectory
         foreach (Collection::find(self::COLLECTION) === null ? [] : Entries::whereCollection(self::COLLECTION) as $entry) {
             // Skip anything that is not a listed place, or not of the kinds asked for
             $listed = self::listed($entry);
-            if ($listed === null || ($kinds !== [] && ! in_array($listed[1], $kinds, true))) {
+            if ($listed === null || ($kinds !== [] && ! in_array($listed[1], $kinds, true) && (! in_array(self::SUPPLIED, $kinds, true) || ! $this->suppliedAs($listed[0], $listed[1]) instanceof SuppliedPlace))) {
                 continue;
             }
 
@@ -127,7 +127,7 @@ final readonly class PlaceDirectory
      * identifier of a supplied place that is a building finds the building.
      *
      * @param  string  $id  The place's id.
-     * @return array{place: Place, entry: ?Entry}|null The place and its entry, which a supplied place that is no building has none of, or null when no listed place has that id.
+     * @return array{place: Place, entry: ?Entry}|null The place and its entry, or null when no listed place has that id. A supplied place that is not listed as a building has the entry of the building it names, or none.
      */
     public function find(string $id): ?array
     {
@@ -137,7 +137,7 @@ final readonly class PlaceDirectory
             // Otherwise look for a supplied place, or the building it is
             $supplied = $this->supplied();
             if (isset($supplied['own'][$id])) {
-                return ['place' => $supplied['own'][$id], 'entry' => null];
+                return ['place' => $supplied['own'][$id], 'entry' => self::campus($supplied['aliases'][$id] ?? '')[0] ?? null];
             }
             $listed = self::campus($supplied['aliases'][$id] ?? '');
         }
@@ -166,9 +166,9 @@ final readonly class PlaceDirectory
     }
 
     /**
-     * The current site's supplied places, read once a request: those that are
-     * a campus building, by the building's id; those that are none, as the
-     * directory lists them; and the building each of the first kind is.
+     * The current site's supplied places, read once a request: those listed as
+     * a campus building, by the building's id; the others, as the directory
+     * lists them; and the building each place that names a listed one names.
      *
      * @return array{buildings: array<string, SuppliedPlace>, own: array<string, Place>, aliases: array<string, string>} The places.
      */
@@ -182,29 +182,27 @@ final readonly class PlaceDirectory
             $buildings = [];
             $own = [];
             $aliases = [];
-            foreach ($this->sources->read() as $id => $place) {
+            foreach ($this->sources->read(static fn (string $id): bool => self::campus($id) !== null) as $id => $place) {
+                // Find the listed building the place says it is; an identifier of digits alone is a number as a key
                 $id = (string) $id;
+                $building = self::campus($place->coterminousBuilding === null ? '' : self::onThisSite($place->coterminousBuilding));
+                $key = $building !== null && $building[1] === self::BUILDING ? self::text($building[0]->id()) : null;
+                if ($key !== null) {
+                    $aliases[$id] = $key;
+                }
 
-                // A campus place keeps its id
-                if (self::campus($id) !== null) {
-                    Log::warning('Campus wayfinding: a supplied place is not listed.', ['place' => $id, 'reason' => 'a campus place has its identifier']);
+                // The first place that names a building is that building
+                if ($key !== null && ! isset($buildings[$key])) {
+                    $buildings[$key] = $place;
 
                     continue;
                 }
-
-                // The first place that names a listed building is that building
-                $building = self::campus($place->building === null ? '' : self::onThisSite($place->building));
-                $building = $building !== null && $building[1] === self::BUILDING ? $building[0] : null;
-                $key = $building instanceof Entry ? self::text($building->id()) : null;
-                if ($key !== null && ! isset($buildings[$key])) {
-                    $buildings[$key] = $place;
-                    $aliases[$id] = $key;
-
-                    continue;
+                if ($key !== null) {
+                    Log::warning('Campus wayfinding: two supplied places name one building, so only the first is listed as it.', ['building' => $key, 'listed' => $buildings[$key]->id, 'place' => $id]);
                 }
 
                 // Any other is a place of its own, at its own point or that of the building it names
-                $point = self::suppliedPoint($place) ?? ($building instanceof Entry ? self::point($building->value('map')) : null);
+                $point = self::suppliedPoint($place) ?? ($key === null ? null : $this->buildingPoint($key, $buildings[$key]));
                 $own[$id] = new Place(
                     id: $id,
                     title: trim($place->title),
@@ -240,7 +238,7 @@ final readonly class PlaceDirectory
 
     /**
      * A supplied web address, when a link may open it: an `http` or `https`
-     * address, or a path on this site.
+     * address, or a path on this site, which `//` and `/\\` do not start.
      *
      * @param  ?string  $url  The address.
      */
@@ -248,24 +246,42 @@ final readonly class PlaceDirectory
     {
         $url = trim((string) $url);
 
-        return preg_match('#^(?:https?://|/)#i', $url) === 1 ? $url : null;
+        return mb_check_encoding($url, 'UTF-8') && preg_match('#^(?:https?://[^/\\\\\s]|/(?![/\\\\]))#i', $url) === 1 ? $url : null;
     }
 
     /**
-     * The coordinate of a building's main entrance, for where the map opens.
+     * The coordinate of a building's main entrance, for where the map opens, or
+     * the point another package supplies for a building that has none.
      *
      * @param  ?string  $id  The building's entry id.
+     * @param  ?SuppliedPlace  $as  The supplied place the building is listed under, when the caller has it.
      * @return array{lat: float, lng: float}|null The point, or null when there is no building or it has no point.
      */
-    public function buildingPoint(?string $id): ?array
+    public function buildingPoint(?string $id, ?SuppliedPlace $as = null): ?array
     {
         // Load the building, if one is named
         $building = $id === null || $id === '' ? null : Entries::find(self::onThisSite($id));
         if (! $building instanceof Entry) {
             return null;
         }
+        $point = self::point($building->value('map'));
+        if ($point !== null) {
+            return $point;
+        }
+        $as ??= $this->supplied()['buildings'][self::text($building->id()) ?? ''] ?? null;
 
-        return self::point($building->value('map'));
+        return $as instanceof SuppliedPlace ? self::suppliedPoint($as) : null;
+    }
+
+    /**
+     * The supplied place a campus entry is listed under, if any.
+     *
+     * @param  Entry  $entry  The entry.
+     * @param  string  $kind  Its blueprint handle.
+     */
+    private function suppliedAs(Entry $entry, string $kind): ?SuppliedPlace
+    {
+        return $kind === self::BUILDING ? ($this->supplied()['buildings'][self::text($entry->id()) ?? ''] ?? null) : null;
     }
 
     /**
@@ -401,7 +417,7 @@ final readonly class PlaceDirectory
         $title = self::text($entry->value('title')) ?? $id;
 
         // A building another package supplies too goes by the supplied name, and is still found by its own
-        $supplied = $kind === self::BUILDING ? ($this->supplied()['buildings'][$id] ?? null) : null;
+        $supplied = $this->suppliedAs($entry, $kind);
         $name = $supplied instanceof SuppliedPlace ? trim($supplied->title) : $title;
 
         // Read the main entrance point the facility stores, or the supplied one when it stores none

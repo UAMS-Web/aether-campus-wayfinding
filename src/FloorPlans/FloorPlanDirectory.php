@@ -108,7 +108,7 @@ final readonly class FloorPlanDirectory
 
         return new BuildingFloors(
             id: $id,
-            title: self::text($entry->value('title')) ?? $id,
+            title: $this->places->find($id)['place']->title ?? self::text($entry->value('title')) ?? $id,
             slug: self::text($entry->slug()) ?? $id,
             floors: $floors,
             current: $current,

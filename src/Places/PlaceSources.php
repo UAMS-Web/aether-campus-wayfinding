@@ -6,6 +6,7 @@ namespace UAMSWeb\Aether\CampusWayfinding\Places;
 
 use Closure;
 use Illuminate\Support\Facades\Log;
+use LogicException;
 use Throwable;
 use UnexpectedValueException;
 
@@ -21,8 +22,8 @@ use UnexpectedValueException;
  *     });
  *
  * A source is called when the directory is read, at most once a request for
- * each site, and gives the places of `Site::current()`. It must not read the
- * place directory itself, which would call it again.
+ * each site, and gives the places of `Site::current()`. A source that reads the
+ * place directory itself fails, since that would call it again.
  */
 final class PlaceSources
 {
@@ -30,6 +31,11 @@ final class PlaceSources
      * @var array<string, Closure(): iterable<mixed>>
      */
     private array $sources = [];
+
+    /**
+     * Whether the sources are being read.
+     */
+    private bool $reading = false;
 
     /**
      * Register a source of places. A second source of one name replaces the first.
@@ -49,26 +55,39 @@ final class PlaceSources
      * A source that fails gives none, and a place that cannot be listed is
      * left out; both are logged with the source's name.
      *
+     * @param  Closure(string): bool  $taken  Whether a campus place has an identifier.
      * @return array<string, SuppliedPlace> The places by identifier.
+     *
+     * @throws LogicException When a source reads the places it is asked for.
      */
-    public function read(): array
+    public function read(Closure $taken): array
     {
+        // Stop a source that reads the directory, which would call it without end
+        if ($this->reading) {
+            throw new LogicException('A source of places cannot read the place directory.');
+        }
+
         $places = [];
         foreach ($this->sources as $name => $source) {
             // Read the whole source first, so one that fails partway gives nothing
+            $this->reading = true;
             try {
                 $given = self::all($source());
             } catch (Throwable $throwable) {
                 Log::error('Campus wayfinding: a source of places failed, so its places are not listed.', ['source' => $name, 'exception' => $throwable]);
 
                 continue;
+            } finally {
+                $this->reading = false;
             }
 
             foreach ($given as $place) {
-                // Leave out a place with no name, no usable identifier, or one already taken
+                // Leave out a place with no readable name, no usable identifier, or one already taken
                 $fault = match (true) {
-                    preg_match('/^[A-Za-z0-9._:-]+$/D', $place->id) !== 1 => 'its identifier is empty or holds a character an address cannot',
+                    preg_match('/^(?=.*[^.])[A-Za-z0-9._:-]+$/D', $place->id) !== 1 => 'its identifier cannot be part of an address',
                     trim($place->title) === '' => 'it has no name',
+                    ! mb_check_encoding($place->title, 'UTF-8') => 'its name is not valid UTF-8',
+                    $taken($place->id) => 'a campus place has its identifier',
                     isset($places[$place->id]) => 'another place has its identifier',
                     default => null,
                 };

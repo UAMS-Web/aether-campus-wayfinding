@@ -57,7 +57,7 @@ The README's [Route endpoint](https://github.com/UAMS-Web/aether-campus-wayfindi
 | Class | What another package does with it |
 | --- | --- |
 | `UAMSWeb\Aether\CampusWayfinding\Places\PlaceSources` | Registers a named source of places with `register(string $name, Closure $source)`. The closure gives the current site's `SuppliedPlace` objects. |
-| `UAMSWeb\Aether\CampusWayfinding\Places\SuppliedPlace` | Describes one place: `id`, `title`, and optionally `url`, `lat` and `lng`, and `building`, the entry id of the campus building that is the same place. |
+| `UAMSWeb\Aether\CampusWayfinding\Places\SuppliedPlace` | Describes one place: `id`, `title`, and optionally `url`, `lat` and `lng`, and `coterminousBuilding`, the entry id of the campus building that is the same place. |
 
 [Add places from another package](Task-guide.md#add-places-from-another-package) has the steps.
 

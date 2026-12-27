@@ -109,14 +109,14 @@ final class CampusDirectory extends Tags
      * interest is in, with how each is reached.
      *
      * @param  Place  $place  The place.
-     * @param  ?Entry  $entry  Its entry, which a supplied place has none of.
+     * @param  ?Entry  $entry  Its entry: for a supplied place the building it is, if any.
      * @param  ?Entry  $building  The building a point of interest is in, if any.
      * @return list<array{label: string, arrival: ?string}> The entrances.
      */
     private function stepFreeEntrances(Place $place, ?Entry $entry, ?Entry $building): array
     {
         // A building's own entrances, or those of the building a point of interest is in
-        $source = $place->kind === 'building' ? $entry : $building;
+        $source = in_array($place->kind, ['building', PlaceDirectory::SUPPLIED], true) ? $entry : $building;
         if (! $source instanceof Entry) {
             return [];
         }

@@ -14,7 +14,6 @@ use Statamic\Query\OrderedQueryBuilder;
 use Statamic\Query\StatusQueryBuilder;
 use Statamic\Sites\Site as SiteObject;
 use Statamic\Tags\Tags;
-use UAMSWeb\Aether\CampusWayfinding\Places\Place;
 use UAMSWeb\Aether\CampusWayfinding\Places\PlaceDirectory;
 
 /**
@@ -59,10 +58,7 @@ final class CampusMap extends Tags
     {
         // Read the places and the map's starting point: the block lists the points of interest and the places other packages supply; the directory also holds the facilities
         $directory = app(PlaceDirectory::class);
-        $places = array_values(array_filter(
-            $directory->places(self::slugs($this->params->get('categories'))),
-            static fn (Place $place): bool => $place->kind === PlaceDirectory::BLUEPRINT || $place->supplied,
-        ));
+        $places = $directory->places(self::slugs($this->params->get('categories')), [PlaceDirectory::BLUEPRINT, PlaceDirectory::SUPPLIED]);
         $center = $directory->buildingPoint(self::id($this->params->get('start_building')));
 
         // Read the map style; without one the block is the list alone
@@ -77,6 +73,10 @@ final class CampusMap extends Tags
         $routeUrl = self::routeUrl();
         $loads = $style !== null || $routeUrl !== null;
 
+        // Choose the route's start by the id it is listed under, which a building another package supplies keeps
+        $from = self::text($this->params->get('from'));
+        $from = $from === null || $routeUrl === null ? $from : ($directory->find($from)['place']->id ?? $from);
+
         return view()->file(self::view(), [
             'id' => 'campus-map-'.(++self::$rendered),
             'heading' => $heading,
@@ -86,7 +86,7 @@ final class CampusMap extends Tags
             'defaultView' => $view,
             'routeUrl' => $routeUrl,
             'routePlaces' => $routeUrl === null ? [] : $directory->places(),
-            'from' => self::text($this->params->get('from')),
+            'from' => $from,
             'directoryUrl' => self::text(config('aether-campus-wayfinding.routing.directory_url')),
             'script' => $loads ? self::asset('campus-map.js') : null,
             'stylesheet' => $loads ? self::asset('campus-map.css') : null,

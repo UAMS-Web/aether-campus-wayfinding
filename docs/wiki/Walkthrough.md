@@ -34,7 +34,7 @@ Open `/campus/directory` on the site. It lists every published place A to Z, wit
 
 ## 5. Place the Campus Map block
 
-Edit a page in the Control Panel and add the **Campus Map** block from the page builder's Interactive group. Save and open the page: it lists every published point of interest, each with its category, floor and short description.
+Edit a page in the Control Panel and add the **Campus Map** block from the page builder's Interactive group. Save and open the page: it lists every published point of interest, and any places another package supplies, each with its category, floor and short description.
 
 **Note:** the block shows a map only once the site names a map style ([Build the map's tiles](Task-guide.md#build-the-maps-tiles)), and a walking route form only once the site has walkways ([Turn on walking routes](Task-guide.md#turn-on-walking-routes)). Until then the list is the whole block.
 

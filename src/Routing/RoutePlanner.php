@@ -230,8 +230,8 @@ final readonly class RoutePlanner
         }
         $place = $found['place'];
 
-        // Use a building's entrance, when it has one with a point
-        $building = $place->kind === self::BUILDING ? $found['entry'] : null;
+        // Use a building's entrance, when it has one with a point; a supplied place's entry is the building it is
+        $building = in_array($place->kind, [self::BUILDING, PlaceDirectory::SUPPLIED], true) ? $found['entry'] : null;
         if ($building instanceof Entry) {
             $entrance = $this->entrance($building, $place->title, $role, $stepFree);
             if ($entrance !== null) {
