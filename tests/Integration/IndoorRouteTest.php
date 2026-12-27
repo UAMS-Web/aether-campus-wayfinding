@@ -170,16 +170,12 @@ it('says when the floor of a room is not mapped, though the building is drawn', 
     expect($response->json('route.notes'))->toBe(['The floor Blood draw lab is on is not mapped yet, so the route does not go to that floor.']);
 });
 
-/**
- * @param  list<list<array{0: float, 1: float}>>  $others  The other corridors of Level 1.
- * @param  string  $turn  The step at the corner, as a pattern.
- */
-it('gives turns and no compass heading indoors, and a heading outdoors', function (array $others, string $turn): void {
+it('gives turns and no compass heading indoors, and a heading outdoors', function (bool $junction, string $turn): void {
     // A corridor with a right angle, and what else meets it there
     seedIndoorRoutes(walkways: [
         ...array_slice(indoorWalkways(), 0, 2),
         walkway([[10.0505, -20.021], [10.0505, -20.02], [10.0508, -20.02]], ['level' => 1]),
-        ...array_map(static fn (array $points): array => walkway($points, ['level' => 1]), $others),
+        ...($junction ? [walkway([[10.0505, -20.02], [10.0505, -20.019]], ['level' => 1])] : []),
         ...array_slice(indoorWalkways(), 3, 2),
     ]);
 
@@ -191,8 +187,8 @@ it('gives turns and no compass heading indoors, and a heading outdoors', functio
         ->and(preg_grep($compass, array_slice($said, $door + 1, -1)))->toBe([])
         ->and(preg_grep($turn, $said))->toHaveCount(1);
 })->with([
-    'a turn at a junction' => [[[[10.0505, -20.02], [10.0505, -20.019]]], '/^Turn left for \d+ m\./'],
-    'a bend' => [[], '/^Follow the corridor as it bends left for \d+ m\./'],
+    'a turn at a junction' => [true, '/^Turn left for \d+ m\./'],
+    'a bend' => [false, '/^Follow the corridor as it bends left for \d+ m\./'],
 ]);
 
 it('names a place passed on the same floor, and none from another', function (): void {
@@ -316,9 +312,9 @@ it('limits the routes one address can have the floor plans plan', function (): v
     expect($refused)->toContain('Too many route requests.')
         ->not->toContain('floor-plans__route-line');
 
-    // Another address has a limit of its own
+    // Another address has a limit of its own; it asks for a route of its own, since a test keeps the answers of its earlier requests
     $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.7']);
-    $this->get('/campus/buildings/building-1?route_from=poi-lab&route_to=poi-pharmacy')->assertOk()->assertSee('floor-plans__route-line', false);
+    $this->get('/campus/buildings/building-1?route_from=poi-clinic&route_to=poi-lab')->assertOk()->assertSee('floor-plans__route-line', false);
 });
 
 it('gives no floor plans address to a route that stays outside', function (): void {

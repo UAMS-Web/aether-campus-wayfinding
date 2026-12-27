@@ -17,13 +17,8 @@ jobs:
       - run: npm install -g npm@^11.10.0
       - run: npm ci
       - run: npm run build
-      - run: git status --porcelain -- resources/dist
-      - uses: actions/upload-artifact@v7
-        with:
-          name: dist
-          path: resources/dist
-          include-hidden-files: true
-          if-no-files-found: error
+      - name: The committed files match a fresh build
+        run: test -z "$(git status --porcelain -- resources/dist)"
       - run: composer stan
         if: always()
       - run: composer test:refactor

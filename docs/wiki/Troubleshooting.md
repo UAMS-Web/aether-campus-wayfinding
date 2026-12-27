@@ -87,13 +87,13 @@ Problems fixed in a release stay here, with the release that fixed them, instead
 
 Choosing a `.geojson` file in a Floor Plan entry failed with Statamic's general upload error, because Statamic did not know the extension. Before the fix, add `geojson` to `additional_uploadable_extensions` in the site's `config/statamic/assets.php`.
 
-**Fixed in v0.5.1:** the add-on allows the extension.
+**Fixed in v0.5.0:** the add-on allows the extension.
 
 ### A printed QR code stops working after its entry is duplicated
 
 A copy made with **Duplicate** kept the code of the original, so the printed code could open the copy instead. A copied beacon kept its identifier in the same way.
 
-**Fixed in v0.5.1:** a copied start point gets a code of its own, and a copied beacon has no identifier until you give it one. A copy made earlier still shares its code: delete the copy and create a new entry.
+**Fixed in v0.5.0:** a copied start point gets a code of its own, and a copied beacon has no identifier until you give it one. A copy made earlier still shares its code: delete the copy and create a new entry.
 
 ### Every page fails after `php artisan route:cache`
 

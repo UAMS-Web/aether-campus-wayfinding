@@ -10,6 +10,7 @@ use BaconQrCode\Writer;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Validator;
 use Statamic\Facades\Entry;
+use Statamic\Fields\Fields;
 use Statamic\Fields\Validator as FieldsValidator;
 use Statamic\Testing\Concerns\PreventsSavingStacheItemsToDisk;
 use UAMSWeb\Aether\CampusWayfinding\Actions\DownloadAnchorQrCode;
@@ -28,6 +29,7 @@ it('is offered on one anchor with a code, and nowhere else', function (): void {
     $action = new DownloadAnchorQrCode;
     $codeless = anchorEntry('anchor-clinic');
     $codeless->set('code', null);
+
     $elsewhere = anchorEntry('poi-clinic');
     $elsewhere->set('code', 'k7m2p9qx');
 
@@ -103,12 +105,13 @@ it('draws the SVG from the same code matrix as the decoded PNG', function (): vo
 it('refuses a width outside the limits, as the Control Panel checks it', function (?int $size, bool $accepted): void {
     // The rules Statamic's action controller applies to the values sent
     $fields = (new DownloadAnchorQrCode)->fields();
-    $validator = $fields->validator();
-    if (! $validator instanceof FieldsValidator) {
-        throw new LogicException('Statamic made a validator of another class.');
+    $validator = $fields instanceof Fields ? $fields->validator() : null;
+    $rules = $validator instanceof FieldsValidator ? $validator->rules() : null;
+    if (! is_array($rules)) {
+        throw new LogicException('The action gave no rules for its fields.');
     }
 
-    expect(Validator::make(['format' => 'svg', 'size' => $size], $validator->rules())->passes())->toBe($accepted);
+    expect(Validator::make(['format' => 'svg', 'size' => $size], $rules)->passes())->toBe($accepted);
 })->with([
     'under the smallest' => [127, false],
     'the smallest' => [128, true],

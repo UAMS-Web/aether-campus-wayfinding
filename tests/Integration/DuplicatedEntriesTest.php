@@ -21,14 +21,15 @@ uses(PreventsSavingStacheItemsToDisk::class);
 /**
  * Duplicate an entry as the Control Panel does.
  *
+ * @param  string  $collection  The collection's handle.
  * @param  string  $id  The entry's id.
  * @return StatamicEntry The copy.
  */
-function duplicateOf(string $id): StatamicEntry
+function duplicateOf(string $collection, string $id): StatamicEntry
 {
     (new DuplicateEntry)->run(collect([anchorEntry($id)]), []);
 
-    foreach (Entry::whereCollection(anchorEntry($id)->collectionHandle()) as $entry) {
+    foreach (Entry::whereCollection($collection) as $entry) {
         if ($entry instanceof StatamicEntry && $entry->get('duplicated_from') === $id) {
             return $entry;
         }
@@ -40,7 +41,7 @@ function duplicateOf(string $id): StatamicEntry
 it('gives a duplicated start point a code of its own, and leaves the printed one alone', function (): void {
     seedAnchors();
 
-    $copy = duplicateOf('anchor-clinic');
+    $copy = duplicateOf('campus_anchors', 'anchor-clinic');
     $code = $copy->get('code');
 
     // The rest of the entry is copied, so the copy is the one Statamic made
@@ -54,7 +55,7 @@ it('gives a duplicated beacon no identifier, so publishing it lists nothing twic
     seedBeacons();
     $before = $this->getJson('/!/aether-campus-wayfinding/beacons')->assertOk()->json('beacons');
 
-    $copy = duplicateOf('beacon-pharmacy');
+    $copy = duplicateOf('campus_beacons', 'beacon-pharmacy');
     $copy->published(true);
     $copy->save();
 
