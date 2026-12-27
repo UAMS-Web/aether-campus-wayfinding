@@ -45,7 +45,7 @@ final class GeoJsonPlan implements ValidationRule
 
                 return;
             }
-            if (strtolower((string) $asset->extension()) !== 'geojson') {
+            if (strtolower((string) $asset->extension()) !== FloorPlanContainer::EXTENSION) {
                 $fail('The floor plan must be a .geojson file.');
 
                 return;

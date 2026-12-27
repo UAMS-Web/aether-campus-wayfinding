@@ -36,7 +36,7 @@ tabs:
               type: integer
               default: 0
               display: Order
-              instructions: 'Where this floor comes in the floor switcher: lower numbers first, such as -1 for a basement, 1 for the ground floor and 2 for the floor above it.'
+              instructions: 'Where this floor comes in the floor switcher: lower numbers first, such as -1 for a basement, 1 for the ground floor and 2 for the floor above it. Walking routes inside the building use the same number as the level of the floor, so give each floor its own.'
               localizable: false
           -
             handle: description
