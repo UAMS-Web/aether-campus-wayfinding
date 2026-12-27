@@ -30,7 +30,7 @@ The map's, the route form's and the floor switcher's script and stylesheet are c
 
 ## 4. Open the place directory
 
-Open `/campus/directory` on the site. It lists every published place A to Z, with a search box, which also finds a place by its search keywords or a facility's alternate names, and a category filter, and each place links to its own page.
+Open `/campus/directory` on the site. It lists every published place A to Z, with a search box and a category filter, and each place links to its own page. The search also finds a place by its search keywords and, since v0.5.0, a facility by its alternate names.
 
 ## 5. Place the Campus Map block
 
