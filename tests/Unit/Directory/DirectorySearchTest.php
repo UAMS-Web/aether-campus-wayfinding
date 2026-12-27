@@ -93,9 +93,11 @@ it('offers each category once, by title, leaving out places with none', function
         searchPlace('C', 'food'),
         searchPlace('D'),
         new Place('e', 'E', null, null, null, null, null, categorySlug: 'untitled'),
+        // Last by its slug, first by its title
+        new Place('f', 'F', null, 'Aardvark house', null, null, null, categorySlug: 'zoo'),
     ];
 
-    expect(DirectorySearch::categories($places))->toBe(['food' => 'Food', 'services' => 'Services', 'untitled' => 'untitled']);
+    expect(DirectorySearch::categories($places))->toBe(['zoo' => 'Aardvark house', 'food' => 'Food', 'services' => 'Services', 'untitled' => 'untitled']);
 });
 
 it('reads the search from a request query, trimmed and cut to length', function (mixed $text, mixed $category, string $readText, string $readCategory, bool $active): void {

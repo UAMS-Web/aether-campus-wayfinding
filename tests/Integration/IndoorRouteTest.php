@@ -80,7 +80,8 @@ it('leaves a building from a room, by the same door', function (): void {
 
     $said = instructions(requestRoute($this, ['from' => 'poi-lab', 'to' => 'poi-pharmacy'])->assertOk());
 
-    expect(array_search('Take the stairs to Level 1.', $said, true))->toBeLessThan((int) array_search('Go through North door.', $said, true));
+    expect($said)->toContain('Take the stairs to Level 1.', 'Go through North door.')
+        ->and(array_search('Take the stairs to Level 1.', $said, true))->toBeLessThan((int) array_search('Go through North door.', $said, true));
 });
 
 it('starts a route from a QR anchor on the floor of its place', function (): void {
@@ -169,16 +170,30 @@ it('says when the floor of a room is not mapped, though the building is drawn', 
     expect($response->json('route.notes'))->toBe(['The floor Blood draw lab is on is not mapped yet, so the route does not go to that floor.']);
 });
 
-it('gives turns and no compass heading indoors, and a heading outdoors', function (): void {
-    seedIndoorRoutes();
+/**
+ * @param  list<list<array{0: float, 1: float}>>  $others  The other corridors of Level 1.
+ * @param  string  $turn  The step at the corner, as a pattern.
+ */
+it('gives turns and no compass heading indoors, and a heading outdoors', function (array $others, string $turn): void {
+    // A corridor with a right angle, and what else meets it there
+    seedIndoorRoutes(walkways: [
+        ...array_slice(indoorWalkways(), 0, 2),
+        walkway([[10.0505, -20.021], [10.0505, -20.02], [10.0508, -20.02]], ['level' => 1]),
+        ...array_map(static fn (array $points): array => walkway($points, ['level' => 1]), $others),
+        ...array_slice(indoorWalkways(), 3, 2),
+    ]);
 
     $said = instructions(requestRoute($this, ['from' => 'poi-pharmacy', 'to' => 'poi-lab'])->assertOk());
     $door = (int) array_search('Go through North door.', $said, true);
     $compass = '/\b(north|south|east|west)(-east|-west)?\b/';
 
     expect(preg_grep($compass, array_slice($said, 0, $door)))->not->toBe([])
-        ->and(preg_grep($compass, array_slice($said, $door + 1, -1)))->toBe([]);
-});
+        ->and(preg_grep($compass, array_slice($said, $door + 1, -1)))->toBe([])
+        ->and(preg_grep($turn, $said))->toHaveCount(1);
+})->with([
+    'a turn at a junction' => [[[[10.0505, -20.02], [10.0505, -20.019]]], '/^Turn left for \d+ m\./'],
+    'a bend' => [[], '/^Follow the corridor as it bends left for \d+ m\./'],
+]);
 
 it('names a place passed on the same floor, and none from another', function (): void {
     seedIndoorRoutes();
@@ -277,7 +292,9 @@ it('opens on the floor a route starts from, and keeps a floor asked for', functi
 
     expect($first)->toContain('<title>Level 2, Central Building floor plans</title>', 'Take the elevator to Level 1.')
         ->toContain('route_to=poi-pharmacy&amp;route_step_free=1"')
-        ->and($asked)->toContain('<title>Basement, Central Building floor plans</title>');
+        ->and($asked)->toContain('<title>Basement, Central Building floor plans</title>')
+        ->and(floorSection($asked, 'basement'))->not->toBe('')->not->toMatch('/data-floor="basement"\s*hidden/')
+        ->and(floorSection($asked, 'level-2'))->toMatch('/data-floor="level-2"\s*hidden/');
 });
 
 it('says on the floor plans why there is no route, and draws none', function (): void {
@@ -298,12 +315,17 @@ it('limits the routes one address can have the floor plans plan', function (): v
 
     expect($refused)->toContain('Too many route requests.')
         ->not->toContain('floor-plans__route-line');
+
+    // Another address has a limit of its own
+    $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.7']);
+    $this->get('/campus/buildings/building-1?route_from=poi-lab&route_to=poi-pharmacy')->assertOk()->assertSee('floor-plans__route-line', false);
 });
 
 it('gives no floor plans address to a route that stays outside', function (): void {
     seedIndoorRoutes();
 
-    expect(requestRoute($this, ['from' => 'poi-pharmacy', 'to' => 'poi-cafe'])->json('route.floor_plans_url'))->toBeNull();
+    // The desk is in the building and has no point of its own, so its route ends at the building's
+    expect(requestRoute($this, ['from' => 'poi-pharmacy', 'to' => 'poi-desk'])->assertOk()->json('route.floor_plans_url'))->toBeNull();
 });
 
 it('links to the destination building from the plans of the one a route starts in', function (): void {
@@ -334,7 +356,8 @@ it('opens a building without drawings on the floor of its own end of the route',
         connector([10.0512, -20.02], ['kind' => 'stairs', 'levels' => [1, 2]]),
         walkway([[10.0512, -20.02], [10.0513, -20.02]], ['level' => 1]),
     ]);
-    // Old Building, whose floors have no plan drawing, reached from Central's Level 2
+    // Old Building, whose floors have no plan drawing, reached from Central's Level 2; its first floor is not the route's
+    saveFloorPlan('floor-old-b', ['title' => 'Basement', 'building' => ['building-2'], 'order' => -1, 'description' => 'Storage.']);
     saveFloorPlan('floor-old-2', ['title' => 'Level 2', 'building' => ['building-2'], 'order' => 2, 'description' => 'Upstairs.']);
     saveFacility('poi-annex', 'point_of_interest', ['title' => 'Records office', 'building' => ['building-2'], 'floor_label' => 'Level 1', 'map' => ['lat' => 10.0513, 'lng' => -20.02]]);
 

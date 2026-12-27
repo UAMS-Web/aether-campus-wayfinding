@@ -39,13 +39,14 @@ it('gives each block on a page its own ids', function (): void {
 
 it('renders through the page builder view with the block fields', function (): void {
     seedCampus();
+    config(['aether-campus-wayfinding.map.style_url' => 'https://tiles.example.test/style.json']);
 
     // Render the block's page builder partial with its fields in scope
-    $block = ['block_heading' => 'Where to eat', 'categories' => ['food'], 'start_building' => null, 'default_view' => 'list'];
+    $block = ['block_heading' => 'Where to eat', 'categories' => ['food'], 'start_building' => 'building-1', 'default_view' => 'list'];
     $html = (string) Antlers::parse('{{ partial:page_builder/uamsweb_block_campus_map }}', ['block' => $block] + $block, true);
 
-    // Expect the heading and the two food places
-    expect($html)->toContain('>Where to eat</h2>')
+    // Expect the heading, the two food places, and the map closed and centered on the building
+    expect($html)->toContain('>Where to eat</h2>', 'data-default-view="list"', 'data-center-lat="10.0501"')
         ->and(listedTitles($html))->toBe(['Cafe 2', 'Cafe 10']);
 });
 

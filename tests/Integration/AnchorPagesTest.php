@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Illuminate\Routing\Route;
+use Illuminate\Routing\RouteCollection;
 use Statamic\Fields\Blueprint;
 use Statamic\Testing\Concerns\PreventsSavingStacheItemsToDisk;
 use UAMSWeb\Aether\CampusWayfinding\Anchors\AnchorCodes;
@@ -101,8 +103,14 @@ it('puts nothing but the page address in a code, absolute', function (): void {
 
 it('serves no pages when the host turns them off', function (): void {
     config()->set('aether-campus-wayfinding.anchors.url', ' / ');
+    app('router')->setRoutes(new RouteCollection);
+    require __DIR__.'/../../routes/web.php';
+    $served = array_map(static fn (Route $route): string => $route->uri(), app('router')->getRoutes()->getRoutes());
 
-    expect(AnchorPage::prefix())->toBeNull();
+    expect(AnchorPage::prefix())->toBeNull()
+        ->and($served)->toContain('campus/directory')
+        ->not->toContain('{code}')
+        ->not->toContain('campus/at/{code}');
 });
 
 it("serves the QR code start point blueprint as the anchors collection's own", function (): void {
