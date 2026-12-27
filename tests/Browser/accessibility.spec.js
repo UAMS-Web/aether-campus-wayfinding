@@ -83,7 +83,7 @@ test.describe('the QR code start point page', () => {
 })
 
 // Every view, for the checks that do not depend on its state
-const VIEWS = ['/map.html', '/list.html', '/route-list.html', '/campus/directory/', '/campus/directory/poi-pharmacy/', '/campus/buildings/building-1/floors/level-1/', '/campus/at/k7m2p9qx/', '/campus/at/zzzzzzzz/']
+const VIEWS = ['/map.html', '/list.html', '/route-list.html', '/route-long.html', '/campus/directory/', '/directory-long.html', '/campus/directory/poi-pharmacy/', '/campus/buildings/building-1/floors/level-1/', '/campus/at/k7m2p9qx/', '/campus/at/zzzzzzzz/']
 
 test.describe('reflow and text spacing (1.4.10, 1.4.12)', () => {
     for (const view of ['/route.html', '/route-list.html']) {

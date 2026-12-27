@@ -7,7 +7,7 @@
 // vite.floor-plans.config.js into resources/dist/frontend, beside the campus map's build.
 
 import './floor-plans.css'
-import { announcement, floorAt, retitled, switchesInPlace } from './floor-plans/switcher.js'
+import { announcement, floorAt, floorOf, retitled, switchesInPlace, withFloor } from './floor-plans/switcher.js'
 
 /**
  * Make one view's switcher switch floors in place.
@@ -29,12 +29,15 @@ export function enhance(root) {
     const current = links.find((link) => link.getAttribute('aria-current') === 'page')
 
     /**
-     * Show one floor and hide the rest.
+     * Show one floor and hide the rest; a floor this view does not have changes nothing.
      *
      * @param {string} slug The floor's slug.
      * @param {boolean} announce Whether to say the change in the status region.
      */
     const show = (slug, announce) => {
+        if (!floors.some((floor) => floor.dataset.floor === slug)) {
+            return
+        }
         let label = null
         const before = links.find((link) => link.getAttribute('aria-current') === 'page')
         for (const floor of floors) {
@@ -74,7 +77,7 @@ export function enhance(root) {
             }
             event.preventDefault()
             if (link.getAttribute('aria-current') !== 'page') {
-                window.history.pushState({ floorPlans: link.dataset.floor }, '', link.href)
+                window.history.pushState(withFloor(window.history.state, root.id, link.dataset.floor), '', link.href)
             }
             show(link.dataset.floor, true)
         })
@@ -82,14 +85,15 @@ export function enhance(root) {
 
     // Remember the floor the page opened on, whatever its address, so the back button can return to it
     if (current) {
-        window.history.replaceState({ ...(window.history.state || {}), floorPlans: current.dataset.floor }, '')
+        window.history.replaceState(withFloor(window.history.state, root.id, current.dataset.floor), '')
     }
 
-    // Follow the back and forward buttons to the floor their entry recorded, or their address names
+    // Follow the back and forward buttons to the floor their entry recorded for this view, or their
+    // address names; a view that stays on its floor says nothing
     window.addEventListener('popstate', (event) => {
-        const recorded = event.state && typeof event.state.floorPlans === 'string' ? event.state.floorPlans : null
-        const floor = recorded ?? floorAt(addresses, window.location.href, window.location.href)
-        if (floor !== null) {
+        const floor = floorOf(event.state, root.id) ?? floorAt(addresses, window.location.href, window.location.href)
+        const shown = links.find((link) => link.getAttribute('aria-current') === 'page')
+        if (floor !== null && floor !== shown?.dataset.floor) {
             show(floor, true)
         }
     })
