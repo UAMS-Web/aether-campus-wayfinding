@@ -14,8 +14,8 @@ use UAMSWeb\Aether\CampusWayfinding\Routing\Route as PlannedRoute;
  * `/<prefix>/{building}/floors/{floor}`, where the prefix is
  * `aether-campus-wayfinding.floor_plans.url`.
  *
- * `routes/web.php` registers them with `Route::statamic()`, so they render in
- * the site's layout. Each renders `{{ campus_floor_plans }}` for the building
+ * `PageController` serves them with the data below, so they render in the
+ * site's layout. Each renders `{{ campus_floor_plans }}` for the building
  * and floor in its address. An unknown building is a 404; an unknown floor
  * shows the building's first floor and says so.
  */
