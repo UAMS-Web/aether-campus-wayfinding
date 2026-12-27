@@ -1,0 +1,48 @@
+name: Scratch proof of the repaired tests
+on:
+  push:
+    branches: [scratch-173-proof]
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - run: npm install -g npm@^11.10.0
+      - run: npm ci
+      - run: npm run build
+      - run: git status --porcelain -- resources/dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: resources/dist
+          include-hidden-files: true
+          if-no-files-found: error
+      - run: composer stan
+        if: always()
+      - run: composer test:refactor
+        if: always()
+      - run: composer test
+        if: always()
+      - run: npm run test:scripts
+        if: always()
+      - run: python3 scratch/break-169.py check && python3 scratch/break-173.py check
+        if: always()
+      - run: python3 scratch/break-169.py run php
+        if: always()
+      - run: python3 scratch/break-173.py run php
+        if: always()
+      - run: python3 scratch/break-173.py run js
+        if: always()
+      - run: npx playwright install --with-deps chromium
+        if: always()
+      - run: npm run test:browser
+        if: always()
+      - run: python3 scratch/break-173.py run web
+        if: always()
