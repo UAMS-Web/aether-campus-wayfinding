@@ -173,8 +173,9 @@ final readonly class PathGraph
      * Where a place joins the walkways, of the nodes near it: the nearest one,
      * and the other end of the stretch from it that the place stands beside, so
      * the way need not walk back to go on. A stretch with steps is joined at
-     * the nearest end only, so the way over them is always said, and a stretch
-     * the nearest node is no end of is not joined, as steps may lie between.
+     * the nearest end only, so the way over them is always said. The other end
+     * is left out when the straight way to it crosses steps, and a stretch the
+     * nearest node is no end of is not joined, as steps may lie between.
      *
      * @param  float  $lat  The place's latitude.
      * @param  float  $lng  The place's longitude.
@@ -199,11 +200,32 @@ final readonly class PathGraph
             $beside = Geo::beside($lat, $lng, $this->nodes[$nearest], $this->nodes[$edge['to']]);
             if ($beside !== null && $beside < $least) {
                 $least = $beside;
-                $joins = array_intersect_key($near, $edge['steps'] ? [$nearest => true] : [$nearest => true, $edge['to'] => true]);
+                $joins = array_intersect_key($near, $edge['steps'] || $this->crossesSteps($lat, $lng, $edge['to']) ? [$nearest => true] : [$nearest => true, $edge['to'] => true]);
             }
         }
 
         return $joins;
+    }
+
+    /**
+     * Whether the straight way from a place to a node crosses an outdoor
+     * stretch with steps. Meeting one at the node itself does not count.
+     *
+     * @param  float  $lat  The place's latitude.
+     * @param  float  $lng  The place's longitude.
+     * @param  string  $node  The node's key.
+     */
+    public function crossesSteps(float $lat, float $lng, string $node): bool
+    {
+        foreach ($this->edges as $from => $edges) {
+            foreach ($edges as $edge) {
+                if ($edge['steps'] && ! isset($this->nodes[$from]['level']) && Geo::crosses($this->nodes[$node], ['lat' => $lat, 'lng' => $lng], $this->nodes[$from], $this->nodes[$edge['to']])) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**

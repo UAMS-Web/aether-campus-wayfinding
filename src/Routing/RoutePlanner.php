@@ -580,9 +580,10 @@ final readonly class RoutePlanner
     }
 
     /**
-     * What a step-free route should say of an end outdoors that is nearer to a
-     * walkway point no step-free walkway leads from to the route: the straight
-     * way to the point it joins instead may cross the steps between the two.
+     * What a step-free route should say of an end outdoors whose straight way to
+     * the walkways may cross steps: it crosses a walkway with steps, closed ones
+     * too, or the end is nearer to a walkway point no step-free way leads from to
+     * the route, and steps may lie between the two.
      *
      * @param  PathGraph  $graph  The walkways.
      * @param  RouteEnd  $start  Where the route starts.
@@ -599,11 +600,12 @@ final readonly class RoutePlanner
         // Take what the route itself could reach: a building it may not go through joins nothing
         $indoors = $start->level !== null || $destination->level !== null;
         $part = $graph->parts([$nodes[0]], true, $indoors, $closed)[0] ?? [];
-        foreach ([$start, $destination] as $end) {
+        $all = $graph->withClosed() ?? $graph;
+        foreach ([[$start, $nodes[0]], [$destination, $nodes[count($nodes) - 1]]] as [$end, $joined]) {
             $near = $end->level === null ? $graph->near($end->lat, $end->lng, $within, false) : [];
             asort($near);
             $nearest = array_key_first($near);
-            if ($nearest !== null && ! isset($part[$nearest])) {
+            if ($nearest !== null && (! isset($part[$nearest]) || $all->crossesSteps($end->lat, $end->lng, $joined))) {
                 $notes[] = "The way between {$end->title} and the walkways may have steps.";
             }
         }

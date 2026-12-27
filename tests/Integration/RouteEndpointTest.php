@@ -218,6 +218,38 @@ it('takes the ramp from its foot when the place stands beside the stairs on thei
         ->toEqual([[19.999973, 10.000081], [20.0, 10.0], [20.00018, 10.00018], [20.0, 10.00018], [20.0, 10.00108]]);
 });
 
+it('says so when the straight way from a place to the walkways crosses stairs', function (bool $closed): void {
+    seedStairs();
+    saveFacility('poi-court', 'point_of_interest', ['title' => 'Court', 'map' => ['lat' => 10.0, 'lng' => 20.000913]]);
+    config()->set('aether-campus-wayfinding.routing.paths', writePathFile([
+        walkway([[9.999892, 20.000046], [10.000108, 20.000046]], ['name' => 'Stairs', 'steps' => true, 'closed' => $closed]),
+        walkway([[10.0, 20.000091], [10.000108, 20.000091], [10.000108, 20.000046]], ['name' => 'Terrace']),
+        walkway([[10.0, 20.000091], [10.0, 20.000913]], ['name' => 'Long Walk']),
+    ]));
+
+    $response = requestRoute($this, ['from' => 'poi-gate', 'to' => 'poi-court', 'step_free' => '1'])->assertOk();
+
+    expect($response->json('route.notes'))->toBe(['The way between Gate and the walkways may have steps.'])
+        ->and($response->json('route.summary'))->toEndWith(', on step-free walkways');
+})->with([
+    'open stairs' => [false],
+    'closed stairs' => [true],
+]);
+
+it('walks back to the nearer end of a stretch when stairs lie before the other', function (): void {
+    seedStairs();
+    saveFacility('poi-gate', 'point_of_interest', ['title' => 'Gate', 'map' => ['lat' => 10.000036, 'lng' => 20.000073]]);
+    saveFacility('poi-court', 'point_of_interest', ['title' => 'Court', 'map' => ['lat' => 10.0, 'lng' => 20.000913]]);
+    config()->set('aether-campus-wayfinding.routing.paths', writePathFile([
+        walkway([[10.0, 20.0], [10.0, 20.000182], [10.0, 20.000913]], ['name' => 'Long Walk']),
+        walkway([[10.000009, 20.000128], [10.00009, 20.000128]], ['name' => 'Stairs', 'steps' => true]),
+    ]));
+
+    $response = requestRoute($this, ['from' => 'poi-gate', 'to' => 'poi-court', 'step_free' => '1'])->assertOk();
+
+    expect($response->json('route.geometry.coordinates'))->toEqual([[20.000073, 10.000036], [20.0, 10.0], [20.000182, 10.0], [20.000913, 10.0]]);
+});
+
 it('takes the ramp from the foot of stairs, even beside the walkway at their top', function (): void {
     seedRoutes();
     saveFacility('poi-gate', 'point_of_interest', ['title' => 'Gate', 'map' => ['lat' => 10.0, 'lng' => 20.00015]]);
