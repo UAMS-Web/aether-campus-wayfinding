@@ -73,6 +73,17 @@ it('says plans are not available for a building with none, and lists its places'
         ->not->toContain('floor-plans.js');
 });
 
+it('does not promise a list of places for a building with no plans and no places', function (): void {
+    seedFloors();
+    saveFacility('building-9', 'building', ['title' => 'Boiler House', 'map' => ['lat' => 10.08, 'lng' => -20.05]]);
+
+    $html = $this->get('/campus/buildings/building-9')->assertOk()->getContent();
+
+    expect($html)->toContain('Floor plans are not available for this building.</p>')
+        ->toContain('No places are listed in this building.')
+        ->not->toContain('listed below');
+});
+
 it('renders every floor, linked to its own section, when the pages are turned off', function (): void {
     seedFloors();
     app('router')->setRoutes(new RouteCollection);
