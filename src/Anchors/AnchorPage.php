@@ -13,8 +13,8 @@ use UAMSWeb\Aether\CampusWayfinding\Http\SitePath;
  * The page a QR code start point opens, at `/<prefix>/{code}`, where the
  * prefix is `aether-campus-wayfinding.anchors.url`.
  *
- * `routes/web.php` registers it with `Route::statamic()`, so it renders in the
- * site's layout. A code in use shows where the person is, with the walking
+ * `PageController` serves it with the data below, so it renders in the site's
+ * layout. A code in use shows where the person is, with the walking
  * route's start set to that place; any other code shows a plain page that
  * says the code is not in use, with a link to the directory.
  */
