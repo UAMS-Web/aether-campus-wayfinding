@@ -1,0 +1,37 @@
+name: Scratch build of resources/dist
+on:
+  push:
+    branches: [scratch-156-build-2]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - run: npm install -g npm@^11.10.0
+      - run: npm ci
+      - run: npm run build
+      - name: The committed files match a fresh build
+        run: test -z "$(git status --porcelain -- resources/dist)"
+      - run: npm run test:scripts
+        if: always()
+      - run: npx playwright install --with-deps chromium
+        if: always()
+      - name: Browser tests with the new built files
+        if: always()
+        run: npm run test:browser
+      - name: Browser tests with the old built files (expected to fail)
+        if: always()
+        continue-on-error: true
+        run: |
+          rm -rf resources/dist
+          git checkout origin/main -- resources/dist
+          npm run test:browser
