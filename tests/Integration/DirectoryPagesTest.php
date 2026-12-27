@@ -49,6 +49,18 @@ it('searches by name or keyword, and filters by category, as plain GET requests'
     'words and a category' => ['q=10&category=food', ['Cafe 10'], '1 place found.'],
 ]);
 
+it('finds a facility by an enabled alternate name, after a place whose own name matches', function (): void {
+    seedDirectory();
+    saveFacility('garage', 'parking_facility', ['title' => 'Parking 3', 'alternate_name' => [
+        ['id' => 'a', 'type' => 'new_set', 'enabled' => true, 'text' => 'Deck 3'],
+        ['id' => 'b', 'type' => 'new_set', 'enabled' => false, 'text' => 'Old Ramp'],
+    ]]);
+    saveFacility('poi-deck', 'point_of_interest', ['title' => 'Sun Deck 3', 'category' => 'services']);
+
+    expect(directoryTitles((string) $this->get('/campus/directory?q=deck+3')->assertOk()->getContent()))->toBe(['Sun Deck 3', 'Parking 3'])
+        ->and(directoryTitles((string) $this->get('/campus/directory?q=ramp')->assertOk()->getContent()))->toBe([]);
+});
+
 it('keeps the search in the form, and offers each category', function (): void {
     seedDirectory();
 

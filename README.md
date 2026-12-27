@@ -34,7 +34,7 @@ php artisan vendor:publish --tag=aether-campus-wayfinding-config
 
 The add-on serves a searchable list of every place the directory holds at `/campus/directory`, A to Z, and a page for each place at `/campus/directory/{id}`. Both render in the site's layout, through `Route::statamic()`.
 
-- Search finds places whose name or search keywords hold every word typed, in any order, ignoring case and accents. The category filter offers each point of interest category and each kind of facility. Both are one plain GET form (`?q=…&category=…`), so they work without JavaScript, and a search's address can be shared.
+- Search finds places whose name, search keywords or, for a facility, alternate names hold every word typed, in any order, ignoring case and accents. A place whose own name holds every word is listed before one that needs another name or a keyword. The category filter offers each point of interest category and each kind of facility. Both are one plain GET form (`?q=…&category=…`), so they work without JavaScript, and a search's address can be shared.
 - With JavaScript, a search replaces the results in place, keeps the address in step for the back button, and announces the new count ("2 places found.") in a status region. A search that cannot be fetched loads the page as it would without JavaScript.
 - A place's page gives its description, category, building (linked to the building's own page), floor, address and parking where they apply, its accessibility notes, and each step-free entrance of its building with the entrance's arrival description. A place with no coordinate is listed and has a page, which says it is not yet on the campus map. A draft or unknown place is a 404.
 - `{{ campus_directory }}` renders the same list on any page. `categories` limits it to those category slugs (a list, or `|`-separated), `heading` sets its heading (default "Campus directory"), and `heading_level` (1 to 4, default 2) sets the level it starts at. `{{ campus_directory:place :id="…" }}` renders one place.
@@ -151,13 +151,14 @@ When the site has walkways (`routing.paths`, see the [route endpoint](#route-end
             "category": {"slug": "services", "title": "Patient services"},
             "floor": "Level 1",
             "lat": 10.051,
-            "lng": -20.021
+            "lng": -20.021,
+            "keywords": ["drugstore", "medicine"]
         }
     ]
 }
 ```
 
-`kind` is the entry's blueprint handle (`building`, `point_of_interest` and the other facility blueprints). `kind` is `supplied` for a [place from another package](#places-from-another-package) that is no campus building. `category` is a point of interest's category term, or a facility's blueprint, and `null` when a place has neither. A supplied place with a web page also has its address as `url`; no other place has the key. `floor`, `lat` and `lng` are `null` when the place has none. A site with no places answers an empty list. The endpoint has a rate limit of its own, of `routing.rate_limit` requests a minute from one address, and answers `429` with `reason: rate_limited` past it, like the route endpoint.
+`kind` is the entry's blueprint handle (`building`, `point_of_interest` and the other facility blueprints). `kind` is `supplied` for a [place from another package](#places-from-another-package) that is no campus building. `category` is a point of interest's category term, or a facility's blueprint, and `null` when a place has neither. `keywords` lists the other words the directory's own search finds the place by, and is empty when it has none: a point of interest's search keywords; a facility's alternate names, without the ones an editor has turned off; and the campus name of a building listed under a name another package supplies. A client that searches the list should match them as well as `title`, and put a match on `title` first. A supplied place with a web page also has its address as `url`; no other place has the key. `floor`, `lat` and `lng` are `null` when the place has none. A site with no places answers an empty list. The endpoint has a rate limit of its own, of `routing.rate_limit` requests a minute from one address, and answers `429` with `reason: rate_limited` past it, like the route endpoint.
 
 ## Beacons endpoint
 

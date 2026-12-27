@@ -9,8 +9,9 @@ use UAMSWeb\Aether\CampusWayfinding\Places\Place;
 
 /**
  * What a person asked the place directory for: words to find in a place's
- * name or search keywords, and a category. Every word must be found, in any
- * order, ignoring case and accents, so "pharm main" finds "Main Pharmacy".
+ * name or its other names and search keywords, and a category. Every word must
+ * be found, in any order, ignoring case and accents, so "pharm main" finds
+ * "Main Pharmacy".
  */
 final readonly class DirectorySearch
 {
@@ -52,7 +53,8 @@ final readonly class DirectorySearch
     }
 
     /**
-     * The places the search finds, in the order given.
+     * The places the search finds: those whose name alone holds every word,
+     * then those that need a keyword, each in the order given.
      *
      * @param  list<Place>  $places  The places to search.
      * @return list<Place> The places found.
@@ -63,24 +65,36 @@ final readonly class DirectorySearch
         $words = preg_split('/\s+/u', self::normal($this->text), -1, PREG_SPLIT_NO_EMPTY);
         $words = is_array($words) ? $words : [];
 
-        $found = [];
+        $named = [];
+        $others = [];
         foreach ($places as $place) {
             // Keep the chosen category only
             if ($this->category !== '' && $place->categorySlug !== $this->category) {
                 continue;
             }
 
-            // Keep a place whose name or keywords hold every word
-            $haystack = self::normal($place->title.' '.implode(' ', $place->keywords));
-            foreach ($words as $word) {
-                if (! str_contains($haystack, $word)) {
-                    continue 2;
-                }
+            // Keep a place whose name holds every word, or whose name and keywords do together
+            if (self::holds($place->title, $words)) {
+                $named[] = $place;
+            } elseif (self::holds($place->title.' '.implode(' ', $place->keywords), $words)) {
+                $others[] = $place;
             }
-            $found[] = $place;
         }
 
-        return $found;
+        return [...$named, ...$others];
+    }
+
+    /**
+     * Whether text holds every word.
+     *
+     * @param  string  $text  The text.
+     * @param  array<string>  $words  The words, in the form searching compares.
+     */
+    private static function holds(string $text, array $words): bool
+    {
+        $text = self::normal($text);
+
+        return array_all($words, static fn (string $word): bool => str_contains($text, $word));
     }
 
     /**

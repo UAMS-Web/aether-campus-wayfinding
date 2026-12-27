@@ -36,7 +36,7 @@ Each answers JSON with `version` (now `1`) and `status`, and takes `site=<handle
 
 | Endpoint | Answers |
 | --- | --- |
-| `GET /!/aether-campus-wayfinding/places` | every place the directory lists, with its id, title, kind, category, floor and point, and the `url` of a place another package supplies with one |
+| `GET /!/aether-campus-wayfinding/places` | every place the directory lists, with its id, title, kind, category, floor, point and `keywords` (its other names and search keywords, or an empty list), and the `url` of a place another package supplies with one |
 | `GET /!/aether-campus-wayfinding/route?from=<id>&to=<id>&step_free=1` | a walking route between two places, with its line, distance, time, steps, floors, notes and closures, or a `reason` it failed |
 | `GET /!/aether-campus-wayfinding/beacons` | every beacon in use and the place id it marks |
 | `GET /!/aether-campus-wayfinding/anchors` | every QR code in use and the place id it marks |
@@ -47,7 +47,7 @@ The README's [Route endpoint](https://github.com/UAMS-Web/aether-campus-wayfindi
 
 | Page | Tag | What it shows |
 | --- | --- | --- |
-| `/campus/directory`, `/campus/directory/{id}` | `{{ campus_directory }}`, `{{ campus_directory:place }}` | the searchable list of places, and one place |
+| `/campus/directory`, `/campus/directory/{id}` | `{{ campus_directory }}`, `{{ campus_directory:place }}` | the list of places, searchable by name, alternate name and keyword with a match on the name first, and one place |
 | any page with the Campus Map block | `{{ campus_map }}` | the list of places, the map and the route form |
 | `/campus/buildings/{building}`, `.../floors/{floor}` | `{{ campus_floor_plans }}` | a building's floors, one at a time |
 | `/campus/at/{code}` | none | where a QR code is posted, with a route starting there |

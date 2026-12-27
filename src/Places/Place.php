@@ -26,7 +26,7 @@ final readonly class Place
      * @param  ?string  $parking  The name of a facility's parking as `aether-campus` resolves it, if any.
      * @param  ?string  $building  A point of interest's building, as its entry id, if any.
      * @param  bool  $ownCoordinate  Whether the coordinate is the place's own map point, not its building's main entrance.
-     * @param  list<string>  $keywords  Other words people use for the place: a point of interest's search keywords, or the campus name of a building listed under a supplied one.
+     * @param  list<string>  $keywords  Other words people use for the place: a point of interest's search keywords, or a facility's alternate names and, when it is listed under a supplied name, its campus name.
      * @param  ?string  $url  The web page a supplied place names, if any.
      * @param  bool  $supplied  Whether another package supplies the place, or names the building it is.
      */

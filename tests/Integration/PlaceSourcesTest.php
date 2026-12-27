@@ -85,6 +85,7 @@ it('lists a supplied place by name among the campus places, with its web address
             'floor' => null,
             'lat' => 10.05,
             'lng' => -20.02,
+            'keywords' => [],
             'url' => 'https://example.org/heart',
         ])
         ->and($rows['poi-pharmacy'])->not->toHaveKey('url');
@@ -151,6 +152,7 @@ it("lists a supplied place that is a campus building once, under the building's 
             'floor' => null,
             'lat' => 10.0501,
             'lng' => -20.0201,
+            'keywords' => ['Central Building'],
             'url' => 'https://example.org/ed',
         ])
         ->and(array_column(app(EntranceRecords::class)->all(), 'label'))->toContain('Main door', 'East door');
