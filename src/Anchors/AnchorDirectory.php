@@ -54,17 +54,45 @@ final readonly class AnchorDirectory
             return null;
         }
 
-        // Find this site's entry for that code, and keep it only when it is in use
-        $entry = self::onThisSite(self::withCode($code));
-        if (! $entry instanceof Entry || ! self::live($entry) || filter_var($entry->value('retired'), FILTER_VALIDATE_BOOLEAN)) {
-            return null;
+        $place = $this->placeMarked(self::withCode($code));
+
+        return $place instanceof Place ? new Anchor($code, $place, $this->floorUrl($place)) : null;
+    }
+
+    /**
+     * Every code in use, in code order, with the id of the place it marks.
+     *
+     * A code is listed exactly when `find()` finds it; its place id is the one
+     * the places endpoint gives for that place.
+     *
+     * @return list<array{code: string, place: string}> The rows.
+     */
+    public function rows(): array
+    {
+        // A host without the collection has no codes
+        if (Collection::find(self::COLLECTION) === null) {
+            return [];
         }
 
-        // Find the place it is posted at, as the directory lists it
-        $id = PlaceDirectory::reference($entry->value('place'));
-        $found = $id === null ? null : $this->places->find(PlaceDirectory::onThisSite($id));
+        // Keep each code in use once, with the listed place it marks; the first entry with a code answers for it, as in find()
+        $seen = [];
+        $rows = [];
+        foreach (Entries::whereCollection(self::COLLECTION) as $entry) {
+            $code = $entry instanceof Entry ? self::text($entry->get('code')) : null;
+            if ($code === null || isset($seen[$code]) || AnchorCodes::normalize($code) !== $code) {
+                continue;
+            }
+            $seen[$code] = true;
+            $place = $this->placeMarked($entry);
+            if ($place instanceof Place) {
+                $rows[] = ['code' => $code, 'place' => $place->id];
+            }
+        }
 
-        return $found === null ? null : new Anchor($code, $found['place'], $this->floorUrl($found['place']));
+        // The same order on every read; strcmp, since a code can look like a number
+        usort($rows, static fn (array $a, array $b): int => strcmp($a['code'], $b['code']));
+
+        return $rows;
     }
 
     /**
@@ -82,6 +110,26 @@ final readonly class AnchorDirectory
         }
 
         $entry->set('code', AnchorCodes::unused(static fn (string $code): bool => self::withCode($code) instanceof Entry));
+    }
+
+    /**
+     * The place an anchor marks on this site, when the anchor is in use here.
+     *
+     * @param  ?Entry  $entry  Any localization of the anchor.
+     * @return ?Place The place as the directory lists it, or null when the anchor is not in use.
+     */
+    private function placeMarked(?Entry $entry): ?Place
+    {
+        // Find this site's entry for the anchor, and keep it only when it is in use
+        $entry = self::onThisSite($entry);
+        if (! $entry instanceof Entry || ! self::live($entry) || filter_var($entry->value('retired'), FILTER_VALIDATE_BOOLEAN)) {
+            return null;
+        }
+
+        // Find the place it is posted at, as the directory lists it
+        $id = PlaceDirectory::reference($entry->value('place'));
+
+        return $id === null ? null : ($this->places->find(PlaceDirectory::onThisSite($id))['place'] ?? null);
     }
 
     /**

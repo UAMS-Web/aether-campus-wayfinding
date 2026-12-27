@@ -11,7 +11,7 @@ The configuration file is `config/aether-campus-wayfinding.php`, read as `config
 | `routing.paths` | `AETHER_CAMPUS_WAYFINDING_ROUTING_PATHS` | unset | The walkways file, absolute or relative to the site. Unset, every route request answers `unavailable`. |
 | `routing.snap_distance` | `AETHER_CAMPUS_WAYFINDING_ROUTING_SNAP_DISTANCE` | `75` | How far, in meters, a place may be from the nearest walkway point and still be routed from it. |
 | `routing.walking_speed` | `AETHER_CAMPUS_WAYFINDING_ROUTING_WALKING_SPEED` | `1.2` | The walking speed, in meters a second, behind the estimated time. |
-| `routing.rate_limit` | `AETHER_CAMPUS_WAYFINDING_ROUTING_RATE_LIMIT` | `30` | Requests one address may make a minute to the route endpoint, and, each counted apart, to the places and beacons endpoints. |
+| `routing.rate_limit` | `AETHER_CAMPUS_WAYFINDING_ROUTING_RATE_LIMIT` | `30` | Requests one address may make a minute to the route endpoint, and, each counted apart, to the places, beacons and anchors endpoints. |
 | `routing.directory_url` | `AETHER_CAMPUS_WAYFINDING_DIRECTORY_URL` | unset | The place directory's page, which a failed route links to. |
 | `floor_plans.url` | `AETHER_CAMPUS_WAYFINDING_FLOOR_PLANS_URL` | `campus/buildings` | The path the floor plan pages are served under. Empty serves no pages. |
 | `floor_plans.container` | `AETHER_CAMPUS_WAYFINDING_FLOOR_PLANS_CONTAINER` | `floor_plans` | The asset container plan files are uploaded to. |
@@ -27,7 +27,7 @@ The site creates each collection; the add-on serves its blueprint.
 | Handle | One entry is | Used by |
 | --- | --- | --- |
 | `floor_plans` | one floor of a building | the floor plan pages and routes indoors |
-| `campus_anchors` | one printed QR code | the QR code pages |
+| `campus_anchors` | one printed QR code | the QR code pages and the anchors endpoint |
 | `campus_beacons` | one Bluetooth beacon | the beacons endpoint |
 
 ## Endpoints
@@ -39,6 +39,7 @@ Each answers JSON with `version` (now `1`) and `status`, and takes `site=<handle
 | `GET /!/aether-campus-wayfinding/places` | every place the directory lists, with its id, title, kind, category, floor and point |
 | `GET /!/aether-campus-wayfinding/route?from=<id>&to=<id>&step_free=1` | a walking route between two places, with its line, distance, time, steps, floors, notes and closures, or a `reason` it failed |
 | `GET /!/aether-campus-wayfinding/beacons` | every beacon in use and the place id it marks |
+| `GET /!/aether-campus-wayfinding/anchors` | every QR code in use and the place id it marks |
 
 The README's [Route endpoint](https://github.com/UAMS-Web/aether-campus-wayfinding#route-endpoint) section lists each failure `reason` and its status.
 
