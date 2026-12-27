@@ -41,8 +41,8 @@ final class Geo
      *
      * @param  float  $lat  The point's latitude.
      * @param  float  $lng  The point's longitude.
-     * @param  array{lat: float, lng: float}  $a  One end of the stretch.
-     * @param  array{lat: float, lng: float}  $b  The other end.
+     * @param  array{lat: float, lng: float, level?: int}  $a  One end of the stretch.
+     * @param  array{lat: float, lng: float, level?: int}  $b  The other end.
      * @return ?float The distance, in meters.
      */
     public static function beside(float $lat, float $lng, array $a, array $b): ?float
@@ -67,10 +67,10 @@ final class Geo
      * Whether a straight way crosses a stretch, more than a centimeter from
      * either end of the way.
      *
-     * @param  array{lat: float, lng: float}  $from  Where the way starts.
-     * @param  array{lat: float, lng: float}  $to  Where it ends.
-     * @param  array{lat: float, lng: float}  $a  One end of the stretch.
-     * @param  array{lat: float, lng: float}  $b  The other end.
+     * @param  array{lat: float, lng: float, level?: int}  $from  Where the way starts.
+     * @param  array{lat: float, lng: float, level?: int}  $to  Where it ends.
+     * @param  array{lat: float, lng: float, level?: int}  $a  One end of the stretch.
+     * @param  array{lat: float, lng: float, level?: int}  $b  The other end.
      */
     public static function crosses(array $from, array $to, array $a, array $b): bool
     {
