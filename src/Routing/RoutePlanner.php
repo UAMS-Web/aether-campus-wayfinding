@@ -23,12 +23,13 @@ use UAMSWeb\Aether\CampusWayfinding\Places\PlaceDirectory;
  * Only places the directory lists can be a start or a destination, never a
  * free coordinate. A building is reached at an entrance: its step-free one
  * when the route must be step-free, its main one otherwise. A place inside a
- * building with no map point of its own is reached the same way. Each end may join
- * the walkways at a walkway point (node) within the configured distance: the
- * nearest one, or either end of the stretch it stands beside, of the nearest
- * part of the walkways that holds both ends. A farther point is never joined
- * straight, which could skip the steps of the walkway to it. The walkways come
- * from the host's path file, read by `PathGraphReader`.
+ * building with no map point of its own is reached the same way.
+ *
+ * Each end joins the nearest part of the walkways that holds both ends, within
+ * the configured distance: at its nearest walkway point (node), or at the
+ * other end of the stretch from it that the place stands beside. A farther
+ * point is never joined straight, which could skip the steps of the walkway to
+ * it. The walkways come from the host's path file, read by `PathGraphReader`.
  *
  * A point of interest on a floor, with a map point of its own, is reached
  * indoors when the path file has a line on that floor's level near it: the
@@ -485,23 +486,29 @@ final readonly class RoutePlanner
         $indoors = $start->level !== null || $destination->level !== null;
         $doors = $indoors ? $this->doors($graph, array_map(static fn (Place $place): string => $place->id, $this->places->places([], [self::BUILDING]))) : [];
         $closed = $stepFree ? array_filter($doors, static fn (array $door): bool => $door['step_free'] === BuildingEntranceService::NO) : [];
-        $usable = static fn (string $from, array $edge): bool => Router::usable($from, $edge, $stepFree, $indoors, $closed);
 
         // Take the nearest part of the walkways that holds points of both ends, so a dead end nearest a place cannot hide a route
-        $part = null;
+        $from = [];
+        $to = [];
         $least = INF;
-        foreach ($graph->parts(array_keys($starts), $usable) as $candidate) {
-            $from = array_intersect_key($starts, $candidate);
-            $to = array_intersect_key($ends, $candidate);
-            if ($to !== [] && min($from) + min($to) < $least) {
-                $least = min($from) + min($to);
-                $part = [$from, $to];
+        foreach ($graph->parts(array_keys($starts), $stepFree, $indoors, $closed) as $candidate) {
+            $first = array_intersect_key($starts, $candidate);
+            $last = array_intersect_key($ends, $candidate);
+            if ($first !== [] && $last !== [] && min($first) + min($last) < $least) {
+                $least = min($first) + min($last);
+                $from = $first;
+                $to = $last;
             }
         }
 
         // Join each end where it stands, and at the points another way joined it
-        $join = static fn (RouteEnd $end, array $near): array => $near === [] || $end->level !== null ? $near : $graph->joins($end->lat, $end->lng, $near, $usable);
-        $way = $this->router->shortest($graph, $join($start, $part[0] ?? []) + $also[0], $join($destination, $part[1] ?? []) + $also[1], $stepFree, $indoors, $closed);
+        if ($from !== [] && $start->level === null) {
+            $from = $graph->joins($start->lat, $start->lng, $from, $stepFree, $indoors, $closed);
+        }
+        if ($to !== [] && $destination->level === null) {
+            $to = $graph->joins($destination->lat, $destination->lng, $to, $stepFree, $indoors, $closed);
+        }
+        $way = $this->router->shortest($graph, $from + $also[0], $to + $also[1], $stepFree, $indoors, $closed);
 
         return $way === null ? null : [$way, $doors];
     }
@@ -587,7 +594,7 @@ final readonly class RoutePlanner
     {
         $within = self::number(config('aether-campus-wayfinding.routing.snap_distance'), 75.0);
         $notes = [];
-        [$part] = $graph->parts([$nodes[0]], static fn (string $from, array $edge): bool => ! $edge['steps']);
+        $part = $graph->parts([$nodes[0]], true, true, [])[0] ?? [];
         foreach ([$start, $destination] as $end) {
             $near = $end->level === null ? $graph->near($end->lat, $end->lng, $within, false) : [];
             asort($near);

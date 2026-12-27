@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace UAMSWeb\Aether\CampusWayfinding\Routing;
 
-use Closure;
-
 /**
  * The walkways a route can follow, as nodes joined by edges.
  *
@@ -140,10 +138,12 @@ final readonly class PathGraph
      * node reached from the others of its part by the edges a way may use.
      *
      * @param  list<string>  $from  The node keys.
-     * @param  Closure(string, Edge): bool  $usable  Whether a way may use an edge, from the node it leaves.
+     * @param  bool  $stepFree  Whether to leave out every edge with steps.
+     * @param  bool  $indoors  Whether the way may go through entrances.
+     * @param  array<string, mixed>  $closed  The outdoor node keys of entrances the way may not use, as keys.
      * @return list<array<string, true>> The nodes of each part, as keys.
      */
-    public function parts(array $from, Closure $usable): array
+    public function parts(array $from, bool $stepFree, bool $indoors, array $closed): array
     {
         $parts = [];
         $seen = [];
@@ -156,7 +156,7 @@ final readonly class PathGraph
             while ($queue !== []) {
                 $node = array_pop($queue);
                 foreach ($this->edges[$node] ?? [] as $edge) {
-                    if (! isset($part[$edge['to']]) && $usable($node, $edge)) {
+                    if (! isset($part[$edge['to']]) && Router::usable($node, $edge, $stepFree, $indoors, $closed)) {
                         $part[$edge['to']] = true;
                         $queue[] = $edge['to'];
                     }
@@ -171,34 +171,35 @@ final readonly class PathGraph
 
     /**
      * Where a place joins the walkways, of the nodes near it: the nearest one,
-     * or both ends of the stretch it stands beside, so it need not walk back
-     * to go on. A stretch with steps is joined at one end only, so the way
-     * over them is always said.
+     * and the other end of the stretch from it that the place stands beside, so
+     * the way need not walk back to go on. A stretch with steps is joined at
+     * the nearest end only, so the way over them is always said, and a stretch
+     * the nearest node is no end of is not joined, as steps may lie between.
      *
      * @param  float  $lat  The place's latitude.
      * @param  float  $lng  The place's longitude.
      * @param  non-empty-array<string, float>  $near  The distance in meters to each node near it, by the node's key.
-     * @param  Closure(string, Edge): bool  $usable  Whether a way may use an edge, from the node it leaves.
+     * @param  bool  $stepFree  Whether to leave out every edge with steps.
+     * @param  bool  $indoors  Whether the way may go through entrances.
+     * @param  array<string, mixed>  $closed  The outdoor node keys of entrances the way may not use, as keys.
      * @return array<string, float> The nodes to join, a part of those given.
      */
-    public function joins(float $lat, float $lng, array $near, Closure $usable): array
+    public function joins(float $lat, float $lng, array $near, bool $stepFree, bool $indoors, array $closed): array
     {
-        // Join the nearest node, unless the place stands nearer to the side of a stretch
         asort($near);
-        $joins = array_slice($near, 0, 1, true);
-        $nearest = reset($near);
-        foreach (array_keys($near) as $key) {
-            foreach ($this->edges[$key] ?? [] as $edge) {
-                if (isset($edge['kind']) || ! $usable($key, $edge)) {
-                    continue;
-                }
-                $beside = Geo::beside($lat, $lng, $this->nodes[$key], $this->nodes[$edge['to']]);
-                if ($beside === null || $beside >= $nearest) {
-                    continue;
-                }
-                $nearest = $beside;
-                $ends = array_intersect_key($near, [$key => true, $edge['to'] => true]);
-                $joins = $edge['steps'] ? array_slice($ends, 0, 1, true) : $ends;
+        $nearest = array_key_first($near);
+        $joins = [$nearest => $near[$nearest]];
+
+        // Take the stretch the place stands closest to the side of
+        $least = $near[$nearest];
+        foreach ($this->edges[$nearest] ?? [] as $edge) {
+            if (isset($edge['kind']) || ! Router::usable($nearest, $edge, $stepFree, $indoors, $closed)) {
+                continue;
+            }
+            $beside = Geo::beside($lat, $lng, $this->nodes[$nearest], $this->nodes[$edge['to']]);
+            if ($beside !== null && $beside < $least) {
+                $least = $beside;
+                $joins = array_intersect_key($near, $edge['steps'] ? [$nearest => true] : [$nearest => true, $edge['to'] => true]);
             }
         }
 
