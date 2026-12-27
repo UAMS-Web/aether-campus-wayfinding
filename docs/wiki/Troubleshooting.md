@@ -82,3 +82,9 @@ The campus's own places are listed, but some or all of those another package sup
 ## Fixed
 
 Problems fixed in a release stay here, with the release that fixed them, instead of being deleted.
+
+### Every page fails after `php artisan route:cache`
+
+A site serving the add-on's place, floor plan or QR code pages stopped answering every request and Artisan command once its routes were cached, with `Call to undefined method Closure::__set_state()`.
+
+**Fixed in v0.5.0:** the routes can be cached with every group of pages on.

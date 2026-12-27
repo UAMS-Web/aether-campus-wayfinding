@@ -36,12 +36,10 @@ Each answers JSON with `version` (now `1`) and `status`, and takes `site=<handle
 
 | Endpoint | Answers |
 | --- | --- |
-| `GET /!/aether-campus-wayfinding/places` | every place the directory lists, with its id, title, kind, category, floor, point and, after v0.4.0, `keywords` (its other names and search keywords, or an empty list), and the `url` of a place another package supplies with one |
+| `GET /!/aether-campus-wayfinding/places` | every place the directory lists, with its id, title, kind, category, floor, point and, since v0.5.0, `keywords` (its other names and search keywords, or an empty list), and the `url` of a place another package supplies with one |
 | `GET /!/aether-campus-wayfinding/route?from=<id>&to=<id>&step_free=1` | a walking route between two places, with its line, distance, time, steps, floors, notes and closures, or a `reason` it failed |
 | `GET /!/aether-campus-wayfinding/beacons` | every beacon in use and the place id it marks |
 | `GET /!/aether-campus-wayfinding/anchors` | every QR code in use and the place id it marks |
-
-"After v0.4.0" marks what is merged and not in a release yet.
 
 The README's [Route endpoint](https://github.com/UAMS-Web/aether-campus-wayfinding#route-endpoint) section lists each failure `reason` and its status.
 
@@ -49,7 +47,7 @@ The README's [Route endpoint](https://github.com/UAMS-Web/aether-campus-wayfindi
 
 | Page | Tag | What it shows |
 | --- | --- | --- |
-| `/campus/directory`, `/campus/directory/{id}` | `{{ campus_directory }}`, `{{ campus_directory:place }}` | the list of places, searchable by name and search keyword, and one place. After v0.4.0, the search also reads a facility's alternate names, and lists a match on the name first. |
+| `/campus/directory`, `/campus/directory/{id}` | `{{ campus_directory }}`, `{{ campus_directory:place }}` | the list of places, searchable by name and search keyword, and one place. Since v0.5.0, the search also reads a facility's alternate names, and lists a match on the name first. |
 | any page with the Campus Map block | `{{ campus_map }}` | the list of places, the map and the route form |
 | `/campus/buildings/{building}`, `.../floors/{floor}` | `{{ campus_floor_plans }}` | a building's floors, one at a time |
 | `/campus/at/{code}` | `{{ campus_anchor }}` | where a QR code is posted, with links to its floor plan and its place in the directory. The page adds the campus map, with a route starting there. |
