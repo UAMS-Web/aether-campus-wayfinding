@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+use Statamic\Testing\Concerns\PreventsSavingStacheItemsToDisk;
+
+uses(PreventsSavingStacheItemsToDisk::class);
+
 /*
  * Routes through the endpoint over the campus `seedRoutes()` seeds
  * (tests/Support/routing.php): their line, steps and notes. Failures, the

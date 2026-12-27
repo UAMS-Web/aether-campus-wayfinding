@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 use Statamic\Entries\Entry;
 use Statamic\Facades\Collection;
+use Statamic\Testing\Concerns\PreventsSavingStacheItemsToDisk;
+
+uses(PreventsSavingStacheItemsToDisk::class);
 
 /*
  * The route endpoint's failures over the campus `seedRoutes()` seeds
