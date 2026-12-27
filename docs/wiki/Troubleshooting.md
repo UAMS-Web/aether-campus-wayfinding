@@ -67,9 +67,9 @@ The floor's text description and places show, but its uploaded plan does not.
 
 ## A QR code opens a page saying it is not in use
 
-**Cause:** the code's entry is retired or a draft, the place it names is one the directory does not list, or, on a multisite host, the site the code was scanned on has no localization of the anchor. The page answers the same way for each, so it never tells whether a code existed.
+**Cause:** the code's entry is retired, a draft, scheduled or expired, the place it names is one the directory does not list, or, on a multisite host, the site the code was scanned on has no localization of the anchor. The page answers the same way for each, so it never tells whether a code existed.
 
-**Fix:** check the anchor's entry in the Control Panel: turn **Retired** off for a code still posted, publish it, check that its place is published, and localize it to each site its printed code should work on.
+**Fix:** check the anchor's entry in the Control Panel: turn **Retired** off for a code still posted, publish it, check its dates, check that its place is published, and localize it to each site its printed code should work on.
 
 ## Places from another package are missing
 
