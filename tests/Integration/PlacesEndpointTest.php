@@ -89,6 +89,18 @@ it('gives a building with no point of its own the point of its main entrance', f
         ->and($places['building-1'] ?? null)->toMatchArray(['lat' => 10.0501, 'lng' => -20.0201]);
 });
 
+it('gives a building its own point before the point of its main entrance', function (): void {
+    seedRoutes();
+    saveFacility('building-6', 'building', [
+        'title' => 'Library',
+        'map' => ['lat' => 10.0531, 'lng' => -20.0231],
+        'entrances' => [['id' => 'library-main', 'label' => 'Front door', 'is_main' => true, 'step_free' => 'no', 'map' => ['lat' => 10.0541, 'lng' => -20.0241]]],
+    ]);
+    $places = array_column((array) $this->getJson('/!/aether-campus-wayfinding/places')->assertOk()->json('places'), null, 'id');
+
+    expect($places['building-6'] ?? null)->toMatchArray(['lat' => 10.0531, 'lng' => -20.0231]);
+});
+
 it('gives only ids the route endpoint takes as a start and a destination', function (): void {
     seedRoutes();
     $ids = array_column((array) $this->getJson('/!/aether-campus-wayfinding/places')->assertOk()->json('places'), 'id');
