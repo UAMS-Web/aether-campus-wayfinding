@@ -162,6 +162,17 @@ it("lists a supplied place that is a campus building once, under the building's 
     expect(listedTitles(renderDirectoryTag()))->toBe(['Emergency Department']);
 });
 
+it("keeps a building's campus name and alternate names as keywords under a supplied name, without repeating that name", function (): void {
+    seedCampus();
+    saveFacility('building-1', 'building', ['title' => 'Central Building', 'alternate_name' => [
+        ['id' => 'a', 'type' => 'new_set', 'enabled' => true, 'text' => 'Emergency Department'],
+        ['id' => 'b', 'type' => 'new_set', 'enabled' => true, 'text' => 'The Tower'],
+    ]]);
+    supply([new SuppliedPlace('clinic-1', 'Emergency Department', coterminousBuilding: 'building-1')]);
+
+    expect(placeRows()['building-1'])->toMatchArray(['title' => 'Emergency Department', 'keywords' => ['Central Building', 'The Tower']]);
+});
+
 it("finds the building by its own id and by the supplied one, at the building's entrances", function (string $id): void {
     seedRoutes();
     supply([new SuppliedPlace('clinic-1', 'Emergency Department', coterminousBuilding: 'building-1')]);

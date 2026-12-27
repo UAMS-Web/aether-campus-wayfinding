@@ -14,9 +14,10 @@ use UAMSWeb\Aether\CampusWayfinding\Places\PlaceDirectory;
 
 /**
  * The `{{ campus_directory }}` tag: the searchable place directory, A to Z,
- * with a text search over each place's name and search keywords and a
- * category filter, as a plain GET form that works without JavaScript. It reads
- * the search from the page's `q` and `category` query parameters.
+ * with a text search over each place's name, other names and search keywords,
+ * which lists matches on the name first, and a category filter, as a plain GET
+ * form that works without JavaScript. It reads the search from the page's `q`
+ * and `category` query parameters.
  *
  * `{{ campus_directory:place :id="place" }}` renders one place: its
  * description, building, floor, accessibility notes and the arrival
