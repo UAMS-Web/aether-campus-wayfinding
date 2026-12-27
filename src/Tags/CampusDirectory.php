@@ -54,10 +54,10 @@ final class CampusDirectory extends Tags
         $search = DirectorySearch::fromQuery($request->query('q'), $request->query('category'));
         $results = $search->filter($places);
 
-        // Link each place to its page, when the pages are on
+        // Link each place to its page, when the pages are on, or to the web page it names
         $links = [];
         foreach ($results as $place) {
-            $links[$place->id] = DirectoryPage::url($place->id);
+            $links[$place->id] = DirectoryPage::url($place->id) ?? $place->url;
         }
 
         return view()->file(__DIR__.'/../../resources/views/directory.blade.php', [
@@ -90,14 +90,14 @@ final class CampusDirectory extends Tags
         ['place' => $place, 'entry' => $entry] = $found;
 
         // Find the building a point of interest is in, as the directory lists it
-        $buildingId = $place->kind === PlaceDirectory::BLUEPRINT ? CampusMap::id($entry->value('building')) : null;
+        $buildingId = $place->kind === PlaceDirectory::BLUEPRINT ? CampusMap::id($entry?->value('building')) : null;
         $building = $buildingId === null ? null : $directory->find(PlaceDirectory::onThisSite($buildingId));
 
         return view()->file(__DIR__.'/../../resources/views/directory-place.blade.php', [
             'place' => $place,
             'level' => $this->level(),
             'building' => $building === null ? null : ['title' => $building['place']->title, 'url' => DirectoryPage::url($building['place']->id)],
-            'accessibility' => self::text($entry->value('accessibility_notes')),
+            'accessibility' => self::text($entry?->value('accessibility_notes')),
             'entrances' => $this->stepFreeEntrances($place, $entry, $building['entry'] ?? null),
             'directoryUrl' => DirectoryPage::url(),
             'stylesheet' => CampusMap::asset('campus-directory.css'),
@@ -109,11 +109,11 @@ final class CampusDirectory extends Tags
      * interest is in, with how each is reached.
      *
      * @param  Place  $place  The place.
-     * @param  Entry  $entry  Its entry.
+     * @param  ?Entry  $entry  Its entry, which a supplied place has none of.
      * @param  ?Entry  $building  The building a point of interest is in, if any.
      * @return list<array{label: string, arrival: ?string}> The entrances.
      */
-    private function stepFreeEntrances(Place $place, Entry $entry, ?Entry $building): array
+    private function stepFreeEntrances(Place $place, ?Entry $entry, ?Entry $building): array
     {
         // A building's own entrances, or those of the building a point of interest is in
         $source = $place->kind === 'building' ? $entry : $building;

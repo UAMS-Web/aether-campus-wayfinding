@@ -7,25 +7,28 @@ namespace UAMSWeb\Aether\CampusWayfinding\Places;
 /**
  * One place on campus, in the one shape the directory gives every place: a
  * facility (a building, building complex, building division, parking facility
- * or parking area) or a point of interest, all kept by `uams-web/aether-campus`.
+ * or parking area) or a point of interest, all kept by `uams-web/aether-campus`,
+ * or a place another package supplies through `PlaceSources`.
  */
 final readonly class Place
 {
     /**
-     * @param  string  $id  The `points_of_interest` entry id, which keys the list item and its marker.
+     * @param  string  $id  The `points_of_interest` entry id, or a supplied place's identifier, which keys the list item and its marker.
      * @param  string  $title  The name people look for.
      * @param  ?string  $description  The short description, if any.
      * @param  ?string  $category  The category's title: a point of interest's term, or a facility's blueprint title.
      * @param  ?string  $floor  The floor label, if any.
      * @param  ?float  $lat  The latitude, or null when the place has no coordinate.
      * @param  ?float  $lng  The longitude, or null when the place has no coordinate.
-     * @param  string  $kind  The entry's blueprint handle, such as `building` or `point_of_interest`.
+     * @param  string  $kind  The entry's blueprint handle, such as `building` or `point_of_interest`, or `PlaceDirectory::SUPPLIED`.
      * @param  ?string  $categorySlug  The category's slug: a point of interest's term slug, or a facility's blueprint handle.
      * @param  ?string  $address  A facility's address as `aether-campus` resolves it, if any.
      * @param  ?string  $parking  The name of a facility's parking as `aether-campus` resolves it, if any.
      * @param  ?string  $building  A point of interest's building, as its entry id, if any.
      * @param  bool  $ownCoordinate  Whether the coordinate is the place's own map point, not its building's main entrance.
-     * @param  list<string>  $keywords  A point of interest's search keywords: other words people use for it.
+     * @param  list<string>  $keywords  Other words people use for the place: a point of interest's search keywords, or the campus name of a building listed under a supplied one.
+     * @param  ?string  $url  The web page a supplied place names, if any.
+     * @param  bool  $supplied  Whether another package supplies the place, or names the building it is.
      */
     public function __construct(
         public string $id,
@@ -42,6 +45,8 @@ final readonly class Place
         public ?string $building = null,
         public bool $ownCoordinate = false,
         public array $keywords = [],
+        public ?string $url = null,
+        public bool $supplied = false,
     ) {}
 
     /**

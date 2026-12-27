@@ -14,6 +14,7 @@ use Statamic\Query\OrderedQueryBuilder;
 use Statamic\Query\StatusQueryBuilder;
 use Statamic\Sites\Site as SiteObject;
 use Statamic\Tags\Tags;
+use UAMSWeb\Aether\CampusWayfinding\Places\Place;
 use UAMSWeb\Aether\CampusWayfinding\Places\PlaceDirectory;
 
 /**
@@ -56,9 +57,12 @@ final class CampusMap extends Tags
      */
     public function index(): string
     {
-        // Read the places and the map's starting point: the block lists the points of interest; the directory also holds the facilities
+        // Read the places and the map's starting point: the block lists the points of interest and the places other packages supply; the directory also holds the facilities
         $directory = app(PlaceDirectory::class);
-        $places = $directory->places(self::slugs($this->params->get('categories')), [PlaceDirectory::BLUEPRINT]);
+        $places = array_values(array_filter(
+            $directory->places(self::slugs($this->params->get('categories'))),
+            static fn (Place $place): bool => $place->kind === PlaceDirectory::BLUEPRINT || $place->supplied,
+        ));
         $center = $directory->buildingPoint(self::id($this->params->get('start_building')));
 
         // Read the map style; without one the block is the list alone
