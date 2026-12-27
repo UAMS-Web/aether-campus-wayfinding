@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\Facades\URL;
 use Statamic\Entries\Collection as StatamicCollection;
 use Statamic\Facades\Collection;
 use Statamic\Facades\Site;
@@ -98,6 +99,10 @@ it("gives an anchor of a site with its own domain that domain's address, whichev
 
     expect(AnchorPage::url('k7m2p9qx', $french))->toBe('https://fr.localhost:8443/campus/at/k7m2p9qx')
         ->and(AnchorPage::url('k7m2p9qx', $english))->toBe('http://localhost/campus/at/k7m2p9qx');
+
+    // From the French site's own address, the English anchor keeps the English domain
+    URL::useOrigin('https://fr.localhost:8443');
+    expect(AnchorPage::url('k7m2p9qx', $english))->toBe('http://localhost/campus/at/k7m2p9qx');
 });
 
 it("serves nothing under a prefix the request's site does not have", function (): void {
