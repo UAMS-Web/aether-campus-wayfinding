@@ -1,13 +1,25 @@
 # A stand-in for the host site's uamsweb_brand_organization fieldset, which the campus
 # blueprints of uams-web/aether-campus import fields from without a namespace. It carries only
-# the two fields they import; the campus map block reads neither.
+# the two fields they import. The place directory reads the alternate names.
 title: 'Brand organization'
 fields:
   -
     handle: alternate_name
     field:
-      type: text
-      display: 'Alternate Name'
+      type: replicator
+      display: 'Alternate Name(s)'
+      sets:
+        new_set_group:
+          display: 'Alternate Name'
+          sets:
+            new_set:
+              display: 'Alternate Name'
+              fields:
+                -
+                  handle: text
+                  field:
+                    type: text
+                    display: 'Alternate Name'
   -
     handle: additional_type
     field:

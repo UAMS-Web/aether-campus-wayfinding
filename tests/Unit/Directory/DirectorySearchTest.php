@@ -67,6 +67,18 @@ it('finds places whose name or keywords hold every word, in any order and any ca
     'nothing found' => ['xylophone', []],
 ]);
 
+it('puts a place whose own name matches before one that matches by a keyword', function (): void {
+    $places = [
+        searchPlace('Annex', keywords: ['Main Tower']),
+        searchPlace('Main Lobby', keywords: ['tower']),
+        searchPlace('Tower, Main'),
+        searchPlace('Zoo', keywords: ['main', 'tower']),
+    ];
+
+    expect(array_map(static fn (Place $place): string => $place->title, new DirectorySearch('main tower')->filter($places)))
+        ->toBe(['Tower, Main', 'Annex', 'Main Lobby', 'Zoo']);
+});
+
 it('keeps only the category chosen, with or without words', function (): void {
     expect(searched(new DirectorySearch('', 'food')))->toBe(['Café Rouge', 'Cafe 2'])
         ->and(searched(new DirectorySearch('coffee', 'food')))->toBe(['Cafe 2'])

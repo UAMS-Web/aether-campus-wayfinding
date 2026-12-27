@@ -32,9 +32,36 @@ it('lists every place the directory lists, in its order, with the fields a clien
             'floor' => 'Level 1',
             'lat' => 10.051,
             'lng' => -20.021,
+            'keywords' => [],
         ])
         ->and($response->json('places.0'))->toMatchArray(['id' => 'poi-cafe-2', 'lat' => null, 'lng' => null])
         ->and($response->json('places.2'))->toMatchArray(['id' => 'building-1', 'kind' => 'building', 'category' => ['slug' => 'building', 'title' => 'Building']]);
+});
+
+it("gives each place's keywords and enabled alternate names, and an empty list to a place with neither", function (): void {
+    seedDirectory();
+    saveFacility('garage', 'parking_facility', ['title' => 'Parking 3', 'alternate_name' => [
+        ['id' => 'a', 'type' => 'new_set', 'enabled' => true, 'text' => ' Parking Deck 3 '],
+        ['id' => 'b', 'type' => 'new_set', 'enabled' => false, 'text' => 'Old Deck'],
+        ['id' => 'c', 'type' => 'new_set', 'text' => 'Deck Three'],
+        ['id' => 'd', 'type' => 'new_set', 'enabled' => true, 'text' => ' '],
+        ['id' => 'e', 'type' => 'new_set', 'enabled' => true],
+        ['id' => 'f', 'type' => 'new_set', 'enabled' => true, 'text' => 'Parking 3'],
+        ['id' => 'g', 'type' => 'new_set', 'enabled' => true, 'text' => 'Parking Deck 3'],
+    ]]);
+    saveFacility('lot-a', 'parking_division', ['title' => 'Lot A', 'alternate_name' => 'Visitor Lot']);
+    saveFacility('lot-b', 'parking_division', ['title' => 'Lot B', 'alternate_name' => ['Staff Lot', '']]);
+
+    $response = $this->getJson('/!/aether-campus-wayfinding/places')->assertOk()->assertJsonPath('version', 1);
+    $keywords = array_column((array) $response->json('places'), 'keywords', 'id');
+
+    // Compare the lists as JSON has them: an object in place of a list would be a different contract
+    expect($keywords['poi-pharmacy'])->toBe(['drugstore', 'medicine'])
+        ->and($keywords['garage'])->toBe(['Parking Deck 3', 'Deck Three'])
+        ->and($keywords['lot-a'])->toBe(['Visitor Lot'])
+        ->and($keywords['lot-b'])->toBe(['Staff Lot'])
+        ->and($keywords['poi-cafe'])->toBe([])
+        ->and($keywords['building-1'])->toBe([]);
 });
 
 it('leaves out a draft, and a dated place that is scheduled or expired', function (string $future, string $past, string $hidden, string $shown): void {

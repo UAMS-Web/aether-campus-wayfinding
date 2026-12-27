@@ -435,7 +435,7 @@ final readonly class PlaceDirectory
             categorySlug: $category['slug'] ?? null,
             address: $this->address($entry),
             parking: self::text($this->parking->resolveParkingFacilityName($entry)),
-            keywords: $name === $title ? [] : [$title],
+            keywords: array_values(array_diff(array_unique([$title, ...self::alternateNames($entry->value('alternate_name'))]), [$name])),
             url: self::webAddress($supplied?->url),
             supplied: $supplied instanceof SuppliedPlace,
         );
@@ -528,6 +528,30 @@ final readonly class PlaceDirectory
     public static function reference(mixed $value): ?string
     {
         return self::text(is_array($value) ? ($value[0] ?? null) : $value);
+    }
+
+    /**
+     * The other names a facility's alternate name field holds.
+     *
+     * The host owns the field. On UAMS sites it is a replicator, whose rows an
+     * editor can turn off; a plain text or list field is read as well.
+     *
+     * @param  mixed  $value  The stored value.
+     * @return list<string> The names, without blanks and without the rows turned off.
+     */
+    private static function alternateNames(mixed $value): array
+    {
+        // Read a row's text, unless the row is turned off; keep anything else as it is
+        $names = [];
+        foreach (is_array($value) ? $value : [$value] as $row) {
+            if (! is_array($row)) {
+                $names[] = $row;
+            } elseif (($row['enabled'] ?? true) !== false) {
+                $names[] = $row['text'] ?? null;
+            }
+        }
+
+        return self::words($names);
     }
 
     /**

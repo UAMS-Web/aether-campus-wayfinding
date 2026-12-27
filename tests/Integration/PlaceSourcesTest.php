@@ -85,6 +85,7 @@ it('lists a supplied place by name among the campus places, with its web address
             'floor' => null,
             'lat' => 10.05,
             'lng' => -20.02,
+            'keywords' => [],
             'url' => 'https://example.org/heart',
         ])
         ->and($rows['poi-pharmacy'])->not->toHaveKey('url');
@@ -151,6 +152,7 @@ it("lists a supplied place that is a campus building once, under the building's 
             'floor' => null,
             'lat' => 10.0501,
             'lng' => -20.0201,
+            'keywords' => ['Central Building'],
             'url' => 'https://example.org/ed',
         ])
         ->and(array_column(app(EntranceRecords::class)->all(), 'label'))->toContain('Main door', 'East door');
@@ -158,6 +160,17 @@ it("lists a supplied place that is a campus building once, under the building's 
     // The name people already use for the building still finds it
     request()->query->set('q', 'central building');
     expect(listedTitles(renderDirectoryTag()))->toBe(['Emergency Department']);
+});
+
+it("keeps a building's campus name and alternate names as keywords under a supplied name, without repeating that name", function (): void {
+    seedCampus();
+    saveFacility('building-1', 'building', ['title' => 'Central Building', 'alternate_name' => [
+        ['id' => 'a', 'type' => 'new_set', 'enabled' => true, 'text' => 'Emergency Department'],
+        ['id' => 'b', 'type' => 'new_set', 'enabled' => true, 'text' => 'The Tower'],
+    ]]);
+    supply([new SuppliedPlace('clinic-1', 'Emergency Department', coterminousBuilding: 'building-1')]);
+
+    expect(placeRows()['building-1'])->toMatchArray(['title' => 'Emergency Department', 'keywords' => ['Central Building', 'The Tower']]);
 });
 
 it("finds the building by its own id and by the supplied one, at the building's entrances", function (string $id): void {
