@@ -87,15 +87,25 @@ final class Directions
      * @param  float  $toPath  The meters from the start to the walkways.
      * @param  float  $fromPath  The meters from the walkways to the destination.
      * @param  list<Landmark>  $landmarks  The places of interest that may be named as passed.
+     * @param  ?Point  $via  The walkway point a route with no leg goes by, when it goes by one.
      * @return list<Step> The steps.
      */
-    public static function steps(RouteEnd $start, RouteEnd $destination, array $legs, float $toPath, float $fromPath, array $landmarks): array
+    public static function steps(RouteEnd $start, RouteEnd $destination, array $legs, float $toPath, float $fromPath, array $landmarks, ?array $via = null): array
     {
         // Say each walk in words, as text and the meters it covers
         $walks = [];
         $first = $legs[0] ?? null;
         $last = $legs === [] ? null : $legs[array_key_last($legs)];
-        if ($first === null || $last === null) {
+        if (($first === null || $last === null) && $via !== null && $toPath >= self::CONNECTOR && $fromPath >= self::CONNECTOR) {
+            // By one walkway point, walk to it and then on to the destination, as the line is drawn
+            $indoors = $start->level !== null || $destination->level !== null;
+            $onto = $indoors ? 'the corridor' : 'the path';
+            $label = $destination->label();
+            $there = $indoors ? '' : self::compass(Geo::bearing($start->lat, $start->lng, $via['lat'], $via['lng'])).' ';
+            $on = $indoors ? '' : self::compass(Geo::bearing($via['lat'], $via['lng'], $destination->lat, $destination->lng)).' ';
+            $walks[] = [static fn (int $meters): string => "Walk {$meters} m {$there}to {$onto}.", $toPath, 0];
+            $walks[] = [static fn (int $meters): string => "Walk {$meters} m {$on}to {$label}.", $fromPath, 1];
+        } elseif ($first === null || $last === null) {
             // With no walkway to follow, walk straight to the destination, unless the walk rounds to nothing
             $heading = $start->level !== null || $destination->level !== null ? null : self::bearingBetween($start->lat, $start->lng, $destination->lat, $destination->lng);
             if (round($toPath + $fromPath) > 0) {

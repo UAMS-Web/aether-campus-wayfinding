@@ -36,6 +36,34 @@ final class Geo
     }
 
     /**
+     * How far a point is from the side of a stretch, or null when the stretch's
+     * nearest point is within a meter of one of its ends.
+     *
+     * @param  float  $lat  The point's latitude.
+     * @param  float  $lng  The point's longitude.
+     * @param  array{lat: float, lng: float}  $a  One end of the stretch.
+     * @param  array{lat: float, lng: float}  $b  The other end.
+     * @return ?float The distance, in meters.
+     */
+    public static function beside(float $lat, float $lng, array $a, array $b): ?float
+    {
+        // Flatten the stretch and the point onto a plane in meters, which is exact enough at this size
+        $north = deg2rad(1.0) * self::EARTH_RADIUS;
+        $east = $north * cos(deg2rad($a['lat']));
+        [$bx, $by] = [($b['lng'] - $a['lng']) * $east, ($b['lat'] - $a['lat']) * $north];
+        [$px, $py] = [($lng - $a['lng']) * $east, ($lat - $a['lat']) * $north];
+        $length = hypot($bx, $by);
+        if ($length < 2.0) {
+            return null;
+        }
+
+        // Measure how far along the stretch the point stands, then how far off it
+        $along = ($px * $bx + $py * $by) / $length;
+
+        return $along < 1.0 || $along > $length - 1.0 ? null : abs($px * $by - $py * $bx) / $length;
+    }
+
+    /**
      * The compass bearing from one point toward another.
      *
      * @param  float  $lat1  The first point's latitude.
