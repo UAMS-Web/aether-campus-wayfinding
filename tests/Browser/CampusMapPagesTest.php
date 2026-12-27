@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\URL;
+use Statamic\Entries\Entry as StatamicEntry;
 use Statamic\Facades\Entry;
 use Statamic\Testing\Concerns\PreventsSavingStacheItemsToDisk;
 
@@ -136,7 +137,10 @@ it('writes the campus map pages the browser tests open', function (): void {
     saveFacility('poi-long', 'point_of_interest', ['title' => 'Center for the Study of Rehabilitation and Community Health Services', 'map' => ['lat' => 10.052, 'lng' => -20.022]]);
     config(['aether-campus-wayfinding.map.style_url' => null]);
     File::put($pages.'/route-long.html', browserPage(renderCampusMap(['heading' => 'Campus map'])));
-    Entry::find('poi-long')?->delete();
+    $long = Entry::find('poi-long');
+    if ($long instanceof StatamicEntry) {
+        $long->delete();
+    }
 
     // The endpoint's real answers, which the browser tests serve in its place: the static server has no endpoint
     File::ensureDirectoryExists($pages.'/routes');
