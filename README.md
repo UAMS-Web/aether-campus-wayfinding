@@ -2,7 +2,7 @@
 
 A Statamic add-on for accessible campus wayfinding: a searchable, keyboard-friendly place directory, outdoor routes between places with a text description of each route, static floor plans with floor switching, and QR code anchors for indoor start points.
 
-It has the [place directory](#place-directory); the [campus map block](#campus-map-block), a list of places on campus with a map drawn over it and walking routes described in text; the [places](#places-endpoint), [beacons](#beacons-endpoint) and [route](#route-endpoint) endpoints for an app; [QR code start points](#qr-code-start-points); and [floor plans](#floor-plans), a page per building with its floors one at a time, which routes enter. This README lists a feature only once it exists.
+It has the [place directory](#place-directory); the [campus map block](#campus-map-block), a list of places on campus with a map drawn over it and walking routes described in text; the [places](#places-endpoint), [beacons](#beacons-endpoint), [anchors](#anchors-endpoint) and [route](#route-endpoint) endpoints for an app; [QR code start points](#qr-code-start-points); and [floor plans](#floor-plans), a page per building with its floors one at a time, which routes enter. This README lists a feature only once it exists.
 
 ## Requirements
 
@@ -147,6 +147,24 @@ Create a collection with the handle `campus_beacons`; the add-on serves its blue
 
 `place` is the id the places endpoint gives the place, so the phone reads the place's name, floor and point from that list. A beacon is left out when its entry is a draft, scheduled or expired, or another site's, or when the place it marks is one the directory does not list. On a multisite host, localize a beacon to each site it should be listed on; `place` is then the id of that site's localization of the place. A host with no `campus_beacons` collection answers an empty list. The answer carries the route endpoint's `version`, and the endpoint has a rate limit of its own of `routing.rate_limit` requests a minute from one address, like the places endpoint.
 
+## Anchors endpoint
+
+An app that scans a posted [QR code](#qr-code-start-points) can learn which place the code marks without opening the website or telling it which code was scanned. It downloads every code in use and matches the scanned one on the phone.
+
+`GET /!/aether-campus-wayfinding/anchors?site=<handle>` returns every code in use, in code order. Its one parameter is `site`, as for the [places endpoint](#places-endpoint); it takes no parameter that names a code and ignores any other, so every caller of one site gets the same answer. Like the beacons endpoint, it runs without the host's session and cookies, and the add-on logs nothing about the request.
+
+```json
+{
+    "version": 1,
+    "status": "ok",
+    "anchors": [
+        {"code": "ab23cd45", "place": "a1b2c3"}
+    ]
+}
+```
+
+`code` is the last part of the address a printed code holds, `/campus/at/{code}` unless `anchors.url` changes the path, in lower case. `place` is the id the places endpoint gives the place. A code is listed when its page would say where the person is: one that is retired, a draft, scheduled or expired, or whose place the directory does not list, is left out. The list lets anyone read the codes in use, which name only places the places endpoint already lists. On a multisite host, a code is listed for each site its entry is localized to, and `place` is then the id of that site's localization of the place. A host with no `campus_anchors` collection answers an empty list. The answer carries the route endpoint's `version`, and the endpoint has a rate limit of its own of `routing.rate_limit` requests a minute from one address, like the places endpoint.
+
 ## Route endpoint
 
 `GET /!/aether-campus-wayfinding/route?from=<id>&to=<id>&step_free=1&site=<handle>` plans a walking route between two places the directory lists, named by their entry ids. It never takes a free coordinate. A building is reached at an entrance from `uams-web/aether-campus`: a step-free one when `step_free` is on and the building has one, and its main one otherwise, with a note saying so when a step-free one was wanted.
@@ -175,7 +193,7 @@ The route's `closures` lists the closed walkways, connectors and entrances the r
 | `unavailable` | 503 | No path file is set, or it cannot be read; a file that cannot be read is logged as an error naming the fault. |
 | `rate_limited` | 429 | One address asked for too many routes in a minute. |
 
-Every answer, success or failure and the `429` included, carries `version`, the version of this contract (now `1`), so an installed app can tell which shape a site serves. The places and beacons endpoints' answers carry the same version, and the same rule raises it for a change to any of the three. The version is raised only by a change an existing client could misread: a field or a reason removed or renamed, a field's type or meaning changed, or a reason's status changed. It is not raised by a new field, a new reason, or new wording in `message`, `summary`, `notes` or the steps, so a client ignores fields it does not know and shows the `message` of a reason it does not know.
+Every answer, success or failure and the `429` included, carries `version`, the version of this contract (now `1`), so an installed app can tell which shape a site serves. The places, beacons and anchors endpoints' answers carry the same version, and the same rule raises it for a change to any of the four. The version is raised only by a change an existing client could misread: a field or a reason removed or renamed, a field's type or meaning changed, or a reason's status changed. It is not raised by a new field, a new reason, or new wording in `message`, `summary`, `notes` or the steps, so a client ignores fields it does not know and shows the `message` of a reason it does not know.
 
 The walkways come from a GeoJSON file the site provides: a `FeatureCollection` of `LineString` or `MultiLineString` features, one per walkway, drawn so that walkways meet at shared points. Each may have a `name`, which the steps use, `steps: true` for a walkway with steps, a `surface` and a `slope` in words (such as `brick` or `steep`), which the steps mention, and `closed: true` to leave it out of every route. A route that goes around a closed walkway, connector or entrance says so in its notes, naming it when it has a `name`. A place joins the walkways at a point of a walkway (a vertex), never partway along a straight stretch, so draw a point within `routing.snap_distance` of every place and entrance a walkway serves. The file is parsed once per change and kept in the application cache.
 
@@ -196,7 +214,7 @@ The rate limit counts requests by the visitor's address as Laravel reads it. Beh
 | `routing.paths` | `AETHER_CAMPUS_WAYFINDING_ROUTING_PATHS` | unset | The walkways file, absolute or relative to the application. Unset, every request answers `unavailable`. |
 | `routing.snap_distance` | `AETHER_CAMPUS_WAYFINDING_ROUTING_SNAP_DISTANCE` | `75` | How far, in meters, a place may be from the nearest walkway point and still be routed from it. |
 | `routing.walking_speed` | `AETHER_CAMPUS_WAYFINDING_ROUTING_WALKING_SPEED` | `1.2` | The walking speed, in meters a second, behind the estimated time. |
-| `routing.rate_limit` | `AETHER_CAMPUS_WAYFINDING_ROUTING_RATE_LIMIT` | `30` | Route requests one address may make a minute, and, each counted apart, requests to the places and beacons endpoints. |
+| `routing.rate_limit` | `AETHER_CAMPUS_WAYFINDING_ROUTING_RATE_LIMIT` | `30` | Route requests one address may make a minute, and, each counted apart, requests to the places, beacons and anchors endpoints. |
 | `routing.directory_url` | `AETHER_CAMPUS_WAYFINDING_DIRECTORY_URL` | unset | The place directory's page, which a failed route links to. |
 
 ## QR code start points
@@ -212,7 +230,7 @@ Create a collection with the handle `campus_anchors`; the add-on serves its blue
 
 To print a code, open the entry's actions in the Control Panel and choose **Download QR code**, then SVG or PNG and a width from 128 to 2400 pixels. The image holds the page's full address and nothing else, with the place's name printed under the code; the SVG carries a title naming the place and the address for assistive technology.
 
-A code that was never issued, is retired, is a draft, or names a place the directory does not list opens a plain page that says the code is not in use and links to the directory. The page answers the same way for each, so it never tells whether a code existed.
+A code that was never issued, is retired, is a draft, or names a place the directory does not list opens a plain page that says the code is not in use and links to the directory. The page answers the same way for each, so it never tells whether a code existed. An app reads the codes in use from the [anchors endpoint](#anchors-endpoint).
 
 | Key | Environment variable | Default | What it does |
 | --- | --- | --- | --- |

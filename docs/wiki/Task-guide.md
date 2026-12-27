@@ -58,6 +58,8 @@ You want a printed code at a known spot, such as a lobby, that opens a page sayi
 3. In the Control Panel, open the entry's actions and choose **Download QR code**, then SVG or PNG and a width from 128 to 2400 pixels. Print it.
 4. When the printed code is taken down, turn on **Retired**. A retired code opens a page saying it is not in use.
 
+An app that scans a code downloads every code in use from `/!/aether-campus-wayfinding/anchors?site=<handle>` and matches it on the phone, so the site does not learn which code was scanned. [Reference](Reference.md#endpoints) lists the endpoint.
+
 ## List beacons for an app
 
 You want an app that hears a Bluetooth beacon to learn which place it marks, without the site learning which beacon was heard.

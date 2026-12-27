@@ -34,8 +34,8 @@ use UAMSWeb\Aether\PageBuilder\BlockRegistry;
  * namespace, and `routes/actions.php` under `/!/aether-campus-wayfinding/`, and
  * `routes/web.php` from the site's root. `register()` adds the floor plans
  * disk, and `bootAddon()` serves the block's page builder view and the QR code
- * start points and beacons collections' blueprints, limits route, place and
- * beacon requests, serves the floor plans collection's blueprint, creates the
+ * start points and beacons collections' blueprints, limits route, place,
+ * beacon and QR code requests, serves the floor plans collection's blueprint, creates the
  * floor plans container after `statamic:install`, and registers the Campus Map
  * block, unless the host's config turns it off.
  */
@@ -57,9 +57,14 @@ class ServiceProvider extends AddonServiceProvider
     public const string PLACES_LIMITER = 'aether-campus-wayfinding-places';
 
     /**
-     * The rate limiter the beacons endpoint uses, counted apart from the other two.
+     * The rate limiter the beacons endpoint uses, counted apart from the others.
      */
     public const string BEACONS_LIMITER = 'aether-campus-wayfinding-beacons';
+
+    /**
+     * The rate limiter the anchors endpoint uses, counted apart from the others.
+     */
+    public const string ANCHORS_LIMITER = 'aether-campus-wayfinding-anchors';
 
     /**
      * The Vite build of the Control Panel assets. `input` and `publicDirectory`
@@ -107,8 +112,8 @@ class ServiceProvider extends AddonServiceProvider
         // Serve the beacon blueprint as the campus_beacons collection's own
         Blueprint::addNamespace('collections.'.BeaconTable::COLLECTION, __DIR__.'/../resources/collection-blueprints/'.BeaconTable::COLLECTION);
 
-        // Limit route, place and beacon requests from one address to the configured number a minute, each counted apart
-        foreach ([self::ROUTE_LIMITER => 'route', self::PLACES_LIMITER => 'place', self::BEACONS_LIMITER => 'beacon'] as $limiter => $noun) {
+        // Limit route, place, beacon and QR code requests from one address to the configured number a minute, each counted apart
+        foreach ([self::ROUTE_LIMITER => 'route', self::PLACES_LIMITER => 'place', self::BEACONS_LIMITER => 'beacon', self::ANCHORS_LIMITER => 'QR code'] as $limiter => $noun) {
             RateLimiter::for($limiter, static function (Request $request) use ($noun): Limit {
                 $perMinute = config('aether-campus-wayfinding.routing.rate_limit');
 
