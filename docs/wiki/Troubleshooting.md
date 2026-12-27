@@ -44,7 +44,7 @@ The route form is missing from the Campus Map block, or the route endpoint answe
 
 ## Every visitor is told they asked for too many routes
 
-Routes, the places list or the beacon table answer `reason: rate_limited` with status `429` for everyone at once.
+Routes, the places list, the beacon table or the QR code list answer `reason: rate_limited` with status `429` for everyone at once.
 
 **Cause:** the limit counts requests by the visitor's address as Laravel reads it. Behind a load balancer or proxy that Laravel does not trust, every visitor has the proxy's address and shares one limit.
 

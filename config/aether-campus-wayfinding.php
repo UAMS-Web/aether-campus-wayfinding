@@ -52,8 +52,9 @@ return [
     | `snap_distance` is how far, in meters, a place may be from the nearest
     | walkway point and still be routed from it. `walking_speed`, in meters a
     | second, sets the estimated time. `rate_limit` is how many route requests one
-    | address may make a minute, and, each counted apart, how many place lists and beacon tables. `directory_url` is the place directory's page,
-    | which a failed route links to; left unset, no link is given.
+    | address may make a minute, and, each counted apart, how many place lists,
+    | beacon tables and QR code lists. `directory_url` is the place directory's
+    | page, which a failed route links to; left unset, no link is given.
     */
     'routing' => [
         'paths' => env('AETHER_CAMPUS_WAYFINDING_ROUTING_PATHS'),

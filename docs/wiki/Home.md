@@ -7,7 +7,7 @@ What a site gets:
 - **Walking routes**, described step by step in text, step-free on request, across floors inside drawn buildings.
 - **Floor plans**, a page per building with one floor at a time.
 - **QR code start points**, printed codes that open a page saying where the person is standing.
-- **Three JSON endpoints** for an app: places, routes and the beacon table.
+- **Four JSON endpoints** for an app: places, routes, the beacon table and the QR codes in use.
 
 The [README](https://github.com/UAMS-Web/aether-campus-wayfinding#readme) keeps the overview, the requirements, installation and each feature's full description.
 
