@@ -397,7 +397,7 @@ final readonly class RoutePlanner
         if ($found === null) {
             return null;
         }
-        [$way, $doors] = $found;
+        [$way, $doors, $closed] = $found;
         $first = $graph->nodes[$way['nodes'][0]];
         $last = $graph->nodes[$way['nodes'][count($way['nodes']) - 1]];
         $toPath = Geo::meters($start->lat, $start->lng, $first['lat'], $first['lng']);
@@ -436,7 +436,7 @@ final readonly class RoutePlanner
             meters: (int) round($meters),
             seconds: (int) ceil(($meters + $way['wait']) / $speed),
             steps: $steps,
-            notes: $describe ? [...self::notes($start, $destination, $way['edges']), ...($stepFree ? [...$this->joinNotes($graph, $start, $destination, $way['nodes']), ...self::doorNotes($way['nodes'], $way['edges'], $doors)] : []), ...$around] : [],
+            notes: $describe ? [...self::notes($start, $destination, $way['edges']), ...($stepFree ? [...$this->joinNotes($graph, $start, $destination, $way['nodes'], $closed), ...self::doorNotes($way['nodes'], $way['edges'], $doors)] : []), ...$around] : [],
             floorLegs: self::floorLegs($graph, $way['nodes'], $start, $destination),
             floorPlansUrl: $describe && $inside?->building !== null ? RouteOnFloors::url($inside->building, $start->id, $destination->id, $stepFree) : null,
             fromFloor: $floors[0],
@@ -455,7 +455,7 @@ final readonly class RoutePlanner
      * @param  RouteEnd  $destination  Where it ends.
      * @param  bool  $stepFree  Whether it must avoid steps.
      * @param  array{0: array<string, float>, 1: array<string, float>}  $also  Points the start and the destination may join as well, each with its distance in meters.
-     * @return array{0: array{nodes: list<string>, edges: list<Edge>, meters: float, wait: float}, 1: array<string, Entrance>}|null The way and the entrances.
+     * @return array{0: array{nodes: list<string>, edges: list<Edge>, meters: float, wait: float}, 1: array<string, Entrance>, 2: array<string, Entrance>}|null The way, the entrances, and those of them it may not use.
      */
     private function way(PathGraph $graph, RouteEnd $start, RouteEnd $destination, bool $stepFree, array $also = [[], []]): ?array
     {
@@ -503,14 +503,14 @@ final readonly class RoutePlanner
 
         // Join each end where it stands, and at the points another way joined it
         if ($from !== [] && $start->level === null) {
-            $from = $graph->joins($start->lat, $start->lng, $from, $stepFree, $indoors, $closed);
+            $from = $graph->joins($start->lat, $start->lng, $from, $indoors, $closed);
         }
         if ($to !== [] && $destination->level === null) {
-            $to = $graph->joins($destination->lat, $destination->lng, $to, $stepFree, $indoors, $closed);
+            $to = $graph->joins($destination->lat, $destination->lng, $to, $indoors, $closed);
         }
         $way = $this->router->shortest($graph, $from + $also[0], $to + $also[1], $stepFree, $indoors, $closed);
 
-        return $way === null ? null : [$way, $doors];
+        return $way === null ? null : [$way, $doors, $closed];
     }
 
     /**
@@ -588,13 +588,17 @@ final readonly class RoutePlanner
      * @param  RouteEnd  $start  Where the route starts.
      * @param  RouteEnd  $destination  Where it ends.
      * @param  list<string>  $nodes  The nodes passed, in order.
+     * @param  array<string, Entrance>  $closed  The entrances the route may not use, by their outdoor node key.
      * @return list<string> The notes.
      */
-    private function joinNotes(PathGraph $graph, RouteEnd $start, RouteEnd $destination, array $nodes): array
+    private function joinNotes(PathGraph $graph, RouteEnd $start, RouteEnd $destination, array $nodes, array $closed): array
     {
         $within = self::number(config('aether-campus-wayfinding.routing.snap_distance'), 75.0);
         $notes = [];
-        $part = $graph->parts([$nodes[0]], true, true, [])[0] ?? [];
+
+        // Take what the route itself could reach: a building it may not go through joins nothing
+        $indoors = $start->level !== null || $destination->level !== null;
+        $part = $graph->parts([$nodes[0]], true, $indoors, $closed)[0] ?? [];
         foreach ([$start, $destination] as $end) {
             $near = $end->level === null ? $graph->near($end->lat, $end->lng, $within, false) : [];
             asort($near);

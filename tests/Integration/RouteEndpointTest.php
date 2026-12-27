@@ -163,8 +163,9 @@ it('joins the walkways past the nearest point when no way leads on from it', fun
  * court, with a ramp of 100 m between the same two points.
  *
  * @param  bool  $ramp  Whether the ramp is there.
+ * @param  list<array<string, mixed>>  $more  Features to add.
  */
-function seedStairs(bool $ramp = true): void
+function seedStairs(bool $ramp = true, array $more = []): void
 {
     seedRoutes();
     saveFacility('poi-gate', 'point_of_interest', ['title' => 'Gate', 'map' => ['lat' => 10.0, 'lng' => 20.0]]);
@@ -173,6 +174,7 @@ function seedStairs(bool $ramp = true): void
         walkway([[10.0, 20.0], [10.00018, 20.0]], ['name' => 'Stairs', 'steps' => true]),
         ...($ramp ? [walkway([[10.0, 20.0], [10.00009, 20.000447], [10.00018, 20.0]], ['name' => 'Ramp'])] : []),
         walkway([[10.00018, 20.0], [10.00108, 20.0]], ['name' => 'Upper Path']),
+        ...$more,
     ]));
 }
 
@@ -189,6 +191,31 @@ it('never crosses stairs near an end of a step-free route, and says so when a ro
         ->and($back->json('route.distance'))->toBe($stepFree->json('route.distance'))
         ->and($any->json('route.geometry.coordinates'))->toEqual([[20.0, 10.0], [20.0, 10.00018], [20.0, 10.00108]])
         ->and(implode(' ', instructions($any)))->toContain('along Stairs for 20 m. This part has steps.');
+});
+
+it('says so too when only a building the route does not go through joins the two levels', function (): void {
+    seedStairs(ramp: false, more: [
+        walkway([[10.0, 20.0], [10.0, 20.0005]], ['name' => 'Lower Path']),
+        connector([10.0, 20.0005], ['kind' => 'entrance', 'level' => 1]),
+        walkway([[10.0, 20.0005], [10.0001, 20.0005]], ['level' => 1]),
+        connector([10.0001, 20.0005], ['kind' => 'elevator', 'levels' => [1, 2]]),
+        walkway([[10.0001, 20.0005], [10.0005, 20.0005]], ['level' => 2]),
+        connector([10.0005, 20.0005], ['kind' => 'entrance', 'level' => 2]),
+        walkway([[10.0005, 20.0005], [10.00108, 20.0]], ['name' => 'Hill Path']),
+    ]);
+
+    $response = requestRoute($this, ['from' => 'poi-gate', 'to' => 'poi-court', 'step_free' => '1'])->assertOk();
+
+    expect($response->json('route.notes'))->toBe(['The way between Gate and the walkways may have steps.'])
+        ->and($response->json('route.summary'))->toEndWith(', on step-free walkways');
+});
+
+it('takes the ramp from its foot when the place stands beside the stairs on their other side', function (): void {
+    seedStairs(ramp: false, more: [walkway([[10.0, 20.0], [10.00018, 20.00018], [10.00018, 20.0]], ['name' => 'Ramp'])]);
+    saveFacility('poi-gate', 'point_of_interest', ['title' => 'Gate', 'map' => ['lat' => 10.000081, 'lng' => 19.999973]]);
+
+    expect(requestRoute($this, ['from' => 'poi-gate', 'to' => 'poi-court', 'step_free' => '1'])->assertOk()->json('route.geometry.coordinates'))
+        ->toEqual([[19.999973, 10.000081], [20.0, 10.0], [20.00018, 10.00018], [20.0, 10.00018], [20.0, 10.00108]]);
 });
 
 it('takes the ramp from the foot of stairs, even beside the walkway at their top', function (): void {

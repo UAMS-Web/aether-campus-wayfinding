@@ -179,21 +179,21 @@ final readonly class PathGraph
      * @param  float  $lat  The place's latitude.
      * @param  float  $lng  The place's longitude.
      * @param  non-empty-array<string, float>  $near  The distance in meters to each node near it, by the node's key.
-     * @param  bool  $stepFree  Whether to leave out every edge with steps.
      * @param  bool  $indoors  Whether the way may go through entrances.
      * @param  array<string, mixed>  $closed  The outdoor node keys of entrances the way may not use, as keys.
      * @return array<string, float> The nodes to join, a part of those given.
      */
-    public function joins(float $lat, float $lng, array $near, bool $stepFree, bool $indoors, array $closed): array
+    public function joins(float $lat, float $lng, array $near, bool $indoors, array $closed): array
     {
         asort($near);
         $nearest = array_key_first($near);
         $joins = [$nearest => $near[$nearest]];
 
-        // Take the stretch the place stands closest to the side of
+        // Take the stretch the place stands closest to the side of, stairs too on a step-free
+        // route: what lies past stairs beside the place is across them
         $least = $near[$nearest];
         foreach ($this->edges[$nearest] ?? [] as $edge) {
-            if (isset($edge['kind']) || ! Router::usable($nearest, $edge, $stepFree, $indoors, $closed)) {
+            if (isset($edge['kind']) || ! Router::usable($nearest, $edge, false, $indoors, $closed)) {
                 continue;
             }
             $beside = Geo::beside($lat, $lng, $this->nodes[$nearest], $this->nodes[$edge['to']]);
