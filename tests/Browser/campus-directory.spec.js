@@ -80,6 +80,52 @@ test('filters by category, says when nothing is found, and returns with the back
     await expect(page.getByRole('status')).toHaveText('5 places, A to Z.')
 })
 
+test('returns the search field to the search the back button shows, with focus still in it', async ({ page }) => {
+    await serveSearches(page)
+    await page.goto(list)
+    const field = page.getByLabel('Name or keyword')
+    await field.fill('drugstore')
+    await field.press('Enter')
+    await expect(page.getByRole('status')).toHaveText('1 place found.')
+    await field.fill('xylophone')
+    await field.press('Enter')
+    await expect(page.getByRole('status')).toHaveText('No places found.')
+    await expect(field).toBeFocused()
+
+    await page.goBack()
+    await expect(page.getByRole('status')).toHaveText('1 place found.')
+    await expect(field).toHaveValue('drugstore')
+})
+
+test('keeps the latest search when an earlier one is answered last', async ({ page }) => {
+    await serveSearches(page)
+    // Hold the first search's answer until the second is shown
+    let release
+    const held = new Promise((resolve) => {
+        release = resolve
+    })
+    await page.route(/\/campus\/directory\/?\?q=xylophone$/, async (route) => {
+        await held
+        await route.fallback()
+    })
+    await page.goto(list)
+    const field = page.getByLabel('Name or keyword')
+    await field.fill('xylophone')
+    await field.press('Enter')
+    await field.fill('drugstore')
+    await field.press('Enter')
+    await expect(page.getByRole('status')).toHaveText('1 place found.')
+
+    const answered = page.waitForResponse(/q=xylophone$/)
+    release()
+    await (await answered).finished()
+    await page.waitForTimeout(250)
+
+    await expect(page.getByRole('status')).toHaveText('1 place found.')
+    await expect(page.getByRole('list', { name: 'Places' }).getByRole('listitem')).toHaveCount(1)
+    await expect(page).toHaveURL(/\?q=drugstore$/)
+})
+
 test('shows every place again from the link a search offers', async ({ page }) => {
     await serveSearches(page)
     await page.goto(list)

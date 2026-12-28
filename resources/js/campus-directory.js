@@ -20,21 +20,30 @@ function enhance(root) {
         return
     }
 
+    // How many searches were asked for, so only the latest one's answer is used
+    let asked = 0
+
     /**
      * Fetch the page for an address and show its results here.
      *
      * @param {string} url The address to fetch.
-     * @returns {Promise<boolean>} Whether the results were shown.
+     * @param {boolean} traversed Whether the back or forward button asked, so every field follows the address.
+     * @returns {Promise<boolean|null>} Whether the results were shown, or null when a later search has taken this one's place.
      */
-    async function show(url) {
+    async function show(url, traversed = false) {
+        const question = ++asked
         root.setAttribute('aria-busy', 'true')
         try {
             const response = await fetch(url, { headers: { Accept: 'text/html' } })
-            if (!response.ok) {
+            const html = response.ok ? await response.text() : null
+            if (question !== asked) {
+                return null
+            }
+            if (html === null) {
                 return false
             }
             // Find this directory in the page by its place among the page's directories
-            const page = new DOMParser().parseFromString(await response.text(), 'text/html')
+            const page = new DOMParser().parseFromString(html, 'text/html')
             const index = [...document.querySelectorAll('[data-campus-directory]')].indexOf(root)
             const fresh = page.querySelectorAll('[data-campus-directory]')[index]
             const freshResults = fresh?.querySelector('[data-campus-directory-results]')
@@ -44,21 +53,25 @@ function enhance(root) {
                 return false
             }
 
-            // Take the new results and form, keeping the field that has focus as it is
+            // Take the new results and form, keeping what is being typed unless the address went back or forward
             results.replaceChildren(...freshResults.childNodes)
-            syncForm(form, freshForm)
+            syncForm(form, freshForm, !traversed)
 
             // Clear the status first, so the same count said twice is announced again
             status.textContent = ''
             window.setTimeout(() => {
-                status.textContent = freshStatus.textContent
+                if (question === asked) {
+                    status.textContent = freshStatus.textContent
+                }
             }, 100)
 
             return true
         } catch {
-            return false
+            return question === asked ? false : null
         } finally {
-            root.removeAttribute('aria-busy')
+            if (question === asked) {
+                root.removeAttribute('aria-busy')
+            }
         }
     }
 
@@ -69,9 +82,10 @@ function enhance(root) {
         event.preventDefault()
         const url = new URL(form.action || window.location.href, window.location.href)
         url.search = searchQuery(new FormData(form))
-        if (await show(url.href)) {
+        const shown = await show(url.href)
+        if (shown) {
             window.history.pushState({ campusDirectory: true }, '', url.href)
-        } else {
+        } else if (shown === false) {
             window.location.assign(url.href)
         }
     })
@@ -82,17 +96,18 @@ function enhance(root) {
             return
         }
         event.preventDefault()
-        if (await show(link.href)) {
+        const shown = await show(link.href)
+        if (shown) {
             window.history.pushState({ campusDirectory: true }, '', link.href)
             form.querySelector('input[name="q"]')?.focus()
-        } else {
+        } else if (shown === false) {
             window.location.assign(link.href)
         }
     })
 
     window.addEventListener('popstate', () => {
-        show(window.location.href).then((shown) => {
-            if (!shown) {
+        show(window.location.href, true).then((shown) => {
+            if (shown === false) {
                 window.location.reload()
             }
         })
@@ -105,11 +120,12 @@ function enhance(root) {
  *
  * @param {HTMLFormElement} form The form on the page.
  * @param {Element} fresh The form fetched.
+ * @param {boolean} keepFocused Whether the field that has focus keeps its words.
  */
-function syncForm(form, fresh) {
+function syncForm(form, fresh, keepFocused) {
     for (const field of form.querySelectorAll('input[name], select[name]')) {
         const match = fresh.querySelector(`[name="${field.name}"]`)
-        if (match && field !== document.activeElement) {
+        if (match && !(keepFocused && field === document.activeElement)) {
             field.value = match.value
         }
     }

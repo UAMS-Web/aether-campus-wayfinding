@@ -95,6 +95,7 @@ export function enhance(root) {
         return null
     }
 
+    const list = root.querySelector('[data-campus-map-list]')
     const toggle = controls.querySelector('[data-campus-map-toggle]')
     const locate = controls.querySelector('[data-campus-map-locate]')
     let map = null
@@ -104,6 +105,7 @@ export function enhance(root) {
     let failed = false
     let route = null
     let routeEnds = []
+    let styled = false
     let loaded = false
 
     /**
@@ -133,9 +135,11 @@ export function enhance(root) {
     }
 
     /**
-     * Take the map away and leave the list, which holds every place, saying why.
+     * Take the map away and leave the list, which holds every place, saying why. Focus on
+     * anything that goes with the map moves to the place selected, or to the list.
      */
     function fail() {
+        const held = root.contains(document.activeElement) && document.activeElement.closest('[data-campus-map-canvas], [data-campus-map-controls], [data-campus-map-show]')
         failed = true
         map?.remove()
         map = null
@@ -147,6 +151,12 @@ export function enhance(root) {
             if (show) {
                 show.hidden = true
             }
+        }
+        if (held && selected) {
+            selected.item.focus()
+        } else if (held && list) {
+            list.tabIndex = -1
+            list.focus()
         }
         announce('The map cannot be shown here. The list of places is complete.')
     }
@@ -180,13 +190,17 @@ export function enhance(root) {
         map.addControl(new NavigationControl({ showCompass: false }), 'top-right')
         map.addControl(panControl(), 'top-right')
 
-        // A style that fails before the map loads takes the map away; a tile that fails later is only reported
+        // A style that does not load takes the map away; a tile or icon that fails after it, even
+        // before the map's own `load` event, leaves the map and is only reported
+        map.on('style.load', () => {
+            styled = true
+        })
         map.on('load', () => {
             loaded = true
             paintRoute()
         })
         map.on('error', () => {
-            if (loaded) {
+            if (styled) {
                 announce('Part of the map could not be loaded. The list of places is complete.')
             } else {
                 fail()
@@ -255,6 +269,13 @@ export function enhance(root) {
         if (fromList && canvas.hidden) {
             setOpen(true)
         }
+        // A map that failed on opening has said so; focus the place here too, since Safari does not
+        // focus a button that is clicked, so `fail()` finds no focus to move
+        if (failed) {
+            place.item.focus()
+
+            return
+        }
         if (map && place.lat !== null) {
             place.marker?.setAttribute('aria-current', 'true')
             map.easeTo({ center: [place.lng, place.lat], zoom: Math.max(map.getZoom(), POINT_ZOOM) })
@@ -267,6 +288,7 @@ export function enhance(root) {
 
         // Move focus where the person is going next, and say what was selected
         if (fromList && map) {
+            canvas.scrollIntoView({ block: 'nearest' })
             place.marker?.focus({ preventScroll: true })
         } else {
             place.item.scrollIntoView({ block: 'nearest' })
