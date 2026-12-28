@@ -90,6 +90,32 @@ it('says when a building has no step-free entrance and uses its main one', funct
         ->and($response->json('route.notes'))->toBe(['No step-free entrance is recorded for Annex, so the route ends at its main entrance.']);
 });
 
+it('reaches a place with no point of its own by a step-free entrance of its building on a step-free route', function (string $stepFree, array $last, array $notes, string $arrive): void {
+    seedRoutes();
+    saveFacility('poi-desk', 'point_of_interest', ['title' => 'Lobby Desk', 'building' => ['building-1']]);
+
+    $response = requestRoute($this, ['from' => 'poi-pharmacy', 'to' => 'poi-desk', 'step_free' => $stepFree])->assertOk();
+    $coordinates = $response->json('route.geometry.coordinates');
+    $steps = instructions($response);
+
+    expect(is_array($coordinates) ? end($coordinates) : null)->toBe($last)
+        ->and($response->json('route.notes'))->toBe($notes)
+        ->and(end($steps))->toBe($arrive);
+})->with([
+    'step-free' => ['1', [-20.02, 10.05], [], 'Arrive at Lobby Desk, East door. The east door opens by itself.'],
+    'any' => ['0', [-20.0201, 10.0501], [], 'Arrive at Lobby Desk.'],
+]);
+
+it('says when the building of a place with no point of its own has no step-free entrance', function (): void {
+    seedRoutes();
+    saveFacility('poi-desk', 'point_of_interest', ['title' => 'Annex Desk', 'building' => ['building-5']]);
+
+    $response = requestRoute($this, ['from' => 'poi-cafe', 'to' => 'poi-desk', 'step_free' => '1'])->assertOk();
+
+    expect($response->json('route.summary'))->toEndWith(', on step-free walkways')
+        ->and($response->json('route.notes'))->toBe(['No step-free entrance is recorded for Annex, so the route ends at its main entrance.']);
+});
+
 it('says when the step-free entrance of a building has no location yet', function (): void {
     seedRoutes();
     saveFacility('building-5', 'building', [
@@ -114,7 +140,7 @@ it('uses the own point of a building, with a note, when it has no entrances on a
         ->and($response->json('route.notes'))->toBe(['No step-free entrance is recorded for Lodge, so the route ends at its main entrance.']);
 });
 
-it('joins the walkways wherever the whole way is shortest, not only at the nearest point', function (string $stepFree, string $reason): void {
+it('joins the walkways past the nearest point when no way leads on from it', function (string $stepFree, string $reason): void {
     seedRoutes();
     saveFacility('poi-gate', 'point_of_interest', ['title' => 'Gate', 'map' => ['lat' => 10.0, 'lng' => 19.9999]]);
     saveFacility('poi-court', 'point_of_interest', ['title' => 'Court', 'map' => ['lat' => 10.0, 'lng' => 20.002]]);
@@ -131,6 +157,131 @@ it('joins the walkways wherever the whole way is shortest, not only at the neare
     'step-free, past the dead-end stub' => ['1', 'Head east along Ramp for 222 m.'],
     'any, over the stairs' => ['0', 'Head east along Stub for 109 m.'],
 ]);
+
+/**
+ * A flight of stairs 20 m long, from a gate up to a path that leads to a
+ * court, with a ramp of 100 m between the same two points.
+ *
+ * @param  bool  $ramp  Whether the ramp is there.
+ * @param  list<array<string, mixed>>  $more  Features to add.
+ */
+function seedStairs(bool $ramp = true, array $more = []): void
+{
+    seedRoutes();
+    saveFacility('poi-gate', 'point_of_interest', ['title' => 'Gate', 'map' => ['lat' => 10.0, 'lng' => 20.0]]);
+    saveFacility('poi-court', 'point_of_interest', ['title' => 'Court', 'map' => ['lat' => 10.00108, 'lng' => 20.0]]);
+    config()->set('aether-campus-wayfinding.routing.paths', writePathFile([
+        walkway([[10.0, 20.0], [10.00018, 20.0]], ['name' => 'Stairs', 'steps' => true]),
+        ...($ramp ? [walkway([[10.0, 20.0], [10.00009, 20.000447], [10.00018, 20.0]], ['name' => 'Ramp'])] : []),
+        walkway([[10.00018, 20.0], [10.00108, 20.0]], ['name' => 'Upper Path']),
+        ...$more,
+    ]));
+}
+
+it('never crosses stairs near an end of a step-free route, and says so when a route uses them', function (): void {
+    seedStairs();
+
+    $stepFree = requestRoute($this, ['from' => 'poi-gate', 'to' => 'poi-court', 'step_free' => '1'])->assertOk();
+    $back = requestRoute($this, ['from' => 'poi-court', 'to' => 'poi-gate', 'step_free' => '1'])->assertOk();
+    $any = requestRoute($this, ['from' => 'poi-gate', 'to' => 'poi-court'])->assertOk();
+
+    expect($stepFree->json('route.geometry.coordinates'))->toEqual([[20.0, 10.0], [20.000447, 10.00009], [20.0, 10.00018], [20.0, 10.00108]])
+        ->and($stepFree->json('route.distance'))->toBeBetween(198, 202)
+        ->and($stepFree->json('route.summary'))->toEndWith(', step-free')
+        ->and($back->json('route.distance'))->toBe($stepFree->json('route.distance'))
+        ->and($any->json('route.geometry.coordinates'))->toEqual([[20.0, 10.0], [20.0, 10.00018], [20.0, 10.00108]])
+        ->and(implode(' ', instructions($any)))->toContain('along Stairs for 20 m. This part has steps.');
+});
+
+it('says so too when only a building the route does not go through joins the two levels', function (): void {
+    seedStairs(ramp: false, more: [
+        walkway([[10.0, 20.0], [10.0, 20.0005]], ['name' => 'Lower Path']),
+        connector([10.0, 20.0005], ['kind' => 'entrance', 'level' => 1]),
+        walkway([[10.0, 20.0005], [10.0001, 20.0005]], ['level' => 1]),
+        connector([10.0001, 20.0005], ['kind' => 'elevator', 'levels' => [1, 2]]),
+        walkway([[10.0001, 20.0005], [10.0005, 20.0005]], ['level' => 2]),
+        connector([10.0005, 20.0005], ['kind' => 'entrance', 'level' => 2]),
+        walkway([[10.0005, 20.0005], [10.00108, 20.0]], ['name' => 'Hill Path']),
+    ]);
+
+    $response = requestRoute($this, ['from' => 'poi-gate', 'to' => 'poi-court', 'step_free' => '1'])->assertOk();
+
+    expect($response->json('route.notes'))->toBe(['The way between Gate and the walkways may have steps.'])
+        ->and($response->json('route.summary'))->toEndWith(', on step-free walkways');
+});
+
+it('takes the ramp from its foot when the place stands beside the stairs on their other side', function (): void {
+    seedStairs(ramp: false, more: [walkway([[10.0, 20.0], [10.00018, 20.00018], [10.00018, 20.0]], ['name' => 'Ramp'])]);
+    saveFacility('poi-gate', 'point_of_interest', ['title' => 'Gate', 'map' => ['lat' => 10.000081, 'lng' => 19.999973]]);
+
+    expect(requestRoute($this, ['from' => 'poi-gate', 'to' => 'poi-court', 'step_free' => '1'])->assertOk()->json('route.geometry.coordinates'))
+        ->toEqual([[19.999973, 10.000081], [20.0, 10.0], [20.00018, 10.00018], [20.0, 10.00018], [20.0, 10.00108]]);
+});
+
+it('says so when the straight way from a place to the walkways crosses stairs', function (bool $closed): void {
+    seedStairs();
+    saveFacility('poi-court', 'point_of_interest', ['title' => 'Court', 'map' => ['lat' => 10.0, 'lng' => 20.000913]]);
+    config()->set('aether-campus-wayfinding.routing.paths', writePathFile([
+        walkway([[9.999892, 20.000046], [10.000108, 20.000046]], ['name' => 'Stairs', 'steps' => true, 'closed' => $closed]),
+        walkway([[10.0, 20.000091], [10.000108, 20.000091], [10.000108, 20.000046]], ['name' => 'Terrace']),
+        walkway([[10.0, 20.000091], [10.0, 20.000913]], ['name' => 'Long Walk']),
+    ]));
+
+    $response = requestRoute($this, ['from' => 'poi-gate', 'to' => 'poi-court', 'step_free' => '1'])->assertOk();
+
+    expect($response->json('route.notes'))->toBe(['The way between Gate and the walkways may have steps.'])
+        ->and($response->json('route.summary'))->toEndWith(', on step-free walkways');
+})->with([
+    'open stairs' => [false],
+    'closed stairs' => [true],
+]);
+
+it('walks back to the nearer end of a stretch when stairs lie before the other', function (): void {
+    seedStairs();
+    saveFacility('poi-gate', 'point_of_interest', ['title' => 'Gate', 'map' => ['lat' => 10.000036, 'lng' => 20.000073]]);
+    saveFacility('poi-court', 'point_of_interest', ['title' => 'Court', 'map' => ['lat' => 10.0, 'lng' => 20.000913]]);
+    config()->set('aether-campus-wayfinding.routing.paths', writePathFile([
+        walkway([[10.0, 20.0], [10.0, 20.000182], [10.0, 20.000913]], ['name' => 'Long Walk']),
+        walkway([[10.000009, 20.000128], [10.00009, 20.000128]], ['name' => 'Stairs', 'steps' => true]),
+    ]));
+
+    $response = requestRoute($this, ['from' => 'poi-gate', 'to' => 'poi-court', 'step_free' => '1'])->assertOk();
+
+    expect($response->json('route.geometry.coordinates'))->toEqual([[20.000073, 10.000036], [20.0, 10.0], [20.000182, 10.0], [20.000913, 10.0]]);
+});
+
+it('takes the ramp from the foot of stairs, even beside the walkway at their top', function (): void {
+    seedRoutes();
+    saveFacility('poi-gate', 'point_of_interest', ['title' => 'Gate', 'map' => ['lat' => 10.0, 'lng' => 20.00015]]);
+    saveFacility('poi-court', 'point_of_interest', ['title' => 'Court', 'map' => ['lat' => 10.00005, 'lng' => 20.001]]);
+    config()->set('aether-campus-wayfinding.routing.paths', writePathFile([
+        walkway([[10.0, 20.0], [10.00005, 20.0]], ['name' => 'Stairs', 'steps' => true]),
+        walkway([[10.0, 20.0], [10.000025, 19.9998], [10.00005, 20.0]], ['name' => 'Ramp']),
+        walkway([[10.00005, 20.0], [10.00005, 20.0005], [10.00005, 20.001]], ['name' => 'Upper Path']),
+    ]));
+
+    expect(requestRoute($this, ['from' => 'poi-gate', 'to' => 'poi-court', 'step_free' => '1'])->assertOk()->json('route.geometry.coordinates'))
+        ->toEqual([[20.00015, 10.0], [20.0, 10.0], [19.9998, 10.000025], [20.0, 10.00005], [20.0005, 10.00005], [20.001, 10.00005]]);
+});
+
+it('says when the way from a place to the walkways of a step-free route may have steps', function (): void {
+    seedStairs(ramp: false);
+
+    $response = requestRoute($this, ['from' => 'poi-gate', 'to' => 'poi-court', 'step_free' => '1'])->assertOk();
+
+    expect($response->json('route.notes'))->toBe(['The way between Gate and the walkways may have steps.'])
+        ->and($response->json('route.summary'))->toEndWith(', on step-free walkways');
+});
+
+it('goes on from a place beside a stretch without walking back to its nearer end', function (): void {
+    seedRoutes();
+    saveFacility('poi-gate', 'point_of_interest', ['title' => 'Gate', 'map' => ['lat' => 10.0004, 'lng' => 20.00002]]);
+    saveFacility('poi-court', 'point_of_interest', ['title' => 'Court', 'map' => ['lat' => 10.002, 'lng' => 20.0]]);
+    config()->set('aether-campus-wayfinding.routing.paths', writePathFile([walkway([[10.0, 20.0], [10.0009, 20.0], [10.002, 20.0]], ['name' => 'Long Walk'])]));
+
+    expect(requestRoute($this, ['from' => 'poi-gate', 'to' => 'poi-court'])->assertOk()->json('route.geometry.coordinates'))
+        ->toEqual([[20.00002, 10.0004], [20.0, 10.0009], [20.0, 10.002]]);
+});
 
 it('names a place of interest passed on the way, but never either end of the route', function (): void {
     seedRoutes();
