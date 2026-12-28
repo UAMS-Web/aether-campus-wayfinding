@@ -25,7 +25,8 @@ use UAMSWeb\Aether\Campus\Contracts\ResolvesFacilityParking;
  *
  * A point of interest's coordinate is the `resolved_coordinate` computed value
  * that add-on gives it: its own map point, otherwise its building's main
- * entrance. A facility's is its own `map` point, its main entrance. A place with
+ * entrance. A facility's is its own `map` point, its main entrance, or the point
+ * of the entrance a building records as its main one. A place with
  * neither is still listed, and has no marker. A facility's address and parking
  * come from the resolvers that add-on binds, which fill in what an entry
  * inherits from the facility it sits in. Resolve the directory from the
@@ -224,6 +225,19 @@ final readonly class PlaceDirectory
     }
 
     /**
+     * A facility's own point, or that of the entrance a building records as its
+     * main one when it stores none, as a route to it uses.
+     *
+     * @param  Entry  $facility  The facility.
+     * @return array{lat: float, lng: float}|null The point.
+     */
+    private static function facilityPoint(Entry $facility): ?array
+    {
+        return self::point($facility->value('map'))
+            ?? self::point(self::entrancesSource($facility)->getComputed('resolved_main_entrance_coordinate'));
+    }
+
+    /**
      * A supplied place's point, when it is one on the globe.
      *
      * @param  SuppliedPlace  $place  The place.
@@ -264,7 +278,7 @@ final readonly class PlaceDirectory
         if (! $building instanceof Entry) {
             return null;
         }
-        $point = self::point($building->value('map'));
+        $point = self::facilityPoint($building);
         if ($point !== null) {
             return $point;
         }
@@ -420,8 +434,8 @@ final readonly class PlaceDirectory
         $supplied = $this->suppliedAs($entry, $kind);
         $name = $supplied instanceof SuppliedPlace ? trim($supplied->title) : $title;
 
-        // Read the main entrance point the facility stores, or the supplied one when it stores none
-        $point = self::point($entry->value('map')) ?? ($supplied instanceof SuppliedPlace ? self::suppliedPoint($supplied) : null);
+        // Read the main entrance point the facility records, or the supplied one when it records none
+        $point = self::facilityPoint($entry) ?? ($supplied instanceof SuppliedPlace ? self::suppliedPoint($supplied) : null);
 
         return new Place(
             id: $id,

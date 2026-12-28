@@ -27,7 +27,7 @@ Last reviewed 2026-12-25, against the browser pages `tests/Browser/CampusMapPage
 | 1.4.2 Audio Control | A | Not applicable | No audio. |
 | 1.4.3 Contrast (Minimum) | AA | Supported | The axe-core color contrast rule is clean on every view for the text the add-on draws. Labels drawn into the map come from the host's map style: manual check 6. |
 | 1.4.4 Resize Text | AA | Supported | Page zoom: the 320-pixel reflow check. Text-only zoom to 200 percent: manual check 2. |
-| 1.4.5 Images of Text | AA | Supported | The add-on draws no text as an image. A floor plan uploaded as an image is a diagram, and its places are also listed as text. |
+| 1.4.5 Images of Text | AA | Supported | The add-on draws no text as an image. A floor plan is drawn from its GeoJSON file as a diagram, and its places are also listed as text. |
 | 1.4.10 Reflow | AA | Supported | No browser page scrolls sideways at 320 pixels wide as first loaded, nor either route page with a route shown (`accessibility.spec.js`). Two of those pages hold a place or category name longer than the screen is wide. A page after a place is selected is not checked. The map itself is two-dimensional content, which the criterion exempts. |
 | 1.4.11 Non-text Contrast | AA | Gap | Not yet measured: manual check 6. |
 | 1.4.12 Text Spacing | AA | Supported | No text is clipped under the criterion's spacing on any browser page as first loaded (`accessibility.spec.js`). |

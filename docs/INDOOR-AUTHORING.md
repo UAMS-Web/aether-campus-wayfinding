@@ -23,7 +23,7 @@ The steps use [QGIS](https://qgis.org/), which is free and runs on Windows, macO
 
 1. Create a project whose coordinate reference system is **WGS 84 (EPSG:4326)**, so coordinates are longitude and latitude as GeoJSON stores them.
 2. Add the building's floor plans as a background for each floor: the same `.geojson` plans uploaded to its Floor Plan entries, or the architect's drawings, georeferenced over a base map.
-3. Open the walkways file as a layer, or create a new GeoJSON line layer with the fields `level` (integer), `name` (text), `steps` (boolean) and `closed` (boolean). Create a GeoJSON point layer for connectors and entrances with `kind` (text), `levels` (a list of integers, or text, see below), `level` (integer), `name` (text), `steps` (boolean) and `closed` (boolean).
+3. Open the walkways file as a layer, or create a new GeoJSON line layer with the fields `level` (integer), `name` (text), `steps` (boolean), `surface` (text), `slope` (text) and `closed` (boolean). Create a GeoJSON point layer for connectors and entrances with `kind` (text), `levels` (a list of integers, or text, see below), `level` (integer), `name` (text), `steps` (boolean) and `closed` (boolean).
 4. Turn on snapping (**Project > Snapping Options**): snap to **vertex**, with a tolerance of about 10 pixels, on both layers. Turn on **topological editing**, so moving a shared point moves it in every line that has it.
 
 ## Drawing corridors
@@ -55,7 +55,7 @@ The file has no room features. A room is reached by its door:
 - **Draw one point per stair, elevator, escalator or ramp between floors**, exactly on a corridor point on every level it serves. Snapping to the corridor's vertex on one level puts the point at the same place on every level, so draw the corridors of each floor with a point at the connector's place.
 - **`kind`** is one of `stairs`, `elevator`, `escalator` or `ramp`. Stairs and escalators count as steps, so a step-free route never takes them.
 - **`levels`** lists every level the connector stops at: an elevator serving floors 1 to 4 is `[1, 2, 3, 4]`. A route counts an elevator's wait, so it takes stairs beside an elevator for up to three levels. If the field is a text field, check after export that `levels` is a JSON list of numbers, such as `"levels": [1, 2]`, not the text `"[1, 2]"`; the check reports the text form as an invalid connector.
-- **`name`** is what a sign calls it ("Elevator A", "North stair"); routes will use it in their steps.
+- **`name`** is what a sign calls it ("Elevator A", "North stair"). A route's notes use it when the connector is closed; the step itself says "Take the elevator to Level 3."
 - **An elevator out of service** is closed with `closed: true` until it is back.
 
 ## Exporting
