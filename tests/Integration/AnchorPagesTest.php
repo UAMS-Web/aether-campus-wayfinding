@@ -29,7 +29,20 @@ it("opens a code's page with the route starting at its place", function (): void
         ->toContain('<a href="/campus/buildings/building-1/floors/level-1">See the floor plan</a>')
         ->toContain('<a href="/campus/directory/poi-clinic">Clinic in the campus directory</a>')
         ->toMatch('/<select id="campus-map-\d+-route-from"[^>]*>.*<option value="poi-clinic"\s+selected\s/s')
+        ->toMatch('#<form class="campus-map__route".*The start is set to Clinic\. Choose where you are going\..*</form>#s')
         ->and(preg_match_all('/\sselected\s/', $html))->toBe(1);
+});
+
+it('says nothing of a route on a site with no walkways', function (): void {
+    seedAnchors();
+    config()->set('aether-campus-wayfinding.routing.paths');
+
+    $html = $this->get('/campus/at/k7m2p9qx')->assertOk()->getContent();
+
+    expect($html)->toContain('<h1>You are at Clinic</h1>')
+        ->toContain('data-campus-map')
+        ->not->toContain('Choose where you are going')
+        ->not->toContain('walking route');
 });
 
 it("opens a building's code on the building's first floor", function (): void {

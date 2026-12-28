@@ -6,7 +6,9 @@
     controls and canvas start hidden, so a page without JavaScript shows the list
     alone and no control that cannot work. When the site has walkways, the route
     form and its result come first, before the map in reading order, and start
-    hidden for the same reason; the result is text, so it needs no map.
+    hidden for the same reason; the result is text, so it needs no map. A start
+    the page chose, as a QR code page does, is said in the form, so it shows only
+    where a route can be asked for.
 --}}
 <section class="campus-map" id="{{ $id }}" aria-labelledby="{{ $id }}-heading" data-campus-map
     @if ($styleUrl !== null)
@@ -22,6 +24,10 @@
             @if ($directoryUrl !== null) data-directory-url="{{ $directoryUrl }}" @endif
             hidden novalidate>
             <h3 id="{{ $id }}-route-heading" class="campus-map__route-heading">Walking route</h3>
+            @php($start = $from === null ? null : collect($routePlaces)->firstWhere('id', $from))
+            @if ($start !== null)
+                <p class="campus-map__route-start">The start is set to {{ $start->title }}. Choose where you are going.</p>
+            @endif
             @foreach (['from' => 'From', 'to' => 'To'] as $field => $label)
                 <p class="campus-map__route-field">
                     <label for="{{ $id }}-route-{{ $field }}">{{ $label }}</label>
