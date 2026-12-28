@@ -65,7 +65,8 @@ final readonly class Route
     /**
      * The distance and time as one line, such as "350 m, about 5 minutes on foot".
      * A step-free route says "step-free" only when both ends are step-free too;
-     * when an end is a building's main entrance instead, it says the walkways are.
+     * when an end is a building's main entrance instead, or the way from an end to
+     * the walkways may have steps, it says the walkways are.
      */
     public function summary(): string
     {

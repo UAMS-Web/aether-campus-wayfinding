@@ -10,7 +10,6 @@
         @if ($anchor->place->floor !== null)
             <p class="campus-anchor__floor">Floor: {{ $anchor->place->floor }}</p>
         @endif
-        <p>The walking route below starts here. Choose where you are going.</p>
         <ul class="campus-anchor__links">
             @if ($anchor->floorUrl !== null)
                 <li><a href="{{ $anchor->floorUrl }}">See the floor plan</a></li>
