@@ -37,7 +37,7 @@
     @endif
 
     @if ($current === null)
-        <p class="floor-plans__none" data-floor-plans-none>Floor plans are not available for this building. Its places are listed below.</p>
+        <p class="floor-plans__none" data-floor-plans-none>Floor plans are not available for this building.@if ($building->elsewhere !== []) Its places are listed below.@endif</p>
     @else
         @if ($building->fellBack)
             <p class="floor-plans__notice" data-floor-plans-fallback>That floor was not found, so the first floor is shown.</p>

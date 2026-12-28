@@ -134,6 +134,101 @@ final readonly class PathGraph
     }
 
     /**
+     * The separate parts of the walkways that hold some nodes: each is every
+     * node reached from the others of its part by the edges a way may use.
+     *
+     * @param  list<string>  $from  The node keys.
+     * @param  bool  $stepFree  Whether to leave out every edge with steps.
+     * @param  bool  $indoors  Whether the way may go through entrances.
+     * @param  array<string, mixed>  $closed  The outdoor node keys of entrances the way may not use, as keys.
+     * @return list<array<string, true>> The nodes of each part, as keys.
+     */
+    public function parts(array $from, bool $stepFree, bool $indoors, array $closed): array
+    {
+        $parts = [];
+        $seen = [];
+        foreach ($from as $start) {
+            if (isset($seen[$start])) {
+                continue;
+            }
+            $part = [$start => true];
+            $queue = [$start];
+            while ($queue !== []) {
+                $node = array_pop($queue);
+                foreach ($this->edges[$node] ?? [] as $edge) {
+                    if (! isset($part[$edge['to']]) && Router::usable($node, $edge, $stepFree, $indoors, $closed)) {
+                        $part[$edge['to']] = true;
+                        $queue[] = $edge['to'];
+                    }
+                }
+            }
+            $seen += $part;
+            $parts[] = $part;
+        }
+
+        return $parts;
+    }
+
+    /**
+     * Where a place joins the walkways, of the nodes near it: the nearest one,
+     * and the other end of the stretch from it that the place stands beside, so
+     * the way need not walk back to go on. A stretch with steps is joined at
+     * the nearest end only, so the way over them is always said. The other end
+     * is left out when the straight way to it crosses steps, and a stretch the
+     * nearest node is no end of is not joined, as steps may lie between.
+     *
+     * @param  float  $lat  The place's latitude.
+     * @param  float  $lng  The place's longitude.
+     * @param  non-empty-array<string, float>  $near  The distance in meters to each node near it, by the node's key.
+     * @param  bool  $indoors  Whether the way may go through entrances.
+     * @param  array<string, mixed>  $closed  The outdoor node keys of entrances the way may not use, as keys.
+     * @return array<string, float> The nodes to join, a part of those given.
+     */
+    public function joins(float $lat, float $lng, array $near, bool $indoors, array $closed): array
+    {
+        asort($near);
+        $nearest = array_key_first($near);
+        $joins = [$nearest => $near[$nearest]];
+
+        // Take the stretch the place stands closest to the side of, stairs too on a step-free
+        // route: what lies past stairs beside the place is across them
+        $least = $near[$nearest];
+        foreach ($this->edges[$nearest] ?? [] as $edge) {
+            if (isset($edge['kind']) || ! Router::usable($nearest, $edge, false, $indoors, $closed)) {
+                continue;
+            }
+            $beside = Geo::beside($lat, $lng, $this->nodes[$nearest], $this->nodes[$edge['to']]);
+            if ($beside !== null && $beside < $least) {
+                $least = $beside;
+                $joins = array_intersect_key($near, $edge['steps'] || $this->crossesSteps($lat, $lng, $edge['to']) ? [$nearest => true] : [$nearest => true, $edge['to'] => true]);
+            }
+        }
+
+        return $joins;
+    }
+
+    /**
+     * Whether the straight way from a place to a node crosses an outdoor
+     * stretch with steps. Meeting one at the node itself does not count.
+     *
+     * @param  float  $lat  The place's latitude.
+     * @param  float  $lng  The place's longitude.
+     * @param  string  $node  The node's key.
+     */
+    public function crossesSteps(float $lat, float $lng, string $node): bool
+    {
+        foreach ($this->edges as $from => $edges) {
+            foreach ($edges as $edge) {
+                if ($edge['steps'] && ! isset($this->nodes[$from]['level']) && Geo::crosses($this->nodes[$node], ['lat' => $lat, 'lng' => $lng], $this->nodes[$from], $this->nodes[$edge['to']])) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * The outdoor points of the entrances.
      *
      * @return array<string, array{lat: float, lng: float}> The points, by node key.

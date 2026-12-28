@@ -298,6 +298,17 @@ it('gives a route with no places of interest nearby, or none at all, no landmark
         ->and(directions($legs))->toBe(['Start at Library.', 'Head north for 111 m.', 'Arrive at Clinic, West door.']);
 });
 
+it('walks to the one walkway point a route goes by, and on from it, as its line is drawn', function (): void {
+    $steps = Directions::steps(new RouteEnd('a', 'Library', 10.0, 20.0), new RouteEnd('b', 'Clinic', 10.0, 20.0001), [], 55.6, 56.7, [], ['lat' => 10.0005, 'lng' => 20.0]);
+
+    expect($steps)->toBe([
+        ['instruction' => 'Start at Library.', 'meters' => 0, 'coordinate' => 0],
+        ['instruction' => 'Walk 56 m north to the path.', 'meters' => 56, 'coordinate' => 0],
+        ['instruction' => 'Walk 56 m south to Clinic.', 'meters' => 56, 'coordinate' => 1],
+        ['instruction' => 'Arrive at Clinic.', 'meters' => 0, 'coordinate' => 2],
+    ]);
+});
+
 it('walks straight to the destination, with its heading, when the route follows no walkway, and says no walk of 0 m', function (): void {
     $steps = Directions::steps(new RouteEnd('a', 'Library', 10.0, 20.0), new RouteEnd('b', 'Clinic', 10.0001, 20.0), [], 6.2, 4.9, []);
     $here = Directions::steps(new RouteEnd('a', 'Library', 10.0, 20.0), new RouteEnd('b', 'Clinic', 10.0, 20.0), [], 0.0, 0.0, []);

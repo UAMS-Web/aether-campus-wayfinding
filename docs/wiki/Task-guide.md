@@ -24,7 +24,7 @@ Every key also reads an environment variable, so a site that only changes values
 You want the Campus Map block to offer a walking route form, and the route endpoint to answer.
 
 1. Draw the campus walkways as a GeoJSON `FeatureCollection` of `LineString` or `MultiLineString` features that meet at shared points. A walkway may carry a `name`, `steps: true`, a `surface`, a `slope` and `closed: true`. Keep the file with the site; it never goes in the add-on.
-2. Draw a point of a walkway within 75 meters (`routing.snap_distance`) of every place and building entrance it serves. A place joins at a point of a walkway, never partway along a straight stretch.
+2. Draw a point of a walkway within 75 meters (`routing.snap_distance`) of every place and building entrance it serves. A place joins at a point of a walkway, never partway along a straight stretch. Draw a point at the foot and the top of every flight of steps too, so a step-free route can tell which side of it a place is on.
 3. Set `AETHER_CAMPUS_WAYFINDING_ROUTING_PATHS` to the file, absolute or relative to the site's root.
 4. Run the check in the next section on the file.
 5. Open a page with the Campus Map block: the route form appears above the list. Choose a start and a destination; the route is listed as text, and drawn on the map when the site has one.
@@ -74,7 +74,7 @@ You want an app that hears a Bluetooth beacon to learn which place it marks, wit
 You want the Campus Map block to draw a map over its list, from the site's own campus data.
 
 1. Have each layer as a GeoJSON `FeatureCollection` of up to 5 MB, such as the buildings and the walkways.
-2. Run `php artisan aether-campus-wayfinding:build-tiles buildings.geojson walkways=paths.geojson --output=public/map/campus.pmtiles`. Each file becomes one layer, named for the file or as `layer=path`.
+2. Create the directory the file goes in, such as `public/map`; the command does not create it. Then run `php artisan aether-campus-wayfinding:build-tiles buildings.geojson walkways=paths.geojson --output=public/map/campus.pmtiles`. Each file becomes one layer, named for the file or as `layer=path`.
 3. Serve the `.pmtiles` file from anywhere that answers range requests, and name it in a [MapLibre style](https://maplibre.org/maplibre-style-spec/) as a source, `"url": "pmtiles://https://example.org/map/campus.pmtiles"`.
 4. Set `AETHER_CAMPUS_WAYFINDING_MAP_STYLE_URL` to the style's address. The block now draws the map, with a marker for each place.
 

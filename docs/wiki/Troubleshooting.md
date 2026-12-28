@@ -3,6 +3,7 @@ One entry per symptom: the message or behavior, its cause, and the fix.
 - [Composer reports a missing `gd`, `zip` or `xmlreader` extension](#composer-reports-a-missing-gd-zip-or-xmlreader-extension)
 - [The Campus Map block shows the list but no map](#the-campus-map-block-shows-the-list-but-no-map)
 - [The block has no route form, or every route says routes are not available](#the-block-has-no-route-form-or-every-route-says-routes-are-not-available)
+- [A step-free route says the way to the walkways may have steps](#a-step-free-route-says-the-way-to-the-walkways-may-have-steps)
 - [Every visitor is told they asked for too many routes](#every-visitor-is-told-they-asked-for-too-many-routes)
 - [A floor plan page shows the text but no plan image](#a-floor-plan-page-shows-the-text-but-no-plan-image)
 - [A place is listed after the floors instead of on its floor](#a-place-is-listed-after-the-floors-instead-of-on-its-floor)
@@ -27,10 +28,12 @@ or the same line naming another extension that library requires, such as `ext-zi
 
 ## The Campus Map block shows the list but no map
 
-**Cause:** one of three:
+**Cause:** one of five:
 
 - the site names no map style, so the block is the list alone by design;
 - the browser cannot draw the map (no WebGL, or a style that does not load), and the block then says so in a status message;
+- no place the block lists has a point on the map, and the block names no starting building with one;
+- the block's Default View is the list, so the map stays closed until **Show map** is pressed;
 - the front-end files were never published, or are from an older release, so the map's script does not load.
 
 **Fix:** set `AETHER_CAMPUS_WAYFINDING_MAP_STYLE_URL` to the style's address, check that the style and the tile file it names load in the browser, and run `php artisan vendor:publish --tag=aether-campus-wayfinding --force` after each update of the add-on.
@@ -39,9 +42,17 @@ or the same line naming another extension that library requires, such as `ext-zi
 
 The route form is missing from the Campus Map block, or the route endpoint answers `reason: unavailable` with status `503`.
 
-**Cause:** the site names no walkways file, or names one the add-on cannot read. A file that cannot be read is logged as an error naming the fault.
+**Cause:** for either, the site names no walkways file. The form is also missing when the front-end files were never published, since their script shows it, and in a browser without JavaScript. The endpoint also answers `unavailable` when the file cannot be read, which is logged as an error naming the fault.
 
-**Fix:** set `AETHER_CAMPUS_WAYFINDING_ROUTING_PATHS` to the file, absolute or relative to the site's root, and run `php artisan aether-campus-wayfinding:check-walkways` to see what is wrong with it.
+**Fix:** set `AETHER_CAMPUS_WAYFINDING_ROUTING_PATHS` to the file, absolute or relative to the site's root, and run `php artisan aether-campus-wayfinding:check-walkways` to see what is wrong with it. If only the form is missing, run `php artisan vendor:publish --tag=aether-campus-wayfinding --force`.
+
+## A step-free route says the way to the walkways may have steps
+
+The route's notes say "The way between Bell Tower and the walkways may have steps.", with the name of its start or its destination.
+
+**Cause:** the walkways file does not show which side of nearby stairs the place is on. The straight way from the place to the route crosses a walkway with steps, or passes a nearer point that no step-free way leads from.
+
+**Fix:** in the walkways file, draw a point at the foot and at the top of each flight of steps, and a step-free walkway with a point near the place. If the only way there has steps, the note is right.
 
 ## Every visitor is told they asked for too many routes
 
@@ -88,3 +99,9 @@ Problems fixed in a release stay here, with the release that fixed them, instead
 A site serving the add-on's place, floor plan or QR code pages stopped answering every request and Artisan command once its routes were cached, with `Call to undefined method Closure::__set_state()`.
 
 **Fixed in v0.5.0:** the routes can be cached with every group of pages on.
+
+### A downloaded QR code opens the wrong site
+
+On a multisite host whose sites have their own domains, a QR code held the domain it was downloaded from instead of the domain of its anchor's site.
+
+**Fixed in v0.5.0:** the code holds its own site's address. Codes printed before keep the address they were printed with, so scan each one, and download and print again any that opens the wrong site.
