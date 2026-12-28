@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\Facades\URL;
 use Statamic\Entries\Collection as StatamicCollection;
 use Statamic\Facades\Collection;
 use Statamic\Facades\Site;
@@ -84,6 +85,24 @@ it("gives a second site's anchor that site's address", function (): void {
     $french = Site::get('fr');
 
     expect(AnchorPage::url('k7m2p9qx', $french))->toBe('http://localhost/fr/campus/at/k7m2p9qx');
+});
+
+it("gives an anchor of a site with its own domain that domain's address, whichever site it is asked from", function (): void {
+    Site::setSites([
+        'default' => ['name' => 'English', 'url' => 'http://localhost/', 'locale' => 'en_US'],
+        'fr' => ['name' => 'French', 'url' => 'https://fr.localhost:8443/', 'locale' => 'fr_FR'],
+    ]);
+    /** @var SiteObject $french */
+    $french = Site::get('fr');
+    /** @var SiteObject $english */
+    $english = Site::get('default');
+
+    expect(AnchorPage::url('k7m2p9qx', $french))->toBe('https://fr.localhost:8443/campus/at/k7m2p9qx')
+        ->and(AnchorPage::url('k7m2p9qx', $english))->toBe('http://localhost/campus/at/k7m2p9qx');
+
+    // From the French site's own address, the English anchor keeps the English domain
+    URL::useOrigin('https://fr.localhost:8443');
+    expect(AnchorPage::url('k7m2p9qx', $english))->toBe('http://localhost/campus/at/k7m2p9qx');
 });
 
 it("serves nothing under a prefix the request's site does not have", function (): void {

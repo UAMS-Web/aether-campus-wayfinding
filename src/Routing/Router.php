@@ -80,8 +80,7 @@ final class Router
 
             // Shorten the way to each neighbor this node reaches
             foreach ($graph->edges[$node] ?? [] as $edge) {
-                $door = ($edge['kind'] ?? null) === PathGraphReader::ENTRANCE;
-                if (($stepFree && $edge['steps']) || ($door && (! $indoors || isset($closed[$node]) || isset($closed[$edge['to']])))) {
+                if (! self::usable($node, $edge, $stepFree, $indoors, $closed)) {
                     continue;
                 }
                 $walked = $distance[$node] + $edge['meters'] + self::connectorCost($graph, $node, $edge);
@@ -113,6 +112,24 @@ final class Router
         }
 
         return ['nodes' => $nodes, 'edges' => $edges, 'meters' => $best - $wait, 'wait' => $wait];
+    }
+
+    /**
+     * Whether a way may use an edge.
+     *
+     * @param  string  $from  The node the edge leaves.
+     * @param  Edge  $edge  The edge.
+     * @param  bool  $stepFree  Whether to leave out every edge with steps.
+     * @param  bool  $indoors  Whether the way may go through entrances.
+     * @param  array<string, mixed>  $closed  The outdoor node keys of entrances the way may not use, as keys.
+     */
+    public static function usable(string $from, array $edge, bool $stepFree, bool $indoors, array $closed): bool
+    {
+        if ($stepFree && $edge['steps']) {
+            return false;
+        }
+
+        return ($edge['kind'] ?? null) !== PathGraphReader::ENTRANCE || ($indoors && ! isset($closed[$from]) && ! isset($closed[$edge['to']]));
     }
 
     /**
