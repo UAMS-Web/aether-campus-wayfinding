@@ -109,11 +109,12 @@ php artisan aether-campus-wayfinding:build-tiles buildings.geojson walkways=path
 
 - Each input is a GeoJSON `FeatureCollection` and becomes one layer, named for the file or as `layer=path`. It may hold `Point`, `LineString` and `Polygon` features and their `Multi` forms, at latitudes up to 85.05 degrees. Text, number and true or false properties go into the tiles; a list or an object is refused.
 - Zooms 10 to 16 are built, changed with `--min-zoom` and `--max-zoom` (20 at most). MapLibre stretches the highest zoom for closer views.
-- Nothing is published. Put the file wherever the site serves static files with range requests, and name it in the site's map style as a source, `"url": "pmtiles://https://example.org/map/campus.pmtiles"`, with `source-layer` set to a layer's name. `map.style_url` below is the setting that holds the style's address.
+- The directory `--output` names must exist; the command does not create it.
+- Nothing is published. Put the file wherever the site serves static files with range requests, and name it in the site's map style as a source, `"url": "pmtiles://https://example.org/map/campus.pmtiles"`, with `source-layer` set to a layer's name. `map.style_url` above is the setting that holds the style's address.
 - Each input file is read whole, up to 5 MB, and one build writes at most 100,000 tiles. Reading a file takes about twenty times its size in memory, so a file near the limit needs a PHP `memory_limit` above 128 MB.
 - A line or area that crosses the 180th meridian is refused; split it there.
 
-The map's script and stylesheet load only on pages that carry the block. Publish them to `public/vendor/aether-campus-wayfinding/frontend` after installing or updating the add-on:
+The map's script and stylesheet load only on pages that carry the block. They, the place directory's and the floor plans' are served from `public/vendor/aether-campus-wayfinding/frontend`, so publish them there after installing or updating the add-on:
 
 ```bash
 php artisan vendor:publish --tag=aether-campus-wayfinding --force
@@ -226,7 +227,7 @@ The route's `closures` lists the closed walkways, connectors and entrances the r
 | `same_point` | 422 | `from` and `to` are different places at the same point on the map, such as a building's entrance and a place inside it with no point of its own. |
 | `no_coordinate` | 422 | A place has no point on the map. |
 | `no_route` | 404 | No walkway connects the two places. |
-| `no_step_free_route` | 404 | Walkways connect them, but every way has steps. |
+| `no_step_free_route` | 404 | Walkways connect them, but every way has steps or, when an end is indoors, an entrance recorded as not step-free. |
 | `unavailable` | 503 | No path file is set, or it cannot be read; a file that cannot be read is logged as an error naming the fault. |
 | `rate_limited` | 429 | One address asked for too many routes in a minute. |
 
@@ -256,7 +257,7 @@ The rate limit counts requests by the visitor's address as Laravel reads it. Beh
 
 ## QR code start points
 
-A printed QR code at a known spot, such as a building lobby, tells the site where someone is standing, on any phone and with no location permission. Scanning one opens a page that says where the person is, links to the floor plan and to the place in the directory, and shows the campus map with the walking route already starting from that place.
+A printed QR code at a known spot, such as a building lobby, tells the site where someone is standing, on any phone and with no location permission. Scanning one opens a page that says where the person is, links to the floor plan and to the place in the directory, and shows the campus map. When the site has walkways (`routing.paths`), the walking route form is on the page too, already starting from that place.
 
 Create a collection with the handle `campus_anchors`; the add-on serves its blueprint, as it does for floor plans. Each entry is one posted code:
 
@@ -307,7 +308,7 @@ On the page:
 
 The switcher's script and stylesheet are published with the campus map's, by the same `vendor:publish` command.
 
-On a multisite host, localize the campus and floor plan entries to each site. A localization holds only what differs, and every other field, including which building a floor or place is in, comes from its origin. The add-on's directory, floor plan and QR code pages are served at the root and, for a site whose address has a path prefix such as `/fr/`, under that prefix too, and the links on a site's pages stay on that site. A downloaded QR code holds the address of the anchor's own site. After changing the sites, clear a cached route list.
+On a multisite host, localize the campus and floor plan entries to each site. A localization holds only what differs, and every other field, including which building a floor or place is in, comes from its origin. The add-on's directory, floor plan and QR code pages are served at the root and, for a site whose address has a path prefix such as `/fr/`, under that prefix too, and the links on a site's pages stay on that site. A downloaded QR code holds the address of the anchor's own site. After changing the sites, or `directory.url`, `floor_plans.url` or `anchors.url`, run `php artisan route:cache` again on a site that caches its routes.
 
 ### The floor plans container
 

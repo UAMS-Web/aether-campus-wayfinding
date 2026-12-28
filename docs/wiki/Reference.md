@@ -47,10 +47,10 @@ The README's [Route endpoint](https://github.com/UAMS-Web/aether-campus-wayfindi
 
 | Page | Tag | What it shows |
 | --- | --- | --- |
-| `/campus/directory`, `/campus/directory/{id}` | `{{ campus_directory }}`, `{{ campus_directory:place }}` | the list of places, searchable by name and search keyword, and one place. Since v0.5.0, the search also reads a facility's alternate names, and lists a match on the name first. |
+| `/campus/directory`, `/campus/directory/{id}` | `{{ campus_directory }}`, `{{ campus_directory:place :id="id" }}` | the list of places, searchable by name and search keyword, and one place. Since v0.5.0, the search also reads a facility's alternate names, and lists a match on the name first. |
 | any page with the Campus Map block | `{{ campus_map }}` | the list of places, the map and the route form |
 | `/campus/buildings/{building}`, `.../floors/{floor}` | `{{ campus_floor_plans }}` | a building's floors, one at a time |
-| `/campus/at/{code}` | `{{ campus_anchor }}` | where a QR code is posted, with links to its floor plan and its place in the directory. The page adds the campus map, with a route starting there. |
+| `/campus/at/{code}` | `{{ campus_anchor :code="code" }}` | where a QR code is posted, with links to its floor plan and its place in the directory. The page adds the campus map and, when the site has walkways, a route form starting there. |
 
 ## Extension points
 
