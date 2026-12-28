@@ -98,6 +98,26 @@ test('returns to the floor a building\'s own address opened on, and names the fl
     await expect(page).toHaveTitle('Basement, Central Building floor plans')
 })
 
+test('two buildings on one page each keep their own floor with the back and forward buttons', async ({ page }) => {
+    await page.goto('/two-floor-plans.html')
+    const central = page.locator('[data-floor-plans][data-building="Central Building"]')
+    const old = page.locator('[data-floor-plans][data-building="Old Building"]')
+    const shown = (view) => view.locator('[data-floor-plans-floor]:visible')
+    await expect(shown(central)).toHaveAttribute('data-floor', 'basement')
+    await expect(shown(old)).toHaveAttribute('data-floor', 'level-1')
+
+    await floorLink(page, 'Level 2').click()
+    await expect(shown(central)).toHaveAttribute('data-floor', 'level-2')
+
+    await page.goBack()
+    await expect(shown(central)).toHaveAttribute('data-floor', 'basement')
+    await expect(shown(old)).toHaveAttribute('data-floor', 'level-1')
+
+    await page.goForward()
+    await expect(shown(central)).toHaveAttribute('data-floor', 'level-2')
+    await expect(shown(old)).toHaveAttribute('data-floor', 'level-1')
+})
+
 test('choosing the floor already shown adds no history', async ({ page }) => {
     await page.goto(LEVEL_1)
     const length = await page.evaluate(() => window.history.length)

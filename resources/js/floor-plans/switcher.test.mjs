@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { announcement, floorAt, retitled, switchesInPlace } from './switcher.js'
+import { announcement, floorAt, floorOf, retitled, switchesInPlace, withFloor } from './switcher.js'
 
 const base = 'https://example.test/campus/buildings/central/floors/level-1'
 const links = [
@@ -34,6 +34,23 @@ describe('floorAt', () => {
     it('finds nothing for an address no link has', () => {
         expect(floorAt(links, '/campus/buildings/central', base)).toBeNull()
         expect(floorAt(links, '/campus/buildings/central/floors/level-3', base)).toBeNull()
+    })
+})
+
+describe('withFloor and floorOf', () => {
+    it("records a floor beside other views' floors and the rest of the state", () => {
+        const state = withFloor(withFloor({ other: 1 }, 'floor-plans-1', 'level-1'), 'floor-plans-2', 'level-4')
+
+        expect(state).toEqual({ other: 1, floorPlans: { 'floor-plans-1': 'level-1', 'floor-plans-2': 'level-4' } })
+        expect(floorOf(withFloor(state, 'floor-plans-1', 'level-2'), 'floor-plans-1')).toBe('level-2')
+        expect(floorOf(withFloor(state, 'floor-plans-1', 'level-2'), 'floor-plans-2')).toBe('level-4')
+    })
+
+    it('finds nothing where the entry recorded nothing for the view', () => {
+        for (const state of [null, undefined, 'text', {}, { floorPlans: 'level-1' }, { floorPlans: { 'floor-plans-2': 'level-1' } }]) {
+            expect(floorOf(state, 'floor-plans-1')).toBeNull()
+        }
+        expect(withFloor({ floorPlans: 'level-1' }, 'floor-plans-1', 'level-2')).toEqual({ floorPlans: { 'floor-plans-1': 'level-2' } })
     })
 })
 

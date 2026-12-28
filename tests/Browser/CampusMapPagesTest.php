@@ -5,6 +5,8 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\URL;
+use Statamic\Entries\Entry as StatamicEntry;
+use Statamic\Facades\Entry;
 use Statamic\Testing\Concerns\PreventsSavingStacheItemsToDisk;
 
 uses(PreventsSavingStacheItemsToDisk::class);
@@ -107,6 +109,7 @@ it('writes the campus map pages the browser tests open', function (): void {
 
             return renderCampusMap(['heading' => 'Campus map']);
         })(),
+        'missing-style-list.html' => renderCampusMap(['heading' => 'Campus map', 'default_view' => 'list']),
     ];
     foreach ($written as $file => $block) {
         File::put($pages.'/'.$file, browserPage($block));
@@ -128,6 +131,15 @@ it('writes the campus map pages the browser tests open', function (): void {
     foreach ($routes as $file => $block) {
         File::put($pages.'/'.$file, browserPage($block));
         $written[$file] = $block;
+    }
+
+    // The route form over a place whose name is longer than a phone's screen is wide
+    saveFacility('poi-long', 'point_of_interest', ['title' => 'Center for the Study of Rehabilitation and Community Health Services', 'map' => ['lat' => 10.052, 'lng' => -20.022]]);
+    config(['aether-campus-wayfinding.map.style_url' => null]);
+    File::put($pages.'/route-long.html', browserPage(renderCampusMap(['heading' => 'Campus map'])));
+    $long = Entry::find('poi-long');
+    if ($long instanceof StatamicEntry) {
+        $long->delete();
     }
 
     // The endpoint's real answers, which the browser tests serve in its place: the static server has no endpoint
@@ -176,6 +188,10 @@ it('writes the floor plan pages the browser tests open', function (): void {
         $written[] = $pages.'/'.$address.'/index.html';
     }
 
+    // Two buildings' plans on one page, as a site's own template can show them
+    File::put($pages.'/two-floor-plans.html', browserPage(renderFloorPlans(['building' => 'building-1']).renderFloorPlans(['building' => 'building-2'])));
+    $written[] = $pages.'/two-floor-plans.html';
+
     // Expect each page to hold the view and the built switcher it loads
     foreach ($written as $file) {
         expect(File::get($file))->toContain('data-floor-plans-link')->toContain(BROWSER_ORIGIN.'/vendor/aether-campus-wayfinding/frontend/floor-plans.js?v=');
@@ -197,6 +213,11 @@ it('writes the place directory pages the browser tests open', function (): void 
         File::ensureDirectoryExists(dirname($pages.'/'.$file));
         File::put($pages.'/'.$file, (string) $this->get($address)->assertOk()->getContent());
     }
+
+    // The list with a category whose name is longer than a phone's screen is wide
+    $long = str_replace('>Food</option>', '>Rehabilitation, community health and long-term support services</option>', File::get($pages.'/campus/directory/index.html'), $renamed);
+    File::put($pages.'/directory-long.html', $long);
+    expect($renamed)->toBe(1);
 
     // Expect each page to hold the directory and load its built script
     foreach (array_keys($written) as $file) {
