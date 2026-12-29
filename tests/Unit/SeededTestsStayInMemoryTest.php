@@ -15,8 +15,8 @@ it('keeps every class that seeds entries from writing them to the fixtures', fun
     foreach (glob(__DIR__.'/../Integration/*Test.php') ?: [] as $path) {
         $source = (string) file_get_contents($path);
 
-        // A helper of tests/Support that saves entries
-        if (preg_match('/\b(?:seed[A-Z]\w*|save(?:Anchor|Beacon|Facility|FloorPlan))\(/', $source) !== 1) {
+        // A helper of tests/Support that saves entries, or an entry made in the test itself
+        if (preg_match('/\b(?:(?:seed[A-Z]\w*|localizeFr|save(?:Anchor|Beacon|Facility|FloorPlan))\(|Entry::make\()/', $source) !== 1) {
             continue;
         }
 

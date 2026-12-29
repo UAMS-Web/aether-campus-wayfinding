@@ -190,6 +190,7 @@ test.describe('from the keyboard', () => {
             expect(visited).toContain(name)
         }
         expect(visited.indexOf('Hide map')).toBeLessThan(visited.indexOf('Show Cafe 10 on the map'))
+        expect(visited.indexOf(MARKERS[0])).toBeLessThan(visited.indexOf(MARKERS[1]))
 
         // And back out the other way
         for (let step = 0; step < visited.length; step++) {
