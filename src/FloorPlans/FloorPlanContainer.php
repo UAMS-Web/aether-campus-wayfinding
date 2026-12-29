@@ -33,6 +33,11 @@ final class FloorPlanContainer
     public const string DISK = 'aether-campus-wayfinding-floor-plans';
 
     /**
+     * The extension of a floor plan file.
+     */
+    public const string EXTENSION = 'geojson';
+
+    /**
      * The disk's configuration: a public local disk under `storage/app/public`,
      * served at `/storage/floor-plans` once the host has run `php artisan storage:link`.
      *
@@ -56,6 +61,19 @@ final class FloorPlanContainer
     {
         if (config('filesystems.disks.'.self::DISK) === null) {
             config()->set('filesystems.disks.'.self::DISK, self::disk());
+        }
+    }
+
+    /**
+     * Let the Control Panel upload `.geojson` files, which Statamic refuses
+     * unless the site lists the extension. The setting covers every container.
+     */
+    public static function allowUploads(): void
+    {
+        $allowed = config('statamic.assets.additional_uploadable_extensions');
+        $allowed = is_array($allowed) ? $allowed : [];
+        if (! in_array(self::EXTENSION, $allowed, true)) {
+            config()->set('statamic.assets.additional_uploadable_extensions', [...$allowed, self::EXTENSION]);
         }
     }
 

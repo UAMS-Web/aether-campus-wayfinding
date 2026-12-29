@@ -3,10 +3,13 @@
 declare(strict_types=1);
 
 use Illuminate\Console\Command;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Validator;
 use Statamic\Assets\AssetContainer as AssetContainerObject;
 use Statamic\Facades\AssetContainer;
 use Statamic\Facades\Stache;
+use Statamic\Rules\AllowedFile;
 use Statamic\Stache\Stores\Store;
 use Statamic\Statamic;
 use UAMSWeb\Aether\CampusWayfinding\FloorPlans\FloorPlanContainer;
@@ -131,4 +134,25 @@ it('creates the container after statamic:install', function (): void {
 
     expect(floorPlanContainerDisk())->toBe(FloorPlanContainer::DISK)
         ->and($command->printed)->toBe(['Created the floor_plans asset container for floor plans.']);
+});
+
+it('lets the Control Panel upload a .geojson file, which Statamic refuses by default', function (): void {
+    // Statamic's own list, without what the add-on added at boot, as the control
+    $passes = static fn (): bool => Validator::make(['file' => UploadedFile::fake()->create('level-1.geojson')], ['file' => [new AllowedFile]])->passes();
+    $added = config('statamic.assets.additional_uploadable_extensions');
+    config()->set('statamic.assets.additional_uploadable_extensions', []);
+    $refused = ! $passes();
+    config()->set('statamic.assets.additional_uploadable_extensions', $added);
+
+    expect($refused)->toBeTrue()
+        ->and($passes())->toBeTrue();
+});
+
+it('keeps the upload extensions the host lists, and adds its own once', function (): void {
+    config()->set('statamic.assets.additional_uploadable_extensions', ['kml']);
+
+    FloorPlanContainer::allowUploads();
+    FloorPlanContainer::allowUploads();
+
+    expect(config('statamic.assets.additional_uploadable_extensions'))->toBe(['kml', 'geojson']);
 });
