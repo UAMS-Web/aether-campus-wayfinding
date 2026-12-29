@@ -168,7 +168,7 @@ A phone that hears a Bluetooth beacon can learn which place the beacon marks wit
 Create a collection with the handle `campus_beacons`; the add-on serves its blueprint, as it does for QR code start points. Each entry is one beacon:
 
 - **Name**: where the beacon is mounted, for editors. It is not published.
-- **Beacon identifier**: the identifier the beacon broadcasts, as the wayfinding app reads it, in lower-case letters and digits joined by hyphens, colons, dots or underscores. No two beacons of one site can share one.
+- **Beacon identifier**: the identifier the beacon broadcasts, as the wayfinding app reads it, in lower-case letters and digits joined by hyphens, colons, dots or underscores. No two beacons of one site can share one, so a duplicated entry has none until an editor gives it one.
 - **Place**: the place in the `points_of_interest` collection the beacon marks.
 
 `GET /!/aether-campus-wayfinding/beacons?site=<handle>` returns every beacon in use, in identifier order. Its one parameter is `site`, as for the [places endpoint](#places-endpoint); it takes no parameter that names a beacon and ignores any other, so every caller of one site gets the same answer. It runs without the host's session and cookies, so no session records the request, and the add-on logs nothing about it. The rate limit below counts requests by address, so the cache holds each caller's address for a minute; the web server's own access log is the host's to configure.
@@ -263,7 +263,7 @@ Create a collection with the handle `campus_anchors`; the add-on serves its blue
 
 - **Name**: where the code is posted, for editors. It is not printed.
 - **Place**: the place in the `points_of_interest` collection the code is posted at.
-- **Code**: eight characters, given when the entry is first saved and never changed, so a printed code keeps working. Codes are random, so one tells nothing about another.
+- **Code**: eight characters, given when the entry is first saved and never changed, so a printed code keeps working. Codes are random, so one tells nothing about another. A duplicated entry gets a code of its own.
 - **Retired**: turn it on when the printed code is taken down.
 
 To print a code, open the entry's actions in the Control Panel and choose **Download QR code**, then SVG or PNG and a width from 128 to 2400 pixels. The image holds the page's full address and nothing else, with the place's name printed under the code; the SVG carries a title naming the place and the address for assistive technology.
@@ -291,7 +291,7 @@ The pages render in the site's layout with the `{{ campus_floor_plans }}` tag, w
 | --- | --- |
 | Floor Label | How the floor is named on signs, such as `Level 2`. A point of interest is listed on this floor when its own Floor Label matches, ignoring case and extra spaces, and its Building is this floor's building. |
 | Building | The building the floor is in. |
-| Order | Where the floor comes in the switcher, lowest first; floors with the same order follow their labels. |
+| Order | Where the floor comes in the switcher, lowest first; floors with the same order follow their labels. A route inside the building uses the same number as the level of the floor, so give each floor its own. |
 | Text Description | Required. What is on the floor and how to find your way around it, for anyone who cannot see the plan. |
 | Floor Plan (GeoJSON) | Optional. A `.geojson` file of the floor's rooms and corridors (`Polygon`, `MultiPolygon`, `LineString` and `MultiLineString` features, each with an optional `name`), at most 5 MB. A file that cannot be drawn is refused when the entry is saved. |
 
@@ -316,6 +316,7 @@ The add-on owns the asset container plan files are uploaded to, so a site has no
 
 - **The disk.** The add-on adds a disk named `aether-campus-wayfinding-floor-plans` to the site's filesystems, unless the site's `config/filesystems.php` already defines one of that name. Its files are under `storage/app/public/floor-plans` and served at `/storage/floor-plans`, so the site needs `php artisan storage:link` once, as for any public disk under `storage/app/public`. To keep the files elsewhere, define a disk of that name in the site's config.
 - **The container.** After each `statamic:install`, which a Statamic site runs from Composer's `post-autoload-dump`, the add-on creates the `floor_plans` container on that disk if it does not exist, writing `content/assets/floor_plans.yaml`. Commit that file with the site's content. When the container already exists, whatever its disk, nothing changes.
+- **Uploads.** Statamic accepts only the file extensions it knows, and `.geojson` is not one of them. The add-on adds it to `statamic.assets.additional_uploadable_extensions`, which applies to every asset container of the site.
 - **Another container.** Set `AETHER_CAMPUS_WAYFINDING_FLOOR_PLANS_CONTAINER` to the handle of a container the site already has; the add-on then creates none and points the plan field at that one.
 
 ## License

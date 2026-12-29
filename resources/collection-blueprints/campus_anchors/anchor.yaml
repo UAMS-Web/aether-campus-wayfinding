@@ -34,8 +34,9 @@ tabs:
               type: text
               visibility: read_only
               display: Code
-              instructions: 'Set when the entry is first saved, and never changed, so printed codes keep working. It is random, so one code does not reveal another.'
+              instructions: 'Set when the entry is first saved, and never changed, so printed codes keep working. It is random, so one code does not reveal another. A duplicated entry gets a code of its own.'
               localizable: false
+              duplicate: false
           -
             handle: retired
             field:

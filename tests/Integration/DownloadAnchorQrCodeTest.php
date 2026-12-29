@@ -8,7 +8,10 @@ use BaconQrCode\Renderer\ImageRenderer;
 use BaconQrCode\Renderer\RendererStyle\RendererStyle;
 use BaconQrCode\Writer;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Validator;
 use Statamic\Facades\Entry;
+use Statamic\Fields\Fields;
+use Statamic\Fields\Validator as FieldsValidator;
 use Statamic\Testing\Concerns\PreventsSavingStacheItemsToDisk;
 use UAMSWeb\Aether\CampusWayfinding\Actions\DownloadAnchorQrCode;
 use Zxing\QrReader;
@@ -98,3 +101,21 @@ it('draws the SVG from the same code matrix as the decoded PNG', function (): vo
 
     expect($svg)->toContain((string) preg_replace('/^<\?xml[^>]*\?>\s*/', '', $expected));
 });
+
+it('refuses a width outside the limits, as the Control Panel checks it', function (?int $size, bool $accepted): void {
+    // The rules Statamic's action controller applies to the values sent
+    $fields = (new DownloadAnchorQrCode)->fields();
+    $validator = $fields instanceof Fields ? $fields->validator() : null;
+    $rules = $validator instanceof FieldsValidator ? $validator->rules() : null;
+    if (! is_array($rules)) {
+        throw new LogicException('The action gave no rules for its fields.');
+    }
+
+    expect(Validator::make(['format' => 'svg', 'size' => $size], $rules)->passes())->toBe($accepted);
+})->with([
+    'under the smallest' => [127, false],
+    'the smallest' => [128, true],
+    'the largest' => [2400, true],
+    'over the largest' => [2401, false],
+    'none, which takes the default' => [null, true],
+]);
