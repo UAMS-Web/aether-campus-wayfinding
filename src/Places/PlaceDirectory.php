@@ -215,6 +215,7 @@ final readonly class PlaceDirectory
                     kind: self::SUPPLIED,
                     url: self::webAddress($place->url),
                     supplied: true,
+                    suppliedKeywords: self::suppliedWords($place, [trim($place->title)]),
                 );
             }
 
@@ -434,6 +435,9 @@ final readonly class PlaceDirectory
         $supplied = $this->suppliedAs($entry, $kind);
         $name = $supplied instanceof SuppliedPlace ? trim($supplied->title) : $title;
 
+        // Find it by its campus name and alternate names, apart from the name it is listed under
+        $keywords = array_values(array_diff(array_unique([$title, ...self::alternateNames($entry->value('alternate_name'))]), [$name]));
+
         // Read the main entrance point the facility records, or the supplied one when it records none
         $point = self::facilityPoint($entry) ?? ($supplied instanceof SuppliedPlace ? self::suppliedPoint($supplied) : null);
 
@@ -449,9 +453,10 @@ final readonly class PlaceDirectory
             categorySlug: $category['slug'] ?? null,
             address: $this->address($entry),
             parking: self::text($this->parking->resolveParkingFacilityName($entry)),
-            keywords: array_values(array_diff(array_unique([$title, ...self::alternateNames($entry->value('alternate_name'))]), [$name])),
+            keywords: $keywords,
             url: self::webAddress($supplied?->url),
             supplied: $supplied instanceof SuppliedPlace,
+            suppliedKeywords: $supplied instanceof SuppliedPlace ? self::suppliedWords($supplied, [$name, ...$keywords]) : [],
         );
     }
 
@@ -566,6 +571,22 @@ final readonly class PlaceDirectory
         }
 
         return self::words($names);
+    }
+
+    /**
+     * The words a supplied place is found by, without blanks, repeats, values
+     * that are not text, or text that is not valid UTF-8, any one of which
+     * would stop the places answer being written as JSON.
+     *
+     * @param  SuppliedPlace  $place  The place.
+     * @param  list<string>  $taken  The words the place is already found by.
+     * @return list<string> The words.
+     */
+    private static function suppliedWords(SuppliedPlace $place, array $taken): array
+    {
+        $words = array_filter(self::words($place->keywords), static fn (string $word): bool => mb_check_encoding($word, 'UTF-8'));
+
+        return array_values(array_diff(array_unique($words), $taken));
     }
 
     /**

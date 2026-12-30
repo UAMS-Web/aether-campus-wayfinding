@@ -85,7 +85,7 @@ The README's [Building the tile file](https://github.com/UAMS-Web/aether-campus-
 You want places another package keeps, such as clinics, to be found in the directory and routed to, without copying them into `points_of_interest`.
 
 1. In that package's service provider, call `$this->callAfterResolving(PlaceSources::class, ...)` in `register()`, and register a named source on the `PlaceSources` it passes. The README's [Places from another package](https://github.com/UAMS-Web/aether-campus-wayfinding#places-from-another-package) section has the code. On a site without this add-on nothing runs.
-2. Return a `SuppliedPlace` for each published place of the current site: an `id` that never changes, a `title`, and its web page as `url`.
+2. Return a `SuppliedPlace` for each published place of the current site: an `id` that never changes, a `title`, and its web page as `url`. Since v0.6.0, give the other words people search by, such as its services, as `keywords`; the search lists the place under its own name.
 3. Give `lat` and `lng` where a route should end, such as the main entrance of the building the place is in. A place without them is listed and has no marker.
 4. When a place is the same place as a campus building, give that building's entry id as `coterminousBuilding`, on that one place only. Never give it for a place that is only inside a building. The two are listed once, with your name and web page and the building's entrances, and links and QR codes made for the building keep working.
 5. Open `/campus/directory` and search for one of the places by name. If none is listed, see [Troubleshooting](Troubleshooting.md#places-from-another-package-are-missing).

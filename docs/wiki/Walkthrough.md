@@ -30,7 +30,7 @@ The scripts and stylesheets of the map, the route form, the place directory and 
 
 ## 4. Open the place directory
 
-Open `/campus/directory` on the site. It lists every published place A to Z, with a search box and a category filter, and each place links to its own page. The search also finds a place by its search keywords and, since v0.5.0, a facility by its alternate names.
+Open `/campus/directory` on the site. It lists every published place A to Z, with a search box and a category filter, and each place links to its own page. The search also finds a place by its search keywords and, since v0.5.0, a facility by its alternate names. Since v0.6.0, it finds a place another package supplies by the words that package gives it, such as its services.
 
 ## 5. Place the Campus Map block
 
