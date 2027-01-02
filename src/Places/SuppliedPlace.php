@@ -16,6 +16,7 @@ final readonly class SuppliedPlace
      * @param  ?float  $lat  The latitude of the point a route goes to, or null when none is known.
      * @param  ?float  $lng  The longitude of that point.
      * @param  ?string  $coterminousBuilding  The entry id, in any site, of the `points_of_interest` building that is this same place, never one the place is merely inside. The two are then listed once, so only one place names a building.
+     * @param  array<mixed>  $keywords  Other words the directory search finds the place by, such as the services offered there. Anything that is not text, is blank, repeats or is not valid UTF-8 is dropped. A match on one ranks below a match on the place's own names.
      */
     public function __construct(
         public string $id,
@@ -24,5 +25,6 @@ final readonly class SuppliedPlace
         public ?float $lat = null,
         public ?float $lng = null,
         public ?string $coterminousBuilding = null,
+        public array $keywords = [],
     ) {}
 }
