@@ -434,3 +434,29 @@ it('gives each site its own supplied places, and finds a building named by its e
         ->and(app(PlaceDirectory::class)->find('only-fr'))->not->toBeNull()
         ->and(app(PlaceDirectory::class)->find('only-default'))->toBeNull();
 });
+
+it('finds a place by a word its source supplies, under its own name, after any match on a name', function (): void {
+    seedCampus();
+    supply([
+        new SuppliedPlace('clinic-1', 'Bone Clinic', keywords: ['Spine Surgery']),
+        new SuppliedPlace('clinic-2', 'Spine Institute'),
+        new SuppliedPlace('clinic-3', 'Emergency', coterminousBuilding: 'building-1', keywords: ['Spine Surgery']),
+    ]);
+    request()->query->set('q', 'spine');
+
+    expect(listedTitles(renderDirectoryTag()))->toBe(['Spine Institute', 'Bone Clinic', 'Emergency']);
+});
+
+it("gives the supplied words in the places answer, after the place's own other names", function (): void {
+    seedCampus();
+    $own = placeRows()['building-1'];
+    supply([
+        new SuppliedPlace('clinic-1', 'Bone Clinic', keywords: [' Spine Surgery ', '', 'Spine Surgery', 7, null, ['Knee'], "Caf\xE9", 'Bone Clinic', 'Joint Care']),
+        new SuppliedPlace('clinic-3', 'Emergency', coterminousBuilding: 'building-1', keywords: ['Trauma Care', $own['title'], 'Emergency']),
+    ]);
+
+    $rows = placeRows();
+
+    expect($rows['clinic-1']['keywords'])->toBe(['Spine Surgery', 'Joint Care'])
+        ->and($rows['building-1']['keywords'])->toBe([$own['title'], ...(array) $own['keywords'], 'Trauma Care']);
+});

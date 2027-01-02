@@ -9,9 +9,9 @@ use UAMSWeb\Aether\CampusWayfinding\Places\Place;
 
 /**
  * What a person asked the place directory for: words to find in a place's
- * name or its other names and search keywords, and a category. Every word must
- * be found, in any order, ignoring case and accents, so "pharm main" finds
- * "Main Pharmacy".
+ * name, its other names and search keywords, or the words another package
+ * supplies for it, and a category. Every word must be found, in any order,
+ * ignoring case and accents, so "pharm main" finds "Main Pharmacy".
  */
 final readonly class DirectorySearch
 {
@@ -54,7 +54,8 @@ final readonly class DirectorySearch
 
     /**
      * The places the search finds: those whose name alone holds every word,
-     * then those that need a keyword, each in the order given.
+     * then those that need another name or a keyword, then those that need a
+     * supplied word, such as a service, each in the order given.
      *
      * @param  list<Place>  $places  The places to search.
      * @return list<Place> The places found.
@@ -67,21 +68,25 @@ final readonly class DirectorySearch
 
         $named = [];
         $others = [];
+        $supplied = [];
         foreach ($places as $place) {
             // Keep the chosen category only
             if ($this->category !== '' && $place->categorySlug !== $this->category) {
                 continue;
             }
 
-            // Keep a place whose name holds every word, or whose name and keywords do together
+            // Keep a place whose name holds every word, or does with its keywords, or with its supplied words too
+            $own = $place->title.' '.implode(' ', $place->keywords);
             if (self::holds($place->title, $words)) {
                 $named[] = $place;
-            } elseif (self::holds($place->title.' '.implode(' ', $place->keywords), $words)) {
+            } elseif (self::holds($own, $words)) {
                 $others[] = $place;
+            } elseif (self::holds($own.' '.implode(' ', $place->suppliedKeywords), $words)) {
+                $supplied[] = $place;
             }
         }
 
-        return [...$named, ...$others];
+        return [...$named, ...$others, ...$supplied];
     }
 
     /**
