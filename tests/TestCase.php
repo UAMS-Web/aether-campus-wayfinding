@@ -13,6 +13,7 @@ use Statamic\Stache\Stores\Store;
 use Statamic\Testing\AddonTestCase;
 use UAMSWeb\Aether\Campus\ServiceProvider as CampusServiceProvider;
 use UAMSWeb\Aether\CampusWayfinding\ServiceProvider;
+use UAMSWeb\Aether\CampusWayfinding\Tests\Support\TemporaryPaths;
 use UAMSWeb\Aether\PageBuilder\ServiceProvider as PageBuilderServiceProvider;
 use UAMSWeb\Aether\Shared\ServiceProvider as SharedServiceProvider;
 
@@ -72,6 +73,19 @@ abstract class TestCase extends AddonTestCase
             $store->directory(str_replace($shared, $worker, Path::tidy($store->directory())));
         });
         $this->fakeStacheDirectory = $worker;
+    }
+
+    /**
+     * Remove the temporary files and directories the test wrote, whether it passed or failed.
+     */
+    #[\Override]
+    protected function tearDown(): void
+    {
+        try {
+            parent::tearDown();
+        } finally {
+            TemporaryPaths::removeAll();
+        }
     }
 
     /**

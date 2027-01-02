@@ -16,6 +16,7 @@ use Statamic\Fields\Field;
 use Statamic\Fields\Fields;
 use Statamic\Fields\Validator;
 use UAMSWeb\Aether\CampusWayfinding\Tags\CampusFloorPlans;
+use UAMSWeb\Aether\CampusWayfinding\Tests\Support\TemporaryPaths;
 
 /*
  * Floor plans over the campus `seedCampus()` seeds (tests/Support/campus.php):
@@ -50,7 +51,7 @@ function floorPlanGeoJson(): array
 function floorPlanContainer(): string
 {
     // A directory per test, so parallel workers never share one
-    $directory = sys_get_temp_dir().'/aether-floor-plans-'.uniqid('', true);
+    $directory = TemporaryPaths::make('aether-floor-plans');
     File::ensureDirectoryExists($directory);
     config()->set('filesystems.disks.floor-plans-test', ['driver' => 'local', 'root' => $directory]);
 

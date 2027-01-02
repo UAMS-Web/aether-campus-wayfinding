@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Http\JsonResponse;
 use Illuminate\Testing\TestResponse;
+use UAMSWeb\Aether\CampusWayfinding\Tests\Support\TemporaryPaths;
 use UAMSWeb\Aether\CampusWayfinding\Tests\TestCase;
 
 /*
@@ -60,7 +61,7 @@ function connector(array $point, array $properties): array
  */
 function writePathFile(mixed $contents): string
 {
-    $path = sys_get_temp_dir().DIRECTORY_SEPARATOR.'aether-campus-wayfinding-paths-'.uniqid('', true).'.geojson';
+    $path = TemporaryPaths::make('aether-campus-wayfinding-paths', '.geojson');
     $json = is_string($contents) ? $contents : json_encode(['type' => 'FeatureCollection', 'features' => $contents], JSON_THROW_ON_ERROR);
     file_put_contents($path, $json);
 
