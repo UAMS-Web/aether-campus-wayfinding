@@ -60,7 +60,7 @@ final class PlacesController
             'floor' => $place->floor,
             'lat' => $place->lat,
             'lng' => $place->lng,
-            'keywords' => $place->keywords,
+            'keywords' => [...$place->keywords, ...$place->suppliedKeywords],
         ] + ($place->url === null ? [] : ['url' => $place->url]);
     }
 }

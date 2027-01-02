@@ -29,6 +29,7 @@ final readonly class Place
      * @param  list<string>  $keywords  Other words people use for the place: a point of interest's search keywords, or a facility's alternate names and, when it is listed under a supplied name, its campus name.
      * @param  ?string  $url  The web page a supplied place names, if any.
      * @param  bool  $supplied  Whether another package supplies the place, or names the building it is.
+     * @param  list<string>  $suppliedKeywords  Words the package that supplies the place gives to find it by, such as the services offered there, none of them among `$keywords`.
      */
     public function __construct(
         public string $id,
@@ -47,6 +48,7 @@ final readonly class Place
         public array $keywords = [],
         public ?string $url = null,
         public bool $supplied = false,
+        public array $suppliedKeywords = [],
     ) {}
 
     /**
