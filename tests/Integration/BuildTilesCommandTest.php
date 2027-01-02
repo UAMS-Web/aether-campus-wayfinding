@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
+use UAMSWeb\Aether\CampusWayfinding\Tests\Support\TemporaryPaths;
 use UAMSWeb\Aether\CampusWayfinding\Tiles\PmTiles;
 use UAMSWeb\Aether\CampusWayfinding\Tiles\Varint;
 
@@ -18,7 +19,7 @@ use UAMSWeb\Aether\CampusWayfinding\Tiles\Varint;
  */
 function tileDirectory(): string
 {
-    $directory = sys_get_temp_dir().'/aether-tiles-'.uniqid('', true);
+    $directory = TemporaryPaths::make('aether-tiles');
     File::ensureDirectoryExists($directory);
 
     return $directory;
