@@ -458,5 +458,5 @@ it("gives the supplied words in the places answer, after the place's own other n
     $rows = placeRows();
 
     expect($rows['clinic-1']['keywords'])->toBe(['Spine Surgery', 'Joint Care'])
-        ->and($rows['building-1']['keywords'])->toBe([$own['title'], ...$own['keywords'], 'Trauma Care']);
+        ->and($rows['building-1']['keywords'])->toBe([$own['title'], ...(array) $own['keywords'], 'Trauma Care']);
 });
